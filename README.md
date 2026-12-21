@@ -1,0 +1,47 @@
+# Trio
+
+A Claude Code skill for one person's three-member AI team.
+- **Claude leads.** It plans, writes code, verifies and decides.
+- **Codex and Gemini** take the duties set for each project. They work through their own command-line clients (`codex`, `agy`) and use only the owner's existing subscriptions.
+
+P1 offers two things, on the Mac:
+- **`/trio`** shows or sets the team for the current Git project. Each member has duties, a model and an effort.
+- **`/trio review [commit]`** reviews one commit:
+  1. Claude writes its own pass first.
+  2. Codex and Gemini review the same material in separate read-only folders.
+  3. Claude verifies their claims.
+  4. One report says who found what, what was verified, and which reviews were missing and why.
+
+## Install
+
+```bash
+./install.sh            # copies skill/ to ~/.claude/skills/trio/
+./install.sh --remove   # removes it
+```
+
+It needs Git, Python 3.9 or later, and the `codex` and `agy` clients, each logged in with a subscription. It adds no hooks, settings or global rules.
+
+## What is sent
+
+`skill/trio.py prepare` builds the material from Git objects only, never from the working tree:
+- one diff section per changed file;
+- the full text of each changed file after the change.
+
+Before anything is sent:
+- **Excluded files** are withheld: the defaults, such as `.env*`, keys and `*secret*`, and the profile's `never send`. Withholding covers renames and copies out of an excluded path.
+- **Not sent at all:** links, submodules and binary files.
+- **Credential scan.** A small scan stops the run before sending.
+
+The clients are called without any bypass flag. Codex runs with `--sandbox read-only`; agy runs with `--sandbox --mode plan`. Their environment is an allow-list, so API keys never reach them. A read-only client can still read other files on the machine.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `skill/SKILL.md` | The flows Claude follows |
+| `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `run`, `status`, `answer` |
+| `skill/brief.md` | The brief each member receives |
+| `tests/test_trio.py` | Eight offline checks with fake clients |
+| `docs/plan.md` | The plan, the verified client calls and the decisions |
+
+Run the checks with `python3 -I -B -m unittest discover -s tests -q`.
