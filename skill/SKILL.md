@@ -56,7 +56,7 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
 
 1. **Prepare.** Run `trio.py prepare [commit]`, adding from Ethan's words, for this run only:
    - `--set codex.model=NAME`, `--set gemini.review=no` and the like ("this time Codex at high effort");
-   - `--duty codex "TEXT"` for a one-off duty;
+   - `--set codex.duties=TEXT` for a one-off duty;
    - `--only PATH`, repeatable, when Ethan names files.
 
    If it stops (exit 3), give Ethan the reason in one line and what he can do, and stop. Never add `--skip-scan` unless Ethan says the flagged line is safe. If it prints "nothing to review", say so and stop.
@@ -70,7 +70,7 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
 4. **Your own pass, blind.** While it runs, review the change yourself.
    - Use the material folder named by `status` and the checkout.
    - Cover correctness, regressions and tests, and the duties in the profile.
-   - Write your findings, with file:line and evidence, to `claude-pass.md` in the run folder (the parent of `material/`).
+   - Write your findings, with file:line and evidence, to `claude-pass.md` in the run folder (the parent of `material/`). Take line numbers from `material/files/`, not from the diff.
    - Open nothing under `attempts/` before that file exists.
 5. **Status.** When the run ends, run `trio.py status <id>`. Its first line is the report's header.
 6. **Read and verify.** For each member that is complete or partial, run `trio.py answer <id> <seat>`, where the seat is `codex` or `gemini`. Then:
@@ -85,7 +85,6 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
    5. For each missing or partial member, the short reason from `status`, never the raw log.
    6. The models, requested and reported, and the time taken.
    7. One question: which findings to fix.
-8. If Ethan asks to run again on the same material, do it. The note "same material and team" is information, not a block.
 
 ## Records
 

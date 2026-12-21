@@ -11,7 +11,7 @@ SEATS = {"codex": "Codex", "gemini": "Gemini"}
 DUTIES = {"codex": "Correctness, regressions, security and error handling.",
           "gemini": "User-visible behaviour, edge cases, and missing or weak tests."}
 TOOLS = {"codex": "You may run read-only commands, such as Python, to check a claim: give each command and its exit code.",
-         "gemini": "Do not run any command: here an attempt is refused and ends your turn."}
+         "gemini": "Do not run any command, not even ls or cat; use your file-reading tool. Here a command is refused and ends your turn."}
 NEVER = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "id_ecdsa*", "*secret*",
          "*credential*", ".netrc", ".npmrc", ".pypirc", ".git-credentials"]
 CRED = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), ("AWS key", r"\bAKIA[0-9A-Z]{16}\b"),
@@ -22,6 +22,9 @@ ENV = {"HOME", "PATH", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "
        "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "HOMEDRIVE", "HOMEPATH",
        "PROGRAMDATA", "PROGRAMFILES"}
 ASK = "Read the file brief.md in the current folder and follow it exactly."
+ASK_AGY = ("Use only your file-reading tool. Read brief.md in the current folder, then change.diff and the files under "
+           "files/, and answer exactly as brief.md says. Commands are unavailable here: any attempt to run one, even ls "
+           "or cat, is refused and ends your turn.")
 KEEP_DAYS = 14
 
 
@@ -71,7 +74,7 @@ def project():
     return min(git(["rev-list", "--max-parents=0", "HEAD"], top).split())[:12], "root commit", top
 
 
-def team(pid, sets=(), duties=()):
+def team(pid, sets=()):
     """The effective team: defaults, then the profile, then one-run settings."""
     path = os.path.join(HOME, "projects", pid, "team.md")
     t = {s: {"model": "", "effort": "", "review": "yes", "duties": DUTIES[s]} for s in SEATS}
@@ -94,13 +97,9 @@ def team(pid, sets=(), duties=()):
     for item in sets:
         key, _, value = item.partition("=")
         s, _, field = key.strip().lower().partition(".")
-        if s not in SEATS or field not in ("model", "effort", "review"):
-            raise Stop("unknown setting %r: use codex.model, gemini.effort, codex.review and so on" % key)
+        if s not in SEATS or field not in ("model", "effort", "review", "duties"):
+            raise Stop("unknown setting %r: use codex.model, gemini.effort, codex.review, gemini.duties and so on" % key)
         t[s][field] = value.strip()
-    for s, text in duties:
-        if s not in SEATS:
-            raise Stop("unknown seat %r: use codex or gemini" % s)
-        t[s]["duties"] = text
     for s, c in t.items():
         c["review"] = "no" if c["review"].lower() in ("no", "n", "false", "0") else "yes"
         if not re.fullmatch(r"(?:[A-Za-z0-9][\w.:/-]{0,63})?", c["model"]) or not re.fullmatch(r"[a-z]*", c["effort"]):
@@ -188,7 +187,7 @@ def cmd_alias(a):
 def cmd_prepare(a):
     expire()
     pid, source, top = project()
-    t, never, _ = team(pid, a.set or (), a.duty or ())
+    t, never, _ = team(pid, a.set or ())
     pats, only = NEVER + never, [o.strip("/") for o in a.only or []]
     commit = git(["rev-parse", "--verify", "--end-of-options", (a.commit or "HEAD") + "^{commit}"], top).strip()
     parents = git(["rev-list", "--parents", "-n", "1", commit], top).split()[1:]
@@ -251,7 +250,6 @@ def cmd_prepare(a):
     if size > a.max_chars:
         raise Stop("the change has %d characters, over the limit of %d: name fewer files with --only"
                    % (size, a.max_chars))
-    earlier = sorted(os.listdir(os.path.join(HOME, "runs", pid))) if os.path.isdir(os.path.join(HOME, "runs", pid)) else []
     rid = "%s-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), commit[:7], secrets.token_hex(2))
     d = os.path.join(HOME, "runs", pid, rid)
     write(os.path.join(d, "material", "change.diff"), "\n".join(sections))
@@ -263,11 +261,9 @@ def cmd_prepare(a):
         write(os.path.join(d, "briefs", s + ".md"), template.format(
             seat=SEATS[s], duties=t[s]["duties"], tools=TOOLS[s], project=pid, commit=commit[:12], subject=subject,
             base=base[:12], files="\n".join("- `%s`" % p for p in tokens), notes=notes or "- none\n"))
-    key = hashlib.sha256(json.dumps([commit, sorted(tokens), withheld, skipped, t], sort_keys=True).encode()).hexdigest()[:16]
-    prev = load(os.path.join(HOME, "runs", pid, earlier[-1], "run.json"), {}) if earlier else {}
     write(os.path.join(d, "run.json"), {"id": rid, "project": pid, "source": source, "checkout": top,
           "commit": commit, "base": base, "subject": subject, "tokens": tokens, "withheld": withheld,
-          "skipped": skipped, "fingerprint": fp, "team": t, "key": key, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+          "skipped": skipped, "fingerprint": fp, "team": t, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
     print("run %s · project %s (%s)\ncommit %s \"%s\" against %s" % (rid, pid, source, commit[:12], subject, base[:12]))
     print("send %d file(s), %d characters, fingerprint %s: %s" % (len(tokens), size, fp, ", ".join(tokens)))
     print(notes, end="")
@@ -276,8 +272,6 @@ def cmd_prepare(a):
               c["model"] or "default", c["effort"] or "default"))
     if not os.path.exists(os.path.join(HOME, "projects", pid, "sent.txt")):
         print("note: first send for this project: show Ethan this scope and ask before running")
-    if prev.get("key") == key:
-        print("note: same material and team as run %s" % prev.get("id"))
     print("next: trio.py run %s" % rid)
 
 
@@ -298,7 +292,7 @@ def command(s, c, folder, limit):
             (["-c", 'model_reasoning_effort="%s"' % e] if e else []) + \
             ["-c", 'approval_policy="never"', "-c", "mcp_servers={}", "--color", "never", "--cd", folder, "-"]
     return [exe, "--sandbox", "--mode", "plan", "--no-server"] + m + (["--effort=" + e] if e else []) + \
-        ["--print-timeout", "%ds" % max(limit - 10, 30), "--output-format", "stream-json", "-p", ASK]
+        ["--print-timeout", "%ds" % max(limit - 10, 30), "--output-format", "stream-json", "-p", ASK_AGY]
 
 
 def kill(p, sig):
@@ -463,8 +457,7 @@ def main():
     p = sub.add_parser("prepare")
     p.add_argument("commit", nargs="?")
     p.add_argument("--only", action="append", help="review only this path or folder (repeatable)")
-    p.add_argument("--set", action="append", help="one-run setting such as codex.model=NAME (repeatable)")
-    p.add_argument("--duty", nargs=2, action="append", metavar=("SEAT", "TEXT"), help="one-run duties")
+    p.add_argument("--set", action="append", help="one-run setting: codex.model=NAME, gemini.duties=TEXT and so on")
     p.add_argument("--skip-scan", action="append", default=[], metavar="PATH", help="skip the credential scan here")
     p.add_argument("--max-chars", type=int, default=250000)
     sub.add_parser("run").add_argument("run")

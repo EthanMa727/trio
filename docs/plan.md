@@ -50,7 +50,7 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 - Without an alias, `<id>` is the first 12 hex digits of the lowest root commit.
 - Forks share their root commit, so an alias keeps their teams apart. Every run shows the effective project and team.
 - The profile is a few `key: value` lines read by the helper (`codex.model`, `codex.effort`, `codex.review`, the same for `gemini`, and `never send`), then a `## Codex` and a `## Gemini` section with the duties in prose.
-- One-run overrides (`--set`, `--duty`) never change the profile.
+- One-run overrides (`--set`, duties included as `SEAT.duties=TEXT`) never change the profile.
 
 ### Material
 
