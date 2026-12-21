@@ -4,13 +4,14 @@ A Claude Code skill for one person's three-member AI team.
 - **Claude leads.** It plans, writes code, verifies and decides.
 - **Codex and Gemini** take the duties set for each project. They work through their own command-line clients (`codex`, `agy`) and use only the owner's existing subscriptions.
 
-P1 offers two things, on the Mac:
+It offers three commands. They run on the Mac; Windows is being tested (`docs/windows.md`).
 - **`/trio`** shows or sets the team for the current Git project. Each member has duties, a model and an effort.
 - **`/trio review [commit]`** reviews one commit:
   1. Claude writes its own pass first.
   2. Codex and Gemini review the same material in separate read-only folders.
   3. Claude verifies their claims.
   4. One report says who found what, what was verified, and which reviews were missing and why.
+- **`/trio ask <question>`** puts one question to Codex and Gemini, with only the files Ethan names. They answer separately, Claude writes its own answer first, and the report sets out where they agree and differ.
 
 ## Install
 
@@ -19,7 +20,7 @@ P1 offers two things, on the Mac:
 ./install.sh --remove   # removes it
 ```
 
-It needs Git, Python 3.9 or later, and the `codex` and `agy` clients, each logged in with a subscription. It adds no hooks, settings or global rules.
+It needs Git, Python 3.9 or later, and the `codex` and `agy` clients, each logged in with a subscription. It adds no hooks, settings or global rules. On Windows, run it in Git Bash.
 
 ## What is sent
 
@@ -40,8 +41,10 @@ The clients are called without any bypass flag. Codex runs with `--sandbox read-
 |---|---|
 | `skill/SKILL.md` | The flows Claude follows |
 | `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `run`, `status`, `answer` |
-| `skill/brief.md` | The brief each member receives |
-| `tests/test_trio.py` | Eight offline checks with fake clients |
+| `skill/brief.md`, `skill/ask.md` | The briefs each member receives, for a review and for a question |
+| `tests/test_trio.py` | Nine offline checks with fake clients |
+| `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
+| `docs/windows.md` | The Windows steps |
 | `docs/plan.md` | The plan, the verified client calls and the decisions |
 
 Run the checks with `python3 -I -B -m unittest discover -s tests -q`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trio helper: the mechanical half of /trio. Claude does the judgement.
 
-Commands: project, alias NAME, prepare [COMMIT], run RUN, status RUN, answer RUN SEAT.
+Commands: project, alias NAME, prepare [COMMIT], ask QUESTION, run RUN, status RUN, answer RUN SEAT.
 State lives in ~/.trio, or in TRIO_HOME. Python 3.9+, standard library only.
 """
 import argparse, fnmatch, glob, hashlib, json, os, re, secrets, shutil, signal, subprocess, sys, tempfile, threading, time
@@ -22,9 +22,10 @@ ENV = {"HOME", "PATH", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "
        "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "HOMEDRIVE", "HOMEPATH",
        "PROGRAMDATA", "PROGRAMFILES"}
 ASK = "Read the file brief.md in the current folder and follow it exactly."
-ASK_AGY = ("Use only your file-reading tool. Read brief.md in the current folder, then change.diff and the files under "
-           "files/, and answer exactly as brief.md says. Commands are unavailable here: any attempt to run one, even ls "
-           "or cat, is refused and ends your turn.")
+ASK_AGY = ("Use only your file-reading tool. Read brief.md in the current folder, then %s, and answer exactly as "
+           "brief.md says. Commands are unavailable here: any attempt to run one, even ls or cat, is refused and ends "
+           "your turn.")
+READS = {"review": "change.diff and the files under files/", "ask": "the files under files/, if there are any"}
 KEEP_DAYS = 14
 
 
@@ -121,6 +122,14 @@ def excluded(path, pats):
         elif p and any(fnmatch.fnmatchcase(part, p) for part in parts):
             return True
     return False
+
+
+def unsafe(path, nt=os.name == "nt"):
+    """A path that cannot be written safely: empty, '.' or '..' parts, or a name Windows refuses."""
+    parts = path.split("/")
+    return any(x in ("", ".", "..") for x in parts) or nt and any(re.search(r'[<>:"|?*\\\x00-\x1f]|[. ]$', x) or
+                                                                 re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", x)
+                                                                 for x in parts)
 
 
 def removed(diff):
@@ -224,7 +233,7 @@ def cmd_prepare(a):
             (withheld.append([new, why]) if why else send.append((new, nsha)))
     tokens, sections, files, hits = {}, [], {}, scan("commit subject", [(1, subject)], [])
     for path, sha in send:
-        if any(x in ("", ".", "..") for x in path.split("/")):
+        if unsafe(path):
             skipped.append([path, "unsafe path"])
             continue
         diff = git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U8", base, commit,
@@ -242,35 +251,74 @@ def cmd_prepare(a):
     if hits:
         raise Stop("possible credential, so nothing was sent: %s. Add the file to never send, or rerun with "
                    "--skip-scan PATH if Ethan says it is safe." % "; ".join(hits[:10]))
-    notes = "".join("- `%s`: not sent (%s).\n" % (p, why) for p, why in withheld + skipped)
     if not sections:
-        print("nothing to review in %s: every changed file was withheld or skipped.\n%s" % (commit[:12], notes))
+        print("nothing to review in %s: every changed file was withheld or skipped.\n%s" % (commit[:12], "".join(
+            "- `%s`: not sent (%s).\n" % (p, why) for p, why in withheld + skipped)))
         return 0
-    size = sum(map(len, sections)) + sum(map(len, files.values()))
-    if size > a.max_chars:
-        raise Stop("the change has %d characters, over the limit of %d: name fewer files with --only"
-                   % (size, a.max_chars))
-    rid = "%s-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), commit[:7], secrets.token_hex(2))
+    material = dict({"change.diff": "\n".join(sections)}, **{"files/" + p: text for p, text in files.items()})
+    make_run("review", pid, source, top, t, material, tokens, withheld, skipped, a.max_chars,
+             {"commit": commit, "base": base, "subject": subject},
+             "commit %s \"%s\" against %s" % (commit[:12], subject, base[:12]))
+
+
+def cmd_ask(a):
+    expire()
+    pid, source, top = project()
+    t, never, _ = team(pid, a.set or ())
+    commit = git(["rev-parse", "--verify", "--end-of-options", (a.at or "HEAD") + "^{commit}"], top).strip()
+    material, tokens, withheld, skipped = {}, {}, [], []
+    hits = scan("question", enumerate(a.question.splitlines(), 1), [])
+    for path in dict.fromkeys(f.strip("/") for f in a.file or []):
+        entry = git(["ls-tree", "-z", commit, "--", path], top).rstrip("\0").split(None, 3)
+        if excluded(path, NEVER + never):
+            withheld.append([path, "excluded"])
+        elif unsafe(path) or len(entry) < 4 or entry[1] != "blob" or entry[0] == "120000":
+            skipped.append([path, "not a file at %s" % commit[:12]])
+        else:
+            raw = git(["cat-file", "blob", entry[2]], top, raw=True)
+            if b"\0" in raw[:8000]:
+                skipped.append([path, "binary"])
+                continue
+            text, tokens[path] = raw.decode("utf-8", "replace"), secrets.token_hex(4).upper()
+            if path not in a.skip_scan:
+                hits += scan(path, enumerate(text.splitlines(), 1), [])
+            material["files/" + path] = text + ("\n" if text and not text.endswith("\n") else "") + \
+                "trio-file-token: %s\n" % tokens[path]
+    if hits:
+        raise Stop("possible credential, so nothing was sent: %s. Leave the file out, or rerun with --skip-scan PATH "
+                   "if Ethan says it is safe." % "; ".join(hits[:10]))
+    make_run("ask", pid, source, top, t, material, tokens, withheld, skipped, a.max_chars,
+             {"commit": commit, "question": a.question.strip()},
+             "question at %s: %s" % (commit[:12], " ".join(a.question.split())[:120]))
+
+
+def make_run(kind, pid, source, top, t, material, tokens, withheld, skipped, limit, fields, head):
+    """Write the run folder (material, briefs, run.json) and print the scope for Ethan."""
+    notes = "".join("- `%s`: not sent (%s).\n" % (p, why) for p, why in withheld + skipped)
+    size = sum(map(len, material.values()))
+    if size > limit:
+        raise Stop("the material has %d characters, over the limit of %d: send fewer files" % (size, limit))
+    rid = "%s-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), fields["commit"][:7], secrets.token_hex(2))
     d = os.path.join(HOME, "runs", pid, rid)
-    write(os.path.join(d, "material", "change.diff"), "\n".join(sections))
-    for path, text in files.items():
-        write(os.path.join(d, "material", "files", *path.split("/")), text)
+    os.makedirs(os.path.join(d, "material"), mode=0o700)
+    for rel, text in material.items():
+        write(os.path.join(d, "material", *rel.split("/")), text)
     fp = fingerprint(os.path.join(d, "material"))
-    template = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "brief.md"))
+    template = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "brief.md" if kind == "review" else "ask.md"))
     for s in SEATS:
         write(os.path.join(d, "briefs", s + ".md"), template.format(
-            seat=SEATS[s], duties=t[s]["duties"], tools=TOOLS[s], project=pid, commit=commit[:12], subject=subject,
-            base=base[:12], files="\n".join("- `%s`" % p for p in tokens), notes=notes or "- none\n"))
-    write(os.path.join(d, "run.json"), {"id": rid, "project": pid, "source": source, "checkout": top,
-          "commit": commit, "base": base, "subject": subject, "tokens": tokens, "withheld": withheld,
-          "skipped": skipped, "fingerprint": fp, "team": t, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
-    print("run %s · project %s (%s)\ncommit %s \"%s\" against %s" % (rid, pid, source, commit[:12], subject, base[:12]))
-    print("send %d file(s), %d characters, fingerprint %s: %s" % (len(tokens), size, fp, ", ".join(tokens)))
+            seat=SEATS[s], duties=t[s]["duties"], tools=TOOLS[s], project=pid, notes=notes or "- none\n",
+            files="\n".join("- `%s`" % p for p in tokens) or "- none", **fields))
+    write(os.path.join(d, "run.json"), dict(fields, id=rid, kind=kind, project=pid, source=source, checkout=top,
+          tokens=tokens, withheld=withheld, skipped=skipped, fingerprint=fp, team=t,
+          created=time.strftime("%Y-%m-%dT%H:%M:%S%z")))
+    print("run %s · project %s (%s)\n%s" % (rid, pid, source, head))
+    print("send %d file(s), %d characters, fingerprint %s: %s" % (len(tokens), size, fp, ", ".join(tokens) or "none"))
     print(notes, end="")
     for s, c in t.items():
-        print("%s: %s · model %s · effort %s" % (SEATS[s], "reviews" if c["review"] == "yes" else "not asked",
-              c["model"] or "default", c["effort"] or "default"))
-    if not os.path.exists(os.path.join(HOME, "projects", pid, "sent.txt")):
+        print("%s: %s · model %s · effort %s" % (SEATS[s], ("reviews" if kind == "review" else "answers")
+              if c["review"] == "yes" else "not asked", c["model"] or "default", c["effort"] or "default"))
+    if tokens and not os.path.exists(os.path.join(HOME, "projects", pid, "sent.txt")):
         print("note: first send for this project: show Ethan this scope and ask before running")
     print("next: trio.py run %s" % rid)
 
@@ -282,7 +330,7 @@ def rundir(rid):
     return found[0]
 
 
-def command(s, c, folder, limit):
+def command(s, c, folder, limit, kind="review"):
     exe = os.environ.get("TRIO_CODEX" if s == "codex" else "TRIO_AGY") or shutil.which("codex" if s == "codex" else "agy")
     if not exe or not os.path.exists(exe):
         raise Stop("the %s client was not found" % ("codex" if s == "codex" else "agy"))
@@ -292,7 +340,7 @@ def command(s, c, folder, limit):
             (["-c", 'model_reasoning_effort="%s"' % e] if e else []) + \
             ["-c", 'approval_policy="never"', "-c", "mcp_servers={}", "--color", "never", "--cd", folder, "-"]
     return [exe, "--sandbox", "--mode", "plan", "--no-server"] + m + (["--effort=" + e] if e else []) + \
-        ["--print-timeout", "%ds" % max(limit - 10, 30), "--output-format", "stream-json", "-p", ASK_AGY]
+        ["--print-timeout", "%ds" % max(limit - 10, 30), "--output-format", "stream-json", "-p", ASK_AGY % READS[kind]]
 
 
 def kill(p, sig):
@@ -351,7 +399,7 @@ def attempt(d, r, s, limit):
         shutil.copytree(os.path.join(d, "material"), folder, dirs_exist_ok=True)
         shutil.copyfile(os.path.join(d, "briefs", s + ".md"), os.path.join(folder, "brief.md"))
         rec["fingerprint"] = fingerprint(folder, skip=("brief.md",))
-        rec["argv"] = command(s, c, folder, limit)
+        rec["argv"] = command(s, c, folder, limit, r.get("kind", "review"))
         os.makedirs(os.path.dirname(base), mode=0o700, exist_ok=True)
         with open(base + ".out", "wb") as out, open(base + ".err", "wb") as err:
             rec.update(launch(rec["argv"], folder, out, err, limit, s))
@@ -373,7 +421,8 @@ def cmd_run(a):
         th.start()
     for th in threads:
         th.join()
-    write(os.path.join(HOME, "projects", r["project"], "sent.txt"), r["id"] + "\n")
+    if r["tokens"]:  # project files went out: later sends need no first-send ask
+        write(os.path.join(HOME, "projects", r["project"], "sent.txt"), r["id"] + "\n")
     print("run %s: every attempt has ended; next: trio.py status %s" % (r["id"], r["id"]))
 
 
@@ -400,6 +449,8 @@ def judge(d, r, s):
     if rec is None:
         return "not run", "no attempt record", ""
     text, model, res, err = reply(base, s)
+    kind = r.get("kind", "review")
+    none = "no review" if kind == "review" else "no answer"
     info = "%s: model %s requested, %s reported · %s s · %s" % (SEATS[s], rec["model"] or "default", model,
                                                               rec["seconds"], rec.get("cleanup", "not started"))
     if rec.get("not_started"):
@@ -411,16 +462,17 @@ def judge(d, r, s):
         errors = [x for x in lines if re.match(r"(?i)error\b", x)]
         return "failed", ((errors or lines or ["exit %s, no message" % rec["exit"]])[-1])[:160], info
     if res.get("denied_actions"):
-        return "no review", "denied: %s" % clean(json.dumps(res["denied_actions"], ensure_ascii=False))[:80], info
-    heads = set(re.findall(r"(?m)^\W*(ASSIGNMENT|COVERAGE|NO FINDINGS|FINDINGS)\b", text))
+        return none, "denied: %s" % clean(json.dumps(res["denied_actions"], ensure_ascii=False))[:80], info
+    heads = set(re.findall(r"(?m)^\W*(ASSIGNMENT|COVERAGE|NO FINDINGS|FINDINGS|ANSWER)\b", text))
     seen = [p for p, tok in r["tokens"].items() if tok in text]
-    if not {"ASSIGNMENT", "COVERAGE"} <= heads or not heads & {"FINDINGS", "NO FINDINGS"}:
-        return "no review", "no answer outline" if text.strip() else "empty answer", info
-    if not seen:
-        return "no review", "read none of the files", info
+    if (not {"ASSIGNMENT", "COVERAGE"} <= heads or not heads & {"FINDINGS", "NO FINDINGS"}) if kind == "review" \
+            else not {"ASSIGNMENT", "ANSWER"} <= heads:
+        return none, "no answer outline" if text.strip() else "empty answer", info
+    if r["tokens"] and not seen:
+        return none, "read none of the files", info
     if len(seen) < len(r["tokens"]):
         return "partial", "covered %d of %d files" % (len(seen), len(r["tokens"])), info
-    return "complete", "no findings" if "FINDINGS" not in heads else "", info
+    return "complete", "no findings" if kind == "review" and "FINDINGS" not in heads else "", info
 
 
 def cmd_status(a):
@@ -436,7 +488,8 @@ def cmd_status(a):
         asked, done = asked + 1, done + (state == "complete")
         head.append("%s %s%s" % (SEATS[s], state, " (%s)" % why if why else ""))
         lines.append(info)
-    print(" · ".join(head + ["external reviews %d/%d" % (done, asked)]))
+    print(" · ".join(head + ["external %s %d/%d" % ("reviews" if r.get("kind", "review") == "review" else "answers",
+                                                      done, asked)]))
     print("\n".join(lines))
     print("material %s" % os.path.join(d, "material"))
 
@@ -452,14 +505,19 @@ def cmd_answer(a):
 def main():
     ap = argparse.ArgumentParser(prog="trio.py", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--set", action="append", help="one-run setting: codex.model=NAME, gemini.duties=TEXT and so on")
+    common.add_argument("--skip-scan", action="append", default=[], metavar="PATH", help="skip the credential scan here")
+    common.add_argument("--max-chars", type=int, default=250000)
     sub.add_parser("project")
     sub.add_parser("alias").add_argument("name")
-    p = sub.add_parser("prepare")
+    p = sub.add_parser("prepare", parents=[common])
     p.add_argument("commit", nargs="?")
     p.add_argument("--only", action="append", help="review only this path or folder (repeatable)")
-    p.add_argument("--set", action="append", help="one-run setting: codex.model=NAME, gemini.duties=TEXT and so on")
-    p.add_argument("--skip-scan", action="append", default=[], metavar="PATH", help="skip the credential scan here")
-    p.add_argument("--max-chars", type=int, default=250000)
+    p = sub.add_parser("ask", parents=[common])
+    p.add_argument("question")
+    p.add_argument("--file", action="append", help="send this file as it is at --at (repeatable)")
+    p.add_argument("--at", help="the commit to take the files from (default HEAD)")
     sub.add_parser("run").add_argument("run")
     sub.choices["run"].add_argument("--timeout", type=float, default=600)
     sub.add_parser("status").add_argument("run")

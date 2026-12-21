@@ -35,11 +35,12 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 
 | File | What | Budget |
 |---|---|---|
-| `skill/SKILL.md` | The `/trio` and `/trio review` flows and Claude's rules | about 150 lines |
-| `skill/trio.py` | `project`, `alias`, `prepare`, `run`, `status`: the mechanical work | about 300 lines, standard library, Python 3.9+ |
-| `skill/brief.md` | The review brief with the fixed answer outline | short |
+| `skill/SKILL.md` | The `/trio`, `/trio review` and (P2) `/trio ask` flows and Claude's rules | about 150 lines |
+| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 300 lines, standard library, Python 3.9+ |
+| `skill/brief.md`, `skill/ask.md` | The review brief and (P2) the question brief, each with a fixed answer outline | short |
 | `install.sh` | Copies `skill/` to `~/.claude/skills/trio/`, or removes it | short |
-| `tests/` | Fake clients and eight checks | under 10 s |
+| `tests/` | Fake clients and eight checks; P2 adds a ninth, for `ask` | under 10 s |
+| `tools/smoke.py` (P2) | Smoke-tests the real clients the way Trio calls them, on synthetic material | short |
 
 Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 

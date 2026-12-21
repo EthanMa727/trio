@@ -1,5 +1,5 @@
 """Offline checks for skill/trio.py with fake clients: no real client, no real ~/.trio, no network."""
-import glob, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
+import glob, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 
 TRIO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skill", "trio.py")
 
@@ -7,10 +7,11 @@ TRIO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skill", "
 FAKE = r'''#!{python}
 import json, os, re, subprocess, sys, time
 SEAT, MODE = {seat!r}, {mode!r}
-diff = open("change.diff", encoding="utf-8").read()
-toks = re.findall(r"(?m)^#trio-file (.+) ([0-9A-F]{{8}})$", diff)
+diff = open("change.diff", encoding="utf-8").read() if os.path.exists("change.diff") else ""
 files = {{os.path.relpath(os.path.join(d, n)): open(os.path.join(d, n), encoding="utf-8").read()
          for d, _, ns in os.walk("files") for n in ns}}
+toks = re.findall(r"(?m)^#trio-file (.+) ([0-9A-F]{{8}})$", diff) or [
+    (p, m.group(1)) for p, t in sorted(files.items()) for m in [re.search(r"trio-file-token: ([0-9A-F]{{8}})\n$", t)] if m]
 cap = dict(argv=sys.argv, brief=open("brief.md", encoding="utf-8").read(), diff=diff, files=files,
            env=sorted(os.environ), stdin=sys.stdin.read() if SEAT == "codex" else "")
 if MODE == "hang":
@@ -23,6 +24,9 @@ text = {{"good": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nFINDINGS:\n1. [low] a.py
         "partial": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nFINDINGS:\n1. [low] a.py:1 (after the change): x.\n" % cov,
         "nofind": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nNO FINDINGS: checked every line.\n" % cov,
         "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: all files\nNO FINDINGS: looks fine.\n"}}.get(MODE, "")
+if not diff:
+    text = {{"good": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nANSWER: yes, because x.\n" % (cov or "none"),
+            "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: none\nANSWER: looks fine.\n"}}.get(MODE, "")
 model = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--model=")), None)
 if SEAT == "codex":
     sys.stderr.write("workdir: %s\nmodel: %s\n" % (os.getcwd(), model or "gpt-fake"))
@@ -262,6 +266,47 @@ class Checks(unittest.TestCase):
         p = b.trio(r, "prepare")
         self.assertEqual(p.returncode, 3)
         self.assertIn("merge commit", p.stderr)
+        spec = importlib.util.spec_from_file_location("trio_module", TRIO)
+        trio = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trio)
+        for path in ("con.txt", "a/NUL", "a/b:c", "a/b.", "a\\b", "x/lpt1.log"):
+            self.assertTrue(trio.unsafe(path, True), path)
+        self.assertFalse(trio.unsafe("a/b.py", True) or trio.unsafe("conx.txt", True) or trio.unsafe("a/b:c", False))
+        self.assertTrue(trio.unsafe("../x", False) and trio.unsafe("a//b", False))
+
+    def test_9_ask_sends_only_named_files_and_counts_answers(self):
+        b = Box(self)
+        r = b.repo("q", {"app/core.py": "def f():\n    return 1", ".env": "MARK-ENV\n", "notes.md": "MARK-NOTES\n"})
+        p = b.trio(r, "ask", "Which name is better?")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("send 0 file(s)", p.stdout)
+        self.assertNotIn("first send", p.stdout)
+        rid = re.search(r"^run (\S+)", p.stdout, re.M).group(1)
+        b.trio(r, "run", rid)
+        self.assertIn("Codex complete · Gemini complete · external answers 2/2", b.trio(r, "status", rid).stdout)
+        self.assertIn("Which name is better?", b.capture("gemini")["brief"])
+        self.assertEqual(b.capture("gemini")["files"], {})
+        self.assertIn("the files under files/, if there are any", " ".join(b.capture("gemini")["argv"]))
+        b.fakes("notokens", "good")
+        p = b.trio(r, "ask", "Is f() safe?", "--file", "app/core.py", "--file", ".env", "--file", "missing.py",
+                   "--set", "codex.model=m-ask")
+        self.assertIn("first send for this project", p.stdout)
+        rid = re.search(r"^run (\S+)", p.stdout, re.M).group(1)
+        b.trio(r, "run", rid)
+        st = b.trio(r, "status", rid).stdout
+        self.assertIn("Codex no answer (read none of the files) · Gemini complete · external answers 1/2", st)
+        sent = b.capture("gemini")
+        self.assertEqual(list(sent["files"]), [os.path.join("files", "app", "core.py")])
+        token = json.loads(slurp(os.path.join(b.run_dir(rid), "run.json")))["tokens"]["app/core.py"]
+        self.assertEqual(list(sent["files"].values())[0], "def f():\n    return 1\ntrio-file-token: %s\n" % token)
+        self.assertFalse(any("MARK-" in x for x in (sent["brief"], json.dumps(sent["files"]))))
+        self.assertIn("--model=m-ask", b.capture("codex")["argv"])
+        run = json.loads(slurp(os.path.join(b.run_dir(rid), "run.json")))
+        self.assertEqual((run["kind"], run["withheld"], [x[0] for x in run["skipped"]]),
+                         ("ask", [[".env", "excluded"]], ["missing.py"]))
+        p = b.trio(r, "ask", "Use key %s?" % ("sk-" + "Q" * 24))
+        self.assertEqual(p.returncode, 3)
+        self.assertIn("question:1 (API key)", p.stderr)
 
 
 if __name__ == "__main__":

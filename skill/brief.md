@@ -6,7 +6,7 @@ You are {seat}, one of two outside reviewers on a team led by Claude. Claude che
 
 ## The change
 
-Project {project}, commit {commit} "{subject}", compared with {base}.
+Project {project}, commit {commit:.12} "{subject}", compared with {base:.12}.
 
 This folder holds the material, and only it:
 - `change.diff`: one section per file. Each section starts with a line `#trio-file <path> <token>`.

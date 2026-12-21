@@ -10,7 +10,7 @@ if [ "${1:-}" = "--remove" ]; then
   exit 0
 fi
 mkdir -p "$dst"
-for f in SKILL.md trio.py brief.md; do
+for f in SKILL.md trio.py brief.md ask.md; do
   cp "$src/$f" "$dst/$f"
 done
-echo "installed SKILL.md, trio.py and brief.md into $dst"
+echo "installed SKILL.md, trio.py, brief.md and ask.md into $dst"
