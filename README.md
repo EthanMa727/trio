@@ -29,9 +29,13 @@ It needs Git, Python 3.9 or later, and the `codex` and `agy` clients, each logge
 - the full text of each changed file after the change.
 
 Before anything is sent:
-- **Excluded files** are withheld: the defaults, such as `.env*`, keys and `*secret*`, and the profile's `never send`. Withholding covers renames and copies out of an excluded path.
-- **Not sent at all:** links, submodules and binary files.
-- **Credential scan.** A small scan stops the run before sending.
+- **Excluded files** are held back: the defaults, such as `.env*`, `id_*`, keys and `*secret*`, and the profile's `never send`. This covers the renames and exact copies that Git finds, out of an excluded path.
+- **Not sent at all:**
+  - links and submodules;
+  - binary files and text that is not UTF-8;
+  - unsafe names.
+- **Credential scan.** A small, pattern-based scan of everything a member receives stops the run before anything is written.
+- **Scope.** `prepare` prints the commit, the files, the recipients and any exception. Claude goes on only when Ethan's request named that scope.
 
 The clients are called without any bypass flag. Codex runs with `--sandbox read-only`; agy runs with `--sandbox --mode plan`. Their environment is an allow-list, so API keys never reach them. A read-only client can still read other files on the machine.
 
@@ -42,7 +46,7 @@ The clients are called without any bypass flag. Codex runs with `--sandbox read-
 | `skill/SKILL.md` | The flows Claude follows |
 | `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `run`, `status`, `answer` |
 | `skill/brief.md`, `skill/ask.md` | The briefs each member receives, for a review and for a question |
-| `tests/test_trio.py` | Nine offline checks with fake clients |
+| `tests/test_trio.py` | Eight offline checks with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
 | `docs/windows.md` | The Windows steps |
 | `docs/plan.md` | The plan, the verified client calls and the decisions |

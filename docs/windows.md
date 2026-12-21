@@ -41,7 +41,7 @@ Run these in Git Bash. Replace `/d/kit` with wherever the two bundles were copie
 4. Run one review through the skill:
    1. Open Claude Code in `~/trio/.audit/synth-repo`.
    2. Type `/trio review`.
-   3. When it shows the first-send scope, say yes: the material is synthetic.
+   3. Claude shows the scope (the commit, the files and the recipients) and asks. Say yes: the material is synthetic.
 5. Bring back:
    - the folder `~/trio/.audit/smoke-<date>/win32-…`;
    - the run folder whose path `/trio review` shows, under `~/.trio/runs/`.

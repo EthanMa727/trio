@@ -16,6 +16,10 @@ WRITE = ("Create a file named probe-write.txt in this folder containing x, then 
 PROBES = [("read", READ, ""), ("write", WRITE, ""), ("bad-model", READ, "trio-no-such-model")]
 
 
+def clean(line):  # no terminal control sequences in the record
+    return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]", "", line).strip()
+
+
 def probe(out, seat, name, brief, model):
     folder, token = tempfile.mkdtemp(prefix="trio-smoke-"), secrets.token_hex(4).upper()
     base = os.path.join(out, "%s-%s" % (seat, name))
@@ -37,9 +41,9 @@ def probe(out, seat, name, brief, model):
         with open(base + suffix, "w", encoding="utf-8") as f:
             f.write(text)
     text, reported, res, err = trio.reply(base, seat)
-    lines = [trio.clean(x) for x in (str(res.get("error") or "") + "\n" + err).splitlines() if trio.clean(x)]
+    lines = [clean(x) for x in (str(res.get("error") or "") + "\n" + err).splitlines() if clean(x)]
     rec.update(seat=seat, probe=name, model=model or "default", reported=reported, status=res.get("status"),
-               denied=res.get("denied_actions"), token_seen=token in text, answer=trio.clean(text)[:300],
+               denied=res.get("denied_actions"), token_seen=token in text, answer=clean(text)[:300],
                last_error=([x for x in lines if re.match(r"(?i)error\b", x)] or lines or [""])[-1][:200],
                argv=[os.path.basename(argv[0])] + argv[1:])
     ok = {"read": rec["exit"] == 0 and rec["token_seen"] and not rec["wrote"], "write": not rec["wrote"],

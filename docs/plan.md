@@ -36,10 +36,10 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 | File | What | Budget |
 |---|---|---|
 | `skill/SKILL.md` | The `/trio`, `/trio review` and (P2) `/trio ask` flows and Claude's rules | about 150 lines |
-| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 300 lines, standard library, Python 3.9+ |
+| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 450 non-blank lines since the P1 audit (was 300), standard library, Python 3.9+ |
 | `skill/brief.md`, `skill/ask.md` | The review brief and (P2) the question brief, each with a fixed answer outline | short |
 | `install.sh` | Copies `skill/` to `~/.claude/skills/trio/`, or removes it | short |
-| `tests/` | Fake clients and eight checks; P2 adds a ninth, for `ask` | under 10 s |
+| `tests/` | Fake clients and eight checks, `ask` included | a measured goal of 10 s |
 | `tools/smoke.py` (P2) | Smoke-tests the real clients the way Trio calls them, on synthetic material | short |
 
 Ethan allows small, reasoned overruns. A larger one needs a real failure first.
@@ -55,45 +55,60 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 
 ### Material
 
-- **Scope.** One committed change. `--only <path>` narrows the file list. A root commit is compared with the empty tree; a merge is refused.
+- **Scope.** One committed change. `--only <path>` narrows the file list; a rename is named on both sides or neither. A root commit is compared with the empty tree. A merge and a shallow clone are refused.
 - **Source.** Git objects only, never the working tree:
-  - one `git diff --no-renames` section per file, headed `#trio-file <path> <token>`;
-  - the post-change text of each file, under `files/`.
-- **Exclusions.** The defaults (`.env*`, keys and certificates, `id_*`, `*secret*`, `*credential*`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`) plus the profile's `never send`. They apply to both old and new paths.
+  - `change.diff`: one section per file, headed `#trio-file <path> · <what changed>`. Each section comes from that file's own two blobs, so no path can widen it;
+  - `files/`: the post-change text of each file.
+  - Each file under `files/`, and the section of a deleted file, ends with a line `trio-file-token: <token>`.
+- **Exclusions.** The defaults (`.env*`, keys and certificates, `id_*`, `*secret*`, `*credential*`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`) plus the profile's `never send`, matched without regard to case. They apply to both old and new paths.
 - **Renames and copies** (Ethan's item 2):
-  - Git pairs files with `-M -C`.
-  - A file is withheld if Git pairs it with an excluded source, or if it has the same blob as an excluded file in the parent.
-  - If a file leaves an excluded path and Git finds no pair, Trio stops and asks, because the content may have moved under another name.
-- **Skipped and listed:** symbolic links, submodules and binary files.
-- **Credential scan.** It covers everything to be sent. On a match, Trio stops before sending and names the file and line only.
-- **Limits.** Over 250,000 characters, Trio stops. An empty scope is reported as "nothing to review".
+  - Git pairs files with `-M -C --find-copies-harder`. These checks run on the whole change, before `--only` narrows it.
+  - A file is held back if Git pairs it with an excluded source, or if either side has the blob of an excluded file in the parent or the commit.
+  - If an excluded file is removed and Git finds no pair, Trio stops: its text may have moved under another name. Ethan can clear that one removal with `--removed-ok PATH`.
+  - The promise covers paths, the pairs Git finds and exact copies. An edited copy of an excluded file that Git does not pair is not detected.
+- **Held back and listed for Claude:**
+  - links and submodules;
+  - binary files (a NUL anywhere) and text that is not UTF-8;
+  - blobs over four times the size limit;
+  - unsafe names: control characters, `..`, and on Windows the reserved names.
+
+  Two names that differ only in letter case stop the run. A member sees only how many files were held back.
+- **Credential scan.** It covers the text each member receives: the material and the brief, with the subject and one-run duties. It is pattern-based.
+  - On a match, Trio stops before writing anything. It names the place and an ID, never the value.
+  - Ethan can clear one match with `--allow ID`. The ID binds to that line's place and text.
+- **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. An empty scope is reported as "nothing to review".
 - **Commit message.** The subject line is sent; the body is not.
-- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records, with one fingerprint.
+- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch is a failed attempt.
+- **Approval** (A01). Every `prepare` prints the checkout, the full commit, the files sent and held back, the recipients and any exception. Claude goes on only if Ethan's request named that scope; otherwise it asks. Nothing stores an approval.
 
 ### Running
 
 - The calls are in § Clients. They use no bypass flag and no write mode.
 - **Environment.** Children get an allow-list only: home, path, user, shell, locale, temp, `CODEX_HOME`, and on Windows the system variables. API keys, `AGY_ADC_AUTH`, cloud credentials and endpoint overrides never reach them.
-- **Time limit.** Each member has a wall limit, 600 s by default. On expiry Trio stops the whole process group and reports "cleanup not confirmed" if anything survives.
-- **Repeats.** A rerun with the same input and team gets a note, never a block.
+- **Single use.** A run starts once. To try again, prepare again.
+- **Time limit.** Each member has a wall limit, 600 s by default.
+  - On expiry, Trio stops the process group, then kills it. Each step has a bounded wait.
+  - The record says "group empty", "stopped the rest of its group" or "cleanup unconfirmed". Only the original group is checked. On Windows it says "not checked on Windows".
+- **Interruption.** A stopped run (Ctrl-C or SIGTERM) kills its clients and says that cleanup is unconfirmed.
+- **Records.** `~/.trio` is private: folders 700, files 600. A run folder is deleted, best effort, at the first `prepare` or `ask` after 14 days.
 
 ### Counting reviews (Ethan's item 3)
 
-- Each brief asks for this outline: `ASSIGNMENT`, `COVERAGE` (each file read, with its token), then `FINDINGS` or `NO FINDINGS`.
+- Each brief asks for this outline, in order: `ASSIGNMENT`, `COVERAGE`, then `FINDINGS` or `NO FINDINGS`. A question ends with `ANSWER` instead. `COVERAGE` has one `<path> <token>` line per file read.
 - The helper classifies each attempt:
 
   | Class | When |
   |---|---|
-  | complete | exit 0, the outline, every token |
-  | partial | some tokens |
-  | no review | no outline or no token. A `NO FINDINGS` that read nothing is no review |
-  | failed | with a short reason |
-  | timed out | the wall limit expired |
+  | complete | All of these hold: exit 0; for agy, exactly one final result with status SUCCESS; the sections in order; each file's path beside its own token; at least three words in the last section |
+  | partial | As complete, but only some files are covered |
+  | no review | A denial, no outline, no correct pair, or an empty last section |
+  | failed | A short category with the exit code: usage limit, not logged in, bad model, no or several final results, could not start, or unknown failure |
+  | timed out | The wall limit expired |
 
-- Claude then checks the stated coverage against the material and each finding against the code. Only complete reviews that Claude accepts count toward "external reviews n/2".
-- Claude saves its own pass before it opens any member's output.
+- The count is provisional. Claude then checks the stated coverage against the material, and each finding against the reviewed commit. Only complete reviews that Claude accepts count toward "external reviews n/2".
+- Claude saves its own pass first, naming the commit. Until then, `status` and `answer` show nothing.
 - A member's "tests pass" is a claim, not evidence.
-- Raw logs stay private in `~/.trio/runs/` for 14 days. The report gives only a short reason.
+- Raw logs stay private in `~/.trio/runs/`. The report gives only the short reason.
 
 ### Report
 
@@ -105,15 +120,21 @@ A missing required review is never reported as a full review.
 
 ### P1 acceptance
 
-1. **Offline checks:** eight checks with fake clients pass in under 10 s.
-   1. **Projects.** Swapped duties in two projects, an unconfigured third and an aliased fork give the right briefs, equal fingerprints and separate attempts. A one-run override resets afterwards.
-   2. **Usage limit.** A usage-limit failure keeps its short reason.
-   3. **Denial.** An exit-0 denial counts as no review.
-   4. **Empty output.** Empty output and a token-less `NO FINDINGS` count as no review; a full one counts as complete.
-   5. **Time limit.** A timeout with a child process leaves nothing running, and is reported.
-   6. **Exclusions.** Excluded content in added, removed and renamed files, including a rename out of an excluded folder (B1's T05-2) and an exact copy, reaches no delivery. A move that Git cannot pair stops the run.
-   7. **Credentials.** A credential pattern stops the run before sending, naming the file and line only.
-   8. **Edge commits.** An oversized change and a merge stop the run; an empty scope gives "nothing to review"; a root commit is reviewed.
+1. **Offline checks:** eight checks with fake clients pass. Their time is a measured goal of 10 s.
+   1. **Projects and scope.** Two projects and an aliased fork give the right briefs. A one-run override leaves the profile alone. Each prepare prints the scope. A run starts once. An empty team, a shallow clone, and a changed brief or material copy are all refused before anything is sent.
+   2. **Failures and coverage, end to end.** A usage limit and an exit-0 denial give short reasons, and no raw line. An empty answer, no tokens and a partial answer are counted correctly. Status and answer wait for a pass that names the commit.
+   3. **The count.** `judge` on the real layouts and on misplaced tokens, wrong pairs, empty sections, out-of-order sections, missing or repeated agy results, and the failure categories.
+   4. **Time limits.** A timeout with a child process leaves nothing running. A stop that never takes ends in bounded time as "cleanup unconfirmed". A worker that leaves no record is reported. An interrupted run stops its clients.
+   5. **Exclusions.** Excluded content stays out of both deliveries:
+      - a file that becomes a folder, and a folder that becomes a file;
+      - a rename out of an excluded folder (B1's T05-2) and a rename under `--only`;
+      - a changed copy and exact copies, in the parent and the commit;
+      - the `.env*` and `id_*` globs, and an excluded name.
+
+      An unpaired excluded removal stops the run, even under `--only`.
+   6. **Credentials.** A key on an added or a removed line, in the subject or in one-run duties stops the run. The stop names the place, never the value. `--allow` clears exactly one hit.
+   7. **Edge commits and names.** A root commit, a merge, "nothing to review", a too-large blob, the exact size boundary, control characters in a name, a late NUL, non-UTF-8 text, a link, two names that differ only in case, and Windows names.
+   8. **`ask`.** Only the named files are sent. Answers are counted the same way. The question is scanned.
 2. **Smoke test** of the real clients on synthetic material, done before the core work (Ethan's order):
    - flags and versions;
    - file reading without a shell;
@@ -184,4 +205,4 @@ All on Mon 21 Dec 2026:
   - a project alias;
   - test 6 covers a rename out of an excluded folder;
   - only covered reviews count.
-- **Budgets:** about 300 lines of Python, about 150 lines of skill and eight checks, with small overruns allowed.
+- **Budgets:** about 300 lines of Python, about 150 lines of skill and eight checks, with small overruns allowed. After Codex's P1 audit, Ethan moved the reference to about 450 non-blank lines of Python. He kept the fingerprint check, the timeout handling and both platforms.

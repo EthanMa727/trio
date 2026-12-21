@@ -1,5 +1,7 @@
 """Offline checks for skill/trio.py with fake clients: no real client, no real ~/.trio, no network."""
-import glob, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
+import argparse, contextlib, glob, importlib.util, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading
+import time, unittest, warnings
+from unittest import mock
 
 TRIO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skill", "trio.py")
 
@@ -8,10 +10,13 @@ FAKE = r'''#!{python}
 import json, os, re, subprocess, sys, time
 SEAT, MODE = {seat!r}, {mode!r}
 diff = open("change.diff", encoding="utf-8").read() if os.path.exists("change.diff") else ""
-files = {{os.path.relpath(os.path.join(d, n)): open(os.path.join(d, n), encoding="utf-8").read()
+files = {{os.path.relpath(os.path.join(d, n)).replace(os.sep, "/"): open(os.path.join(d, n), encoding="utf-8").read()
          for d, _, ns in os.walk("files") for n in ns}}
-toks = re.findall(r"(?m)^#trio-file (.+) ([0-9A-F]{{8}})$", diff) or [
-    (p, m.group(1)) for p, t in sorted(files.items()) for m in [re.search(r"trio-file-token: ([0-9A-F]{{8}})\n$", t)] if m]
+toks = [(p[6:], m.group(1)) for p, t in sorted(files.items()) for m in [re.search(r"trio-file-token: ([0-9A-F]{{8}})\n$", t)] if m]
+for sec in re.split(r"(?m)^#trio-file ", diff)[1:]:
+    m = re.search(r"trio-file-token: ([0-9A-F]{{8}})\n$", sec)
+    if m:
+        toks.append((sec.split(" · ")[0], m.group(1)))
 cap = dict(argv=sys.argv, brief=open("brief.md", encoding="utf-8").read(), diff=diff, files=files,
            env=sorted(os.environ), stdin=sys.stdin.read() if SEAT == "codex" else "")
 if MODE == "hang":
@@ -19,28 +24,27 @@ if MODE == "hang":
 json.dump(cap, open(os.path.join(os.environ["HOME"], "capture-%s.json" % SEAT), "w"))
 if MODE == "hang":
     time.sleep(60)
-cov = "\n".join("%s %s" % t for t in (toks[:1] if MODE == "partial" else toks))
-text = {{"good": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nFINDINGS:\n1. [low] a.py:1 (after the change): x.\n" % cov,
-        "partial": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nFINDINGS:\n1. [low] a.py:1 (after the change): x.\n" % cov,
-        "nofind": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nNO FINDINGS: checked every line.\n" % cov,
-        "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: all files\nNO FINDINGS: looks fine.\n"}}.get(MODE, "")
+head = "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\n" % "\n".join("%s %s" % t for t in (toks[:1] if MODE == "partial" else toks))
+text = {{"good": head + "FINDINGS:\n1. [low] a.py:1 (after the change): x.\n", "partial": head + "FINDINGS:\n1. [low] a.py:1: x.\n",
+        "deny0": head + "FINDINGS:\n1. [high] a.py:1: plausible but unchecked.\n",
+        "nofind": head + "NO FINDINGS: checked every line.\n",
+        "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: all files\nNO FINDINGS: looks fine to me.\n"}}.get(MODE, "")
 if not diff:
-    text = {{"good": "ASSIGNMENT: as asked.\nCOVERAGE:\n%s\nANSWER: yes, because x.\n" % (cov or "none"),
-            "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: none\nANSWER: looks fine.\n"}}.get(MODE, "")
+    text = {{"good": head + "ANSWER: yes, because x.\n",
+            "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: none\nANSWER: looks fine to me.\n"}}.get(MODE, "")
 model = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--model=")), None)
 if SEAT == "codex":
     sys.stderr.write("workdir: %s\nmodel: %s\n" % (os.getcwd(), model or "gpt-fake"))
     if MODE == "quota":
-        sys.stderr.write("ERROR: You've hit your usage limit. Try again at 6:15 PM.\n")
+        sys.stderr.write("RAW-ONE\nERROR: You've hit your usage limit. Try again at 6:15 PM.\nRAW-TWO\n")
         sys.exit(1)
     sys.stdout.write(text)
     sys.exit(0)
-print(json.dumps({{"init": {{"model": model, "permission_mode": "request-review"}}}}))
+print(json.dumps({{"event": "init", "init": {{"model": model, "permission_mode": "request-review"}}}}))
 res = {{"status": "SUCCESS", "response": text}}
 if MODE == "deny0":
-    res["denied_actions"] = ["command"]
-    sys.stderr.write("no output produced: a tool required the command permission\n")
-print(json.dumps({{"result": res}}))
+    res["denied_actions"] = ["RAW-DENIED\ncommand"]
+print(json.dumps({{"event": "result", "result": res}}))
 '''
 
 
@@ -53,6 +57,25 @@ def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
+
+
+def module(home):
+    """The helper as a module, for checks of one function. Its HOME is the test's."""
+    spec = importlib.util.spec_from_file_location("trio_module", TRIO)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m.HOME = home
+    return m
+
+
+def gone(pid):
+    for _ in range(30):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    return False
 
 
 class Box:
@@ -71,6 +94,8 @@ class Box:
             path = os.path.join(self.root, "fake-" + seat)
             write(path, FAKE.format(python=sys.executable, seat=seat, mode=mode))
             os.chmod(path, 0o755)
+            if os.path.exists(os.path.join(self.home, "capture-%s.json" % seat)):
+                os.remove(os.path.join(self.home, "capture-%s.json" % seat))
 
     def env(self):
         return {"PATH": os.environ["PATH"], "HOME": self.home, "TMPDIR": os.path.join(self.root, "tmp"),
@@ -106,157 +131,328 @@ class Box:
     def pid(self, repo):
         return re.search(r"^project (\S+)", self.trio(repo, "project").stdout, re.M).group(1)
 
-    def review(self, repo, *args, timeout="30"):
+    def prepare(self, repo, *args):
         p = self.trio(repo, "prepare", *args)
         assert p.returncode == 0, p.stderr
-        rid = re.search(r"^run (\S+)", p.stdout, re.M).group(1)
+        return re.search(r"^run (\S+)", p.stdout, re.M).group(1), p.stdout
+
+    def blind_pass(self, rid):
+        write(os.path.join(self.run_dir(rid), "claude-pass.md"),
+              "# Claude's pass · %s\nNo findings after reading every file.\n" % self.run(rid)["commit"][:7])
+
+    def review(self, repo, *args, timeout="30", passed=True):
+        rid, out = self.prepare(repo, *args)
         assert self.trio(repo, "run", rid, "--timeout", timeout).returncode == 0
-        return rid, p.stdout, self.trio(repo, "status", rid).stdout
+        if passed:
+            self.blind_pass(rid)
+        return rid, out, self.trio(repo, "status", rid).stdout
 
     def capture(self, seat):
         with open(os.path.join(self.home, "capture-%s.json" % seat), encoding="utf-8") as f:
             return json.load(f)
 
+    def sent(self):
+        """Everything both fakes received: briefs, diffs, files, arguments and input."""
+        return [x for s in ("codex", "gemini") for c in [self.capture(s)]
+                for x in (c["brief"], c["diff"], json.dumps(c["files"]), " ".join(c["argv"]), c["stdin"])]
+
     def run_dir(self, rid):
         return glob.glob(os.path.join(self.trio_home, "runs", "*", rid))[0]
 
+    def run(self, rid):
+        return json.loads(slurp(os.path.join(self.run_dir(rid), "run.json")))
+
 
 class Checks(unittest.TestCase):
-    def test_1_projects_duties_fork_and_one_run_override(self):
+    def test_1_projects_scope_and_single_use(self):
         b = Box(self)
-        alpha, beta, gamma = (b.repo(n, {n + ".py": "v = 1\n"}) for n in ("alpha", "beta", "gamma"))
-        for r in (alpha, beta, gamma):
-            b.commit(r, {os.path.basename(r) + ".py": "v = 2\n"})
+        alpha = b.repo("alpha", {"alpha.py": "v = 1\n"})
+        b.commit(alpha, {"alpha.py": "v = 2\n"})
         fork = os.path.join(b.root, "fork")
         b.git(b.root, "clone", "-q", alpha, fork)
         self.assertEqual(b.pid(alpha), b.pid(fork))
-        write(os.path.join(b.trio_home, "projects", b.pid(alpha), "team.md"),
-              "codex.model: m-alpha\n\n## Codex\nDUTY-ONE\n\n## Gemini\nDUTY-TWO\n")
-        write(os.path.join(b.trio_home, "projects", b.pid(beta), "team.md"), "## Codex\nDUTY-TWO\n\n## Gemini\nDUTY-ONE\n")
+        profile = os.path.join(b.trio_home, "projects", b.pid(alpha), "team.md")
+        write(profile, "codex.model: m-alpha\n\n## Codex\nDUTY-ONE\n\n## Gemini\nDUTY-TWO\n")
         rid, out, st = b.review(alpha)
-        self.assertIn("first send for this project", out)
+        for text in ("checkout " + os.path.realpath(alpha), "commit " + b.git(alpha, "rev-parse", "HEAD"),
+                     "recipients: OpenAI (Codex), Google (Gemini)", "material " + os.path.join(b.run_dir(rid), "material"),
+                     "next: unless Ethan's request named this scope"):
+            self.assertIn(text, out)
         self.assertIn("external reviews 2/2", st)
         self.assertIn("DUTY-ONE", b.capture("codex")["brief"])
         self.assertIn("DUTY-TWO", b.capture("gemini")["brief"])
         self.assertNotIn("DUTY-TWO", b.capture("codex")["brief"])
         self.assertIn("--model=m-alpha", b.capture("codex")["argv"])
-        prints = {json.loads(slurp(os.path.join(b.run_dir(rid), "attempts", s + ".json")))["fingerprint"]
-                  for s in ("codex", "gemini")}
-        self.assertEqual(prints, {json.loads(slurp(os.path.join(b.run_dir(rid), "run.json")))["fingerprint"]})
         self.assertEqual(b.capture("codex")["diff"], b.capture("gemini")["diff"])
         for name in ("OPENAI_API_KEY", "TRIO_HOME", "TRIO_CODEX", "GIT_CONFIG_GLOBAL"):
             self.assertNotIn(name, b.capture("codex")["env"] + b.capture("gemini")["env"])
-        _, out2, _ = b.review(alpha)
-        self.assertNotIn("first send", out2)
-        b.review(beta)
-        self.assertIn("DUTY-TWO", b.capture("codex")["brief"])
-        self.assertIn("DUTY-ONE", b.capture("gemini")["brief"])
-        b.review(gamma)
-        self.assertIn("Correctness, regressions", b.capture("codex")["brief"])
+        again = b.trio(alpha, "run", rid)
+        self.assertEqual((again.returncode, "used once" in again.stderr), (3, True))
+        b.commit(alpha, {"next.txt": "n\n"})
+        p = b.trio(alpha, "prepare")
+        self.assertIn("next: unless Ethan's request named this scope", p.stdout)
+        self.assertIn("next.txt", p.stdout)
         self.assertEqual(b.trio(fork, "alias", "alpha-fork").returncode, 0)
         self.assertEqual(b.pid(fork), "alpha-fork")
         b.review(fork)
-        self.assertNotIn("DUTY-ONE", b.capture("codex")["brief"])
+        self.assertIn("Correctness, regressions", b.capture("codex")["brief"])
         b.review(alpha, "--set", "codex.model=m-once", "--set", "gemini.duties=ONE-OFF")
         self.assertIn("--model=m-once", b.capture("codex")["argv"])
         self.assertIn("ONE-OFF", b.capture("gemini")["brief"])
-        b.review(alpha)
-        self.assertIn("--model=m-alpha", b.capture("codex")["argv"])
-        self.assertIn("DUTY-TWO", b.capture("gemini")["brief"])
+        self.assertIn("Codex: review yes · model m-alpha", b.trio(alpha, "project").stdout)
         self.assertEqual(b.trio(alpha, "prepare", "--set", "codex.model=--danger").returncode, 3)
-
-    def test_2_usage_limit_keeps_its_reason(self):
-        b = Box(self, codex="quota")
-        _, _, st = b.review(b.repo("q"))
-        self.assertIn("Codex failed (ERROR: You've hit your usage limit. Try again at 6:15 PM.)", st)
-        self.assertIn("Gemini complete · external reviews 1/2", st)
-
-    def test_3_exit_zero_denial_is_no_review(self):
-        b = Box(self, gemini="deny0")
-        rid, _, st = b.review(b.repo("d"))
-        self.assertIn('Gemini no review (denied: ["command"])', st)
-        self.assertEqual(json.loads(slurp(os.path.join(b.run_dir(rid), "attempts", "gemini.json")))["exit"], 0)
-        self.assertIn("external reviews 1/2", st)
-
-    def test_4_coverage_decides_what_counts(self):
-        b = Box(self, codex="empty", gemini="notokens")
-        r = b.repo("c", {"a.py": "x = 1\n", "b.py": "y = 1\n"})
-        b.commit(r, {"a.py": "x = 2\n", "b.py": "y = 2\n"})
-        rid, _, st = b.review(r)
-        self.assertIn("Codex no review (empty answer) · Gemini no review (read none of the files)", st)
+        p = b.trio(alpha, "prepare", "--set", "codex.review=no", "--set", "gemini.review=no")
+        self.assertEqual((p.returncode, "no member is asked" in p.stderr), (3, True))
+        shallow = os.path.join(b.root, "shallow")
+        b.git(b.root, "clone", "-q", "--depth", "1", "file://" + alpha, shallow)
+        p = b.trio(shallow, "prepare")
+        self.assertEqual((p.returncode, "shallow clone" in p.stderr), (3, True))
+        for changed, want in (("briefs/gemini.md", "Codex complete · Gemini failed (the material changed"),
+                              ("material/files/next.txt", "Codex failed (the material changed")):
+            b.fakes("good", "good")
+            rid, _ = b.prepare(alpha)
+            write(os.path.join(b.run_dir(rid), *changed.split("/")), "changed\n")
+            b.trio(alpha, "run", rid)
+            b.blind_pass(rid)
+            st = b.trio(alpha, "status", rid).stdout
+            self.assertIn(want, st)
+            self.assertFalse(os.path.exists(os.path.join(b.home, "capture-gemini.json")))
         self.assertIn("external reviews 0/2", st)
-        self.assertEqual(b.trio(r, "answer", rid, "codex").returncode, 3)
-        write(os.path.join(b.run_dir(rid), "claude-pass.md"), "my own pass\n")
-        self.assertIn("COVERAGE: all files", b.trio(r, "answer", rid, "gemini").stdout)
+        self.assertFalse(os.path.exists(os.path.join(b.home, "capture-codex.json")))
+
+    def test_2_failures_and_coverage_end_to_end(self):
+        b = Box(self, codex="quota", gemini="deny0")
+        r = b.repo("f", {"a.py": "x = 1\n", "b.py": "y = 1\n"})
+        b.commit(r, {"a.py": "x = 2\n", "b.py": "y = 2\n"})
+        rid, _, _ = b.review(r, passed=False)
+        early = b.trio(r, "status", rid)
+        self.assertEqual(early.returncode, 3)
+        self.assertNotIn("Codex", early.stdout + early.stderr)
+        write(os.path.join(b.run_dir(rid), "claude-pass.md"), "\n")
+        self.assertEqual(b.trio(r, "status", rid).returncode, 3)
+        self.assertEqual(b.trio(r, "answer", rid, "gemini").returncode, 3)
+        b.blind_pass(rid)
+        st = b.trio(r, "status", rid).stdout
+        self.assertIn("Codex failed (usage limit, exit 1) · Gemini no review (a command or tool was denied) · "
+                      "external reviews 0/2", st)
+        self.assertNotIn("RAW-", st)
+        self.assertIn("plausible but unchecked", b.trio(r, "answer", rid, "gemini").stdout)
+        b.fakes("empty", "notokens")
+        _, _, st = b.review(r)
+        self.assertIn("Codex no review (empty answer) · Gemini no review (read none of the files) · external reviews 0/2", st)
         b.fakes("nofind", "partial")
         _, _, st = b.review(r)
-        self.assertIn("Codex complete (no findings) · Gemini partial (covered 1 of 2 files)", st)
-        self.assertIn("external reviews 1/2", st)
+        self.assertIn("Codex complete (no findings) · Gemini partial (covered 1 of 2 files) · external reviews 1/2", st)
 
-    def test_5_timeout_stops_the_whole_group(self):
-        b = Box(self, codex="hang")
-        start = time.time()
-        _, _, st = b.review(b.repo("t"), timeout="1")
-        self.assertLess(time.time() - start, 9)
-        self.assertRegex(st, r"Codex timed out \(after 1 s; (none left|stopped leftover processes)\)")
-        child = b.capture("codex")["child"]
-        for _ in range(20):
-            try:
-                os.kill(child, 0)
-                time.sleep(0.1)
-            except ProcessLookupError:
-                break
-        self.assertRaises(ProcessLookupError, os.kill, child, 0)
-
-    def test_6_excluded_content_never_leaves_including_renames(self):
+    def test_3_judge_counts_only_valid_answers(self):
         b = Box(self)
-        r = b.repo("x", {"app/main.py": "x = 1\n", "private/db.yml": "MARK-MOVED\n", "private/keep.yml": "MARK-COPY\n",
-                         ".env": "MARK-ENV-OLD\n", "private/gone.yml": "MARK-GONE\n"})
-        write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"), "never send: private/\n")
+        m = module(b.trio_home)
+        d = os.path.join(b.root, "run")
+        r = {"kind": "review", "tokens": {"a.py": "AAAA1111", "b.py": "BBBB2222"}, "commit": "c" * 40}
+
+        def judge(text, seat="codex", exit=0, events=None, err="model: gpt-x\n"):
+            write(os.path.join(d, "attempts", seat + ".json"), json.dumps(
+                {"model": "", "seconds": 1, "exit": exit, "timed_out": False, "limit": 600, "cleanup": "group empty"}))
+            if seat == "gemini":
+                events = [{"event": "result", "result": {"status": "SUCCESS", "response": text}}] if events is None else events
+                text = "\n".join(json.dumps(e) for e in [{"event": "init", "init": {"model": "g-1"}}] + events)
+            write(os.path.join(d, "attempts", seat + ".out"), text)
+            write(os.path.join(d, "attempts", seat + ".err"), err)
+            return m.judge(d, r, seat)[:2]
+
+        top, real = "ASSIGNMENT: x.\n", "1. [low] a.py:1: a real problem.\n"
+        both = top + "COVERAGE:\na.py AAAA1111\nb.py BBBB2222\n"
+        cases = [  # the first three are the layouts seen in real answers
+            (both + "FINDINGS:\n" + real, ("complete", "")),
+            (top + "COVERAGE: a.py AAAA1111\nCOVERAGE: b.py BBBB2222\nNO FINDINGS: checked both files.\n",
+             ("complete", "no findings")),
+            (top + "COVERAGE: files/a.py AAAA1111\nfiles/b.py BBBB2222\nFINDINGS:\n" + real, ("complete", "")),
+            (top + "**COVERAGE:**\n- `a.py` `AAAA1111`\n* b.py BBBB2222\n**FINDINGS:**\n" + real, ("complete", "")),
+            (top + "**COVERAGE:** a.py AAAA1111\n- **b.py** BBBB2222\n**FINDINGS:**\n" + real, ("complete", "")),
+            (top + "COVERAGE: nothing was available\nNO FINDINGS: saw a.py AAAA1111 and b.py BBBB2222.\n",
+             ("no review", "read none of the files")),
+            (top + "COVERAGE:\na.py BBBB2222\nb.py AAAA1111\nFINDINGS:\n" + real, ("no review", "read none of the files")),
+            (both + "FINDINGS:\n", ("no review", "FINDINGS with nothing in it")),
+            ("COVERAGE:\na.py AAAA1111\nb.py BBBB2222\n" + top + "FINDINGS:\n" + real, ("no review", "no answer outline")),
+            (top + "COVERAGE:\na.py AAAA1111\nFINDINGS:\n" + real, ("partial", "covered 1 of 2 files")),
+            ("", ("no review", "empty answer")),
+        ]
+        for text, want in cases:
+            self.assertEqual(judge(text), want, text)
+            self.assertEqual(judge(text, "gemini"), want, text)
+        ok = both + "FINDINGS:\n" + real
+        result = {"event": "result", "result": {"status": "SUCCESS", "response": ok}}
+        self.assertEqual(judge(ok, "gemini", events=[]), ("failed", "no final result, exit 0"))
+        self.assertEqual(judge(ok, "gemini", events=[result, result]), ("failed", "more than one final result, exit 0"))
+        result["result"]["denied_actions"] = ["x"]
+        self.assertEqual(judge(ok, "gemini", events=[result]), ("no review", "a command or tool was denied"))
+        bad = {"status": "ERROR", "error": 'invalid model selection (--model "zz"): model zz is not recognized'}
+        self.assertEqual(judge("", "gemini", 1, [{"event": "result", "result": bad}]), ("failed", "bad model, exit 1"))
+        self.assertEqual(judge("", exit=1, err="ERROR: The 'zz' model is not supported when using Codex.\n"),
+                         ("failed", "bad model, exit 1"))
+        self.assertEqual(judge("", exit=1, err="one\nERROR: You've hit your usage limit.\nthree\n"), ("failed", "usage limit, exit 1"))
+        self.assertEqual(judge(ok, exit=2, err="RAW text\n"), ("failed", "unknown failure, exit 2"))
+        r.update(kind="ask", tokens={})
+        self.assertEqual(judge(top + "COVERAGE: none\nANSWER: yes, because of x.\n"), ("complete", ""))
+        self.assertEqual(judge(top + "COVERAGE: none\nFINDINGS: yes, because of x.\n"), ("no answer", "no answer outline"))
+        for text in ("", "a pass with plenty of words\n", "# pass · ccccccc\n"):
+            write(os.path.join(d, "claude-pass.md"), text)
+            self.assertRaises(m.Stop, m.passed, d, r)
+        write(os.path.join(d, "claude-pass.md"), "# pass · ccccccc\nno findings at all\n")
+        m.passed(d, r)
+
+    def test_4_timeouts_interruptions_and_lost_workers(self):
+        b = Box(self, codex="hang")
+        r = b.repo("t")
+        start = time.time()
+        _, _, st = b.review(r, timeout="1")
+        self.assertLess(time.time() - start, 9)
+        self.assertIn("Codex timed out (after 1 s) · Gemini complete", st)
+        self.assertRegex(st, r"Codex: .* · (group empty|stopped the rest of its group)")
+        self.assertTrue(gone(b.capture("codex")["child"]))
+        if os.name == "nt":
+            return
+        with mock.patch.dict(os.environ, b.env(), clear=True):
+            m = module(b.trio_home)  # a stop that never takes: the waits end and the result says so
+            m.GRACE, m.kill, pidfile = 0.1, lambda p, sig: False, os.path.join(b.root, "pid")
+            start = time.time()
+            with open(os.devnull, "wb") as null, warnings.catch_warnings():
+                warnings.simplefilter("ignore", ResourceWarning)  # the child is still running when launch gives up
+                res = m.launch([sys.executable, "-c", "import os, time\nopen(%r, 'w').write(str(os.getpid()))\n"
+                                "time.sleep(30)" % pidfile], b.root, null, null, 0.3, "gemini")
+            os.killpg(int(slurp(pidfile)), signal.SIGKILL)
+            self.assertEqual(res, {"exit": None, "timed_out": True, "cleanup": "cleanup unconfirmed"})
+            self.assertLess(time.time() - start, 4)
+            m, out = module(b.trio_home), io.StringIO()  # workers that leave no record
+            m.attempt = lambda *a: None
+            self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+            rid, _ = b.prepare(r)
+            with contextlib.redirect_stdout(out):
+                m.cmd_run(argparse.Namespace(run=rid, timeout=5))
+            self.assertIn("no record from Codex and Gemini", out.getvalue())
+            self.assertEqual(m.judge(b.run_dir(rid), b.run(rid), "codex")[:2], ("failed", "no attempt record"))
+            m, out = module(b.trio_home), io.StringIO()  # a stopped run stops its clients
+            b.fakes("hang", "good")
+            rid, _ = b.prepare(r)
+            signal.signal(signal.SIGTERM, m.interrupted)
+            threading.Timer(0.7, os.kill, (os.getpid(), signal.SIGTERM)).start()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(m.cmd_run(argparse.Namespace(run=rid, timeout=30)), 130)
+                for _ in range(100):  # an interrupted join can mark a live thread stopped, so wait for its record
+                    if os.path.exists(os.path.join(b.run_dir(rid), "attempts", "codex.json")):
+                        break
+                    time.sleep(0.1)
+                time.sleep(0.1)
+        self.assertIn("interrupted", out.getvalue())
+        self.assertTrue(gone(b.capture("codex")["child"]))
+        self.assertFalse(m.LIVE)
+
+    def test_5_excluded_content_never_leaves(self):
+        b = Box(self)
+        keep = "".join("MARK-COPY line %d\n" % i for i in range(10))
+        r = b.repo("x", {"app/main.py": "x = 1\n", "private/db.yml": "MARK-MOVED\n", "private/keep.yml": keep,
+                         ".env": "MARK-ENV-OLD\n", "private/gone.yml": "MARK-GONE\n", "guide": "old guide\n",
+                         "docs/from.md": "from text\n" * 3, "book/ch1.md": "chapter one\n", "book/draft.md": "MARK-DRAFT\n"})
+        write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"),
+              "never send: private/, guide/archive.md, book/draft.md\n")
         os.makedirs(os.path.join(r, "config"))
         b.git(r, "mv", "private/db.yml", "config/db.yml")
-        b.commit(r, {"app/main.py": "x = 2\n", ".env": "MARK-ENV-NEW\n", "private/new.yml": "MARK-NEW\n",
-                     "docs/copy.yml": "MARK-COPY\n"})
-        rid, out, st = b.review(r)
+        b.git(r, "mv", "docs/from.md", "docs/to.md")
+        os.remove(os.path.join(r, "guide"))
+        b.commit(r, {"app/main.py": "x = 2\n", ".env": "MARK-ENV-NEW\n", "docs/envcopy.txt": "MARK-ENV-NEW\n",
+                     "docs/copy.yml": keep.replace("line 9", "line nine"), "private/NAMEMARK.yml": "n\n",
+                     ".ENVIRONMENT": "MARK-ENVIRONMENT\n", "ID_personal": "MARK-ID\n", "guide/index.md": "index\n",
+                     "guide/archive.md": "MARK-ARCHIVE\n"})
+        for only in ("docs/from.md", "docs/to.md"):
+            p = b.trio(r, "prepare", "--only", only)
+            self.assertEqual((p.returncode, "name both with --only, or neither" in p.stderr), (3, True))
+        rid, _ = b.prepare(r, "--only", "docs/from.md", "--only", "docs/to.md")
+        self.assertEqual(list(b.run(rid)["tokens"]), ["docs/to.md"])
+        rid, _, st = b.review(r)
         self.assertIn("external reviews 2/2", st)
-        sent = [b.capture(s)["brief"] + b.capture(s)["diff"] + json.dumps(b.capture(s)["files"]) for s in ("codex", "gemini")]
-        for path in glob.glob(os.path.join(b.run_dir(rid), "**", "*"), recursive=True):
-            sent.append(slurp(path) if os.path.isfile(path) else "")
-        for mark in ("MARK-MOVED", "MARK-COPY", "MARK-ENV", "MARK-NEW", "MARK-GONE"):
-            self.assertFalse(any(mark in s for s in sent), mark)
-        self.assertIn("#trio-file app/main.py ", b.capture("codex")["diff"])
-        run = json.loads(slurp(os.path.join(b.run_dir(rid), "run.json")))
-        self.assertEqual(sorted(map(tuple, run["withheld"])), [
-            (".env", "excluded"), ("config/db.yml", "moved or copied from an excluded path"),
-            ("docs/copy.yml", "same content as an excluded file"), ("private/new.yml", "excluded")])
-        b.commit(r, {"src/other.yml": "nothing alike here at all\n" * 3}, remove=["private/gone.yml"])
-        p = b.trio(r, "prepare")
-        self.assertEqual(p.returncode, 3)
-        self.assertIn("private/gone.yml left an excluded path", p.stderr)
+        self.assertEqual(sorted(map(tuple, b.run(rid)["held"])), [
+            (".ENVIRONMENT", "excluded"), (".env", "excluded"), ("ID_personal", "excluded"),
+            ("config/db.yml", "moved or copied from an excluded path"),
+            ("docs/copy.yml", "moved or copied from an excluded path"),
+            ("docs/envcopy.txt", "same content as an excluded file"), ("guide/archive.md", "excluded"),
+            ("private/NAMEMARK.yml", "excluded")])
+        self.assertEqual(sorted(re.findall(r"(?m)^#trio-file (.+)$", b.capture("codex")["diff"])), [
+            "app/main.py · modified", "docs/to.md · renamed from docs/from.md", "guide · deleted", "guide/index.md · added"])
+        stored = [slurp(p) for p in glob.glob(os.path.join(b.run_dir(rid), "*", "**"), recursive=True) if os.path.isfile(p)]
+        for mark in ("MARK-", "NAMEMARK"):
+            self.assertFalse(any(mark in x for x in b.sent()), mark)
+        self.assertFalse(any("MARK-" in x for x in stored))
+        shutil.rmtree(os.path.join(r, "book"))
+        b.commit(r, {"book": "the book\n", "src/other.yml": "nothing alike here at all\n"}, remove=["private/gone.yml"])
+        for args in ((), ("--only", "src/other.yml"), ("--removed-ok", "book/draft.md")):
+            p = b.trio(r, "prepare", *args)
+            self.assertEqual((p.returncode, "an excluded file, was removed" in p.stderr), (3, True), args)
+        b.fakes("good", "good")
+        rid, out, st = b.review(r, "--removed-ok", "book/draft.md", "--removed-ok", "private/gone.yml")
+        self.assertIn("exceptions: --removed-ok book/draft.md, --removed-ok private/gone.yml", out)
+        self.assertIn("external reviews 2/2", st)
+        self.assertEqual(sorted(b.run(rid)["tokens"]), ["book", "book/ch1.md", "src/other.yml"])
+        self.assertFalse(any("MARK-" in x for x in b.sent()))
 
-    def test_7_credential_stops_before_sending(self):
+    def test_6_scan_covers_everything_sent(self):
         b = Box(self)
         r = b.repo("k")
-        key = "sk-" + "Q" * 24
-        b.commit(r, {"a.py": "x = 1\nAPI = '%s'\n" % key})
-        p = b.trio(r, "prepare")
-        self.assertEqual(p.returncode, 3)
-        self.assertIn("a.py:2 (API key)", p.stderr)
-        self.assertNotIn(key, p.stderr + p.stdout)
+        key, aws = "sk-" + "Q" * 24, "AKIA" + "Z" * 16
+        b.commit(r, {"a.py": "x = 1\nAPI = '%s'\nAWS = '%s'\n" % (key, aws)})
+        outs = [b.trio(r, "prepare")]
+        self.assertEqual(outs[0].returncode, 3)
+        self.assertEqual(len(re.findall(r"change\.diff, section a\.py, line \d+ \((API|AWS) key", outs[0].stderr)), 2)
+        self.assertIn("files/a.py line 2 (API key", outs[0].stderr)
+        self.assertIn("files/a.py line 3 (AWS key", outs[0].stderr)
         self.assertFalse(glob.glob(os.path.join(b.trio_home, "runs", "*", "*")))
-        b.commit(r, {"a.py": "x = 1\n"})
-        p = b.trio(r, "prepare")
-        self.assertIn("a.py:2 before the change (API key)", p.stderr)
-        self.assertEqual(b.trio(r, "prepare", "--skip-scan", "a.py").returncode, 0)
+        ids = re.findall(r"id ([0-9a-f]{8})", outs[0].stderr)
+        self.assertEqual(len(set(ids)), 4)
+        outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in ids[:3]], [])))
+        self.assertEqual((outs[-1].returncode, outs[-1].stderr.count(", id ")), (3, 1))
+        outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in ids], [])))
+        self.assertEqual(outs[-1].returncode, 0)
+        self.assertIn("exceptions: --allow " + ids[0], outs[-1].stdout)
+        b.commit(r, {"a.py": "x = 1\n"}, msg="drop the keys")
+        outs.append(b.trio(r, "prepare"))
+        self.assertEqual(len(re.findall(r"change\.diff, section a\.py, line", outs[-1].stderr)), 2)
+        b.commit(r, {"b.py": "y = 1\n"}, msg="rotate %s" % key)
+        outs.append(b.trio(r, "prepare"))
+        self.assertIn("the brief for Codex line", outs[-1].stderr)
+        self.assertIn("the brief for Gemini line", outs[-1].stderr)
+        b.commit(r, {"b.py": "y = 2\n"})
+        outs.append(b.trio(r, "prepare", "--set", "gemini.duties=check %s" % key))
+        self.assertIn("the brief for Gemini line", outs[-1].stderr)
+        self.assertNotIn("the brief for Codex", outs[-1].stderr)
+        for p in outs:
+            self.assertFalse(key in p.stdout + p.stderr or aws in p.stdout + p.stderr)
 
-    def test_8_edge_commits(self):
+    def test_7_edge_commits_and_names(self):
         b = Box(self)
         r = b.repo("e")
         p = b.trio(r, "prepare")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("send 1 file(s)", p.stdout)
-        b.commit(r, {"big.py": "y = 1\n" * 500})
-        self.assertIn("over the limit", b.trio(r, "prepare", "--max-chars", "1000").stderr)
+        b.commit(r, {"big.py": "y = 1\n" * 900})
+        p = b.trio(r, "prepare", "--max-chars", "1000")
+        self.assertIn("nothing to review", p.stdout)
+        self.assertIn("'big.py' (too large)", p.stdout)
+        size = int(re.search(r"(\d+) characters", b.trio(r, "prepare").stdout).group(1))
+        self.assertIn("over the limit", b.trio(r, "prepare", "--max-chars", str(size - 1)).stderr)
+        self.assertEqual(b.trio(r, "prepare", "--max-chars", str(size)).returncode, 0)
+        b.commit(r, {"lnk": "plain\n"})
+        os.remove(os.path.join(r, "lnk"))
+        os.symlink("a.py", os.path.join(r, "lnk"))
+        for name, data in (("bad\nname.py", b"x = 1\n"), ("late.txt", b"a" * 9000 + b"\0"), ("latin.txt", b"caf\xe9\n")):
+            with open(os.path.join(r, name), "wb") as f:
+                f.write(data)
+        b.commit(r, {"good.py": "g = 1\n"})
+        rid, out = b.prepare(r)
+        self.assertEqual(sorted(map(tuple, b.run(rid)["held"])), [
+            ("bad\nname.py", "unsafe file name"), ("late.txt", "binary"), ("latin.txt", "not UTF-8 text"),
+            ("lnk", "link or submodule")])
+        self.assertIn("- not sent: 'bad\\nname.py' (unsafe file name)", out)
+        self.assertEqual(list(b.run(rid)["tokens"]), ["good.py"])
+        self.assertEqual(len(re.findall(r"(?m)^#trio-file ", slurp(os.path.join(b.run_dir(rid), "material", "change.diff")))), 1)
         b.commit(r, {".env": "A=1\n"})
         self.assertIn("nothing to review", b.trio(r, "prepare").stdout)
         b.git(r, "checkout", "-q", "-b", "side", "HEAD~2")
@@ -264,49 +460,53 @@ class Checks(unittest.TestCase):
         b.git(r, "checkout", "-q", "main")
         b.git(r, "merge", "-q", "--no-ff", "side", "-m", "merge")
         p = b.trio(r, "prepare")
-        self.assertEqual(p.returncode, 3)
-        self.assertIn("merge commit", p.stderr)
-        spec = importlib.util.spec_from_file_location("trio_module", TRIO)
-        trio = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(trio)
+        self.assertEqual((p.returncode, "merge commit" in p.stderr), (3, True))
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=r, env=b.env(), input="z\n", text=True,
+                              capture_output=True).stdout.strip()
+        for name in ("Case.py", "case.py"):
+            b.git(r, "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (blob, name))
+        b.git(r, "commit", "-q", "-m", "two names")
+        self.assertIn("differ only in letter case", b.trio(r, "prepare").stderr)
+        m = module(b.trio_home)
         for path in ("con.txt", "a/NUL", "a/b:c", "a/b.", "a\\b", "x/lpt1.log"):
-            self.assertTrue(trio.unsafe(path, True), path)
-        self.assertFalse(trio.unsafe("a/b.py", True) or trio.unsafe("conx.txt", True) or trio.unsafe("a/b:c", False))
-        self.assertTrue(trio.unsafe("../x", False) and trio.unsafe("a//b", False))
+            self.assertTrue(m.unsafe(path, True), path)
+        self.assertFalse(m.unsafe("a/b.py", True) or m.unsafe("conx.txt", True) or m.unsafe("a/b:c", False)
+                         or m.unsafe("报告 1.md", False))
+        for path in ("../x", "a//b", "a\nb", "a\tb", "a\x7fb", "a\ufffdb"):
+            self.assertTrue(m.unsafe(path, False), repr(path))
 
-    def test_9_ask_sends_only_named_files_and_counts_answers(self):
+    def test_8_ask_sends_only_named_files(self):
         b = Box(self)
         r = b.repo("q", {"app/core.py": "def f():\n    return 1", ".env": "MARK-ENV\n", "notes.md": "MARK-NOTES\n"})
         p = b.trio(r, "ask", "Which name is better?")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("send 0 file(s)", p.stdout)
-        self.assertNotIn("first send", p.stdout)
         rid = re.search(r"^run (\S+)", p.stdout, re.M).group(1)
         b.trio(r, "run", rid)
+        b.blind_pass(rid)
         self.assertIn("Codex complete · Gemini complete · external answers 2/2", b.trio(r, "status", rid).stdout)
         self.assertIn("Which name is better?", b.capture("gemini")["brief"])
         self.assertEqual(b.capture("gemini")["files"], {})
-        self.assertIn("the files under files/, if there are any", " ".join(b.capture("gemini")["argv"]))
+        self.assertIn("each listed file under files/ by its exact path, if there are any", " ".join(b.capture("gemini")["argv"]))
         b.fakes("notokens", "good")
         p = b.trio(r, "ask", "Is f() safe?", "--file", "app/core.py", "--file", ".env", "--file", "missing.py",
                    "--set", "codex.model=m-ask")
-        self.assertIn("first send for this project", p.stdout)
         rid = re.search(r"^run (\S+)", p.stdout, re.M).group(1)
         b.trio(r, "run", rid)
+        b.blind_pass(rid)
         st = b.trio(r, "status", rid).stdout
         self.assertIn("Codex no answer (read none of the files) · Gemini complete · external answers 1/2", st)
-        sent = b.capture("gemini")
-        self.assertEqual(list(sent["files"]), [os.path.join("files", "app", "core.py")])
-        token = json.loads(slurp(os.path.join(b.run_dir(rid), "run.json")))["tokens"]["app/core.py"]
+        sent, run = b.capture("gemini"), b.run(rid)
+        self.assertEqual(list(sent["files"]), ["files/app/core.py"])
+        token = run["tokens"]["app/core.py"]
         self.assertEqual(list(sent["files"].values())[0], "def f():\n    return 1\ntrio-file-token: %s\n" % token)
-        self.assertFalse(any("MARK-" in x for x in (sent["brief"], json.dumps(sent["files"]))))
+        self.assertFalse(any(x in y for x in ("MARK-", ".env", "missing.py") for y in (sent["brief"], json.dumps(sent["files"]))))
         self.assertIn("--model=m-ask", b.capture("codex")["argv"])
-        run = json.loads(slurp(os.path.join(b.run_dir(rid), "run.json")))
-        self.assertEqual((run["kind"], run["withheld"], [x[0] for x in run["skipped"]]),
-                         ("ask", [[".env", "excluded"]], ["missing.py"]))
+        self.assertEqual((run["kind"], run["held"]), ("ask", [[".env", "excluded"],
+                                                              ["missing.py", "not a file at %s" % run["commit"][:12]]]))
         p = b.trio(r, "ask", "Use key %s?" % ("sk-" + "Q" * 24))
         self.assertEqual(p.returncode, 3)
-        self.assertIn("question:1 (API key)", p.stderr)
+        self.assertIn("the brief for Codex line", p.stderr)
 
 
 if __name__ == "__main__":
