@@ -9,7 +9,7 @@ Mon 21 Dec 2026. Branch `p1/review`, from `main` at `3c09113` (rules and plan). 
 | 1. Eight offline checks | Pass: 9.3 s on Python 3.11, 13.3 s on Python 3.9.6 |
 | 2. Smoke test of the real clients | Done before the core work; see `plan.md` § Smoke test results |
 | 3. One `/trio review` of the synthetic repository through the installed skill | Half done. The helper ran from `~/.claude/skills/trio/` and Claude followed `SKILL.md` step by step. The skill itself only starts when Ethan types `/trio` (`disable-model-invocation`), so its start-up and reading of `SKILL.md` are not yet tested |
-| 4. One Tollgate commit and file list, approved by Ethan | Proposed below; waits on Ethan's yes |
+| 4. One Tollgate commit and file list, approved by Ethan | Done: Ethan approved `17572d4` and its two files at 21:08. External reviews 2/2. Tollgate was unchanged afterwards |
 | 5. Codex's independent audit | After item 4 |
 
 ## Budgets
@@ -101,18 +101,44 @@ Claude reran the same probe on the material and got the same five results.
 - whether the members add value on harder code: as in the CCG trial, Claude found all five key items alone;
 - Windows.
 
-## Tollgate: proposed scope, waiting on Ethan
+## Tollgate review
+
+Ethan approved the scope on Mon 21 Dec 2026, 21:08: commit `17572d4`, "fix: the body limit keeps no bytes past the limit and no extra copies", with its two files.
 
 | | |
 |---|---|
-| Commit | `17572d4` "fix: the body limit keeps no bytes past the limit and no extra copies", Thu 17 Dec 2026, against `09226ab` |
-| Files sent | `backend/app/limits.py` (111 lines, 4,397 bytes) and `backend/tests/test_limits.py` (657 lines, 24,189 bytes): the diff and both files in full |
-| Not sent | nothing withheld or skipped |
-| Size | 34,237 characters |
-| Credential scan | clean. The only near-matches are test fixtures: `sk-test` and `ada@example.com` |
+| Files sent | `backend/app/limits.py` and `backend/tests/test_limits.py`: the diff and both files in full, 34,237 characters |
+| Not sent | nothing withheld or skipped; the credential scan was clean (only the fixtures `sk-test` and `ada@example.com`) |
 | Team | defaults; Tollgate has no profile yet |
-| Prepared run | `20261221-210346-17572d4-e940`, local only, nothing sent |
-| Tollgate before | HEAD `0c0cf86`, `git status` clean |
+| Run | `20261221-210346-17572d4-e940` |
+| Header | `Claude done · Codex complete · Gemini complete · external reviews 2/2` |
+| Codex | default model requested, `gpt-6.3-astra` reported, 21.5 s, none left |
+| Gemini | default model requested, none reported (agy names no model when none is asked for), 51.5 s, none left |
+| Tollgate afterwards | HEAD, branch, `git status`, the index and the stash list were the same before and after. No `trio-` folders or client processes were left |
+
+**Verified findings.** Claude reproduced each claim on copies of the old and new `limits.py`, taken from Git objects (`git show`), with stub imports. Nothing ran in `~/tollgate`.
+
+| Severity | Where | Problem | Found by | How verified |
+|---|---|---|---|---|
+| High | `limits.py:62–73` | A body sent in tiny parts costs far more memory than before, because every part is kept as its own object. With one-byte parts the new code used 89 bytes of memory per body byte; the old code used 2. At the default 4 MiB limit, one slow client could hold about 350 MiB, which defeats the module's purpose | Codex (as part of its medium finding 1) | reproduced with `tracemalloc`, 200,000 one-byte parts |
+| Medium | `test_limits.py:152–179` | The new test also passes on the old code. Nothing tests the commit's memory claims | Codex, Gemini, Claude | reproduced: the test's check passes on the old file |
+| Low | `limits.py:73` | Empty parts are appended too, so the list grows without the size growing: 10,000 empty messages gave 10,000 entries. uvicorn's HTTP/1.1 receive wakes only with data or at the end, so a client cannot cause this through Tollgate's server today | Codex, Gemini, Claude | reproduced; checked against the installed uvicorn's `httptools_impl.py` |
+| Low | `limits.py:76` | A single part followed by an empty end message is joined, that is copied, so the no-copy path is missed. httpx's test transport always ends a body with an empty message, so no client-based test takes the single-part path | Gemini | reproduced (the object identity is lost); checked against the installed httpx's `asgi.py` |
+| Low | `limits.py:46`, `69–72` | The crossing part, and the parts before it, stay referenced while the 413 is sent, though the docstring says "never kept". The bound is unchanged; only its duration | Codex, Gemini, Claude | reproduced: `message`, `part` and `parts` are bound during the send |
+| Low | `test_limits.py` | The single-part path and an empty body are untested. The empty body works correctly | Gemini | reproduced |
+| Low | `limits.py:76` | Joining several parts briefly holds about twice the body. The old code had the same peak | Claude | read |
+
+**What each reviewer got wrong or missed:**
+- Codex rated the 413 retention medium, but the bound is unchanged.
+- Gemini missed the tiny-part memory cost.
+- Claude's own pass missed the tiny-part cost too, and noted only the empty parts.
+
+**This is the first case of the external review adding something.** The one high finding came only from Codex; on the synthetic change, Claude had found every key item alone.
+
+**Cost.**
+- Codex: 15,986 tokens.
+- agy: the weekly limit went from 81 % to 76 %, so this one review used 5 points.
+- Claude's own pass and verification ran in this session.
 
 ## Changes from the plan
 
