@@ -144,7 +144,7 @@ A missing required review is never reported as a full review.
    - a denied action;
    - an unsupported model;
    - the members' tools and instruction files.
-3. **One `/trio review`** of the synthetic repository through the installed skill.
+3. **One `/trio review`** of the synthetic repository through the installed skill, typed by Ethan in a session opened outside `~/trio` (a copy at `~/trio-synth`): a session anywhere under `~/trio` loads Trio's `CLAUDE.md`.
 4. **One Tollgate commit and file list,** named and approved by Ethan beforehand. HEAD, the index, `git status` and the files are unchanged afterwards. The run takes about 5 minutes.
 5. **Codex's independent audit** of P1.
 
@@ -196,7 +196,7 @@ Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic m
 
 ## Decisions
 
-All on Mon 21 Dec 2026:
+**Mon 21 Dec 2026**
 - **Direction** (Ethan): Trio, with direct calls and one small helper.
 - **Repository:** a new `~/trio`; `~/dual-audit` is the frozen B1 archive.
 - **Rules:** fake clients, real-client smoke tests and the personal install are allowed. Real project code is sent only for a named commit and file list.
@@ -209,3 +209,15 @@ All on Mon 21 Dec 2026:
   - test 6 covers a rename out of an excluded folder;
   - only covered reviews count.
 - **Budgets:** about 300 lines of Python, about 150 lines of skill and eight checks, with small overruns allowed. After Codex's P1 audit, Ethan moved the reference to about 450 non-blank lines of Python. He kept the fingerprint check, the timeout handling and both platforms.
+
+**Tue 22 Dec 2026**
+- **Round 2** (Ethan: "按推荐修"): A13 gives one ID per match; A16 stops only the member whose copy changed, and the docs say so; Codex looks only at the round's changes, and only a blocker stops the pilot; Windows waits for round 2 and A20. Rejected: no `--allow` at all (a test file with a fake key could then only be held back whole); one preflight for both members (7 more lines); no Codex look; the old kit on Windows now.
+- **After Codex's third review** (Ethan: "接受目前 547 行的实现规模，保留必要的安全和可靠性检查"; "暂时不要再扩大审计范围，下一步重点验证真实使用体验"):
+  - 547 non-blank lines of Python are accepted;
+  - one scoped Mac pilot runs on `7a4827f`, after the synthetic acceptance;
+  - A20, CN-09 and A25 are fixed before Windows; the other findings follow Codex's schedule (`.audit/claude-verify-p1r3-reply-2026-12-22.md` § 4);
+  - P3's write mode stays paused.
+
+  Rejected: another audit round before real use.
+- **Pilot** (Ethan: "用 83adc5c"): Tollgate `83adc5c`, with `backend/app/gateway/service.py` and `backend/tests/test_limits.py`. Rejected: `bc57bae`.
+- **Handover** (Ethan: "我之后的开发就在那个新的session里面进行吧 你把需要的东西都放到/trio里面。 以及9900中一些交流习惯和审查风格"): development continues in a new session in `~/trio`. The 9900 working habits and review style are in `CLAUDE.md`.
