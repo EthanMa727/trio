@@ -8,7 +8,7 @@ It offers three commands. They run on the Mac; Windows is being tested (`docs/wi
 - **`/trio`** shows or sets the team for the current Git project. Each member has duties, a model and an effort.
 - **`/trio review [commit]`** reviews one commit:
   1. Claude writes its own pass first.
-  2. Codex and Gemini review the same material in separate read-only folders.
+  2. Codex and Gemini review the same material, each in its own temporary copy, with their clients' read-only modes.
   3. Claude verifies their claims.
   4. One report says who found what, what was verified, and which reviews were missing and why.
 - **`/trio ask <question>`** puts one question to Codex and Gemini, with only the files Ethan names. They answer separately, Claude writes its own answer first, and the report sets out where they agree and differ.
@@ -44,7 +44,7 @@ The clients are called without any bypass flag. Codex runs with `--sandbox read-
 | Path | What |
 |---|---|
 | `skill/SKILL.md` | The flows Claude follows |
-| `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `run`, `status`, `answer` |
+| `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer` |
 | `skill/brief.md`, `skill/ask.md` | The briefs each member receives, for a review and for a question |
 | `tests/test_trio.py` | Eight offline checks with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |

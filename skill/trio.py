@@ -5,7 +5,7 @@ Commands: project, alias NAME, prepare [COMMIT], ask QUESTION, run RUN, status R
 State lives in ~/.trio, or in TRIO_HOME. Python 3.9+, standard library only.
 """
 import argparse, contextlib, fnmatch, glob, hashlib, json, os, re, secrets, shutil, signal, subprocess, sys, tempfile
-import threading, time
+import threading, time, unicodedata
 
 HOME = os.path.abspath(os.path.expanduser(os.environ.get("TRIO_HOME") or "~/.trio"))
 SEATS = {"codex": "Codex", "gemini": "Gemini"}
@@ -34,7 +34,7 @@ ASK_AGY = ("Use only your file-reading tool. Read brief.md in the current folder
 READS = {"review": "change.diff, then each listed file under files/ by its exact path. For a deleted file, use its lines "
                    "in the diff.",
          "ask": "each listed file under files/ by its exact path, if there are any."}
-KEEP_DAYS, GRACE, LIVE = 14, 5, set()
+KEEP_DAYS, GRACE, LIVE, STOP = 14, 5, set(), threading.Event()
 
 
 class Stop(Exception):
@@ -42,8 +42,9 @@ class Stop(Exception):
 
 
 def git(args, cwd, data=None, raw=False):
-    r = subprocess.run(["git", "--literal-pathspecs", "-c", "core.quotepath=off", *args], cwd=cwd, input=data,
-                       capture_output=True)
+    r = subprocess.run(["git", "--literal-pathspecs", "--no-replace-objects", "-c", "core.quotepath=off", "-c",
+                        "advice.graftFileDeprecated=false", *args], cwd=cwd, input=data, capture_output=True,
+                       env=dict(os.environ, GIT_GRAFT_FILE=os.devnull))  # the real parents; Git's own errors, unhidden
     if r.returncode:
         raise Stop("git %s failed: %s" % (args[0], r.stderr.decode("utf-8", "replace").strip()[:200]))
     return r.stdout if raw else r.stdout.decode("utf-8", "replace")
@@ -87,18 +88,22 @@ def team(pid, sets=()):
     path = os.path.join(HOME, "projects", pid, "team.md")
     t = {s: {"model": "", "effort": "", "review": "yes", "duties": DUTIES[s]} for s in SEATS}
     never, prose, section = [], {}, ""
-    for line in (open(path, encoding="utf-8") if os.path.exists(path) else []):
-        head = re.match(r"##\s+(\w+)", line)
+    for line in read(path).lstrip("\ufeff").splitlines():  # read() closes the file; a byte that is not UTF-8 reads as U+FFFD
+        head = re.match(r"\s*##(?!#)\s*(\w*)", line)
+        m = re.fullmatch(r"([\W_]*)(?:(codex|gemini)\.(model|effort|review)|never send)([\W_]*)([:=])\s*(.*?)\s*", line, re.I)
+        odd = m and (section or (m[1] + m[4]).strip() or m[5] == "=" or not m[2] and re.search(r"#|[^\s,;，、；]\s+[^\s,;，、；]", m[6]))
+        if odd or "\ufffd" in line or ((m or head[1].lower() not in SEATS) if head else not (m or section or not line.strip() or
+                                                                                              line.startswith("# "))):
+            raise Stop("%s: cannot read %r. Settings go above the first heading, one per line, as in 'gemini.review: no' or "
+                       "'never send: a/, *.db' (? for a space or # in a name); then only ## Codex and ## Gemini" % (path, line[:80]))
         if head:
-            section = head.group(1).lower() if head.group(1).lower() in SEATS else "other"
-        elif section in SEATS:
+            section = head[1].lower()
+        elif m and m[2]:
+            t[m[2].lower()][m[3].lower()] = m[6]
+        elif m:
+            never += [p.strip().strip("`'\"“”‘’") for p in re.split("[,;，、；]", m[6]) if p.strip()]
+        elif section:
             prose.setdefault(section, []).append(line.rstrip())
-        elif not section and re.match(r"\s*never send\s*:", line, re.I):
-            never += [p.strip() for p in line.split(":", 1)[1].split(",") if p.strip()]
-        elif not section:
-            m = re.match(r"\s*(codex|gemini)\.(model|effort|review)\s*:\s*(.*?)\s*$", line, re.I)
-            if m:
-                t[m.group(1).lower()][m.group(2).lower()] = m.group(3)
     for s, lines in prose.items():
         if "\n".join(lines).strip():
             t[s]["duties"] = "\n".join(lines).strip()
@@ -109,19 +114,20 @@ def team(pid, sets=()):
             raise Stop("unknown setting %r: use codex.model, gemini.effort, codex.review, gemini.duties and so on" % key)
         t[s][field] = value.strip()
     for s, c in t.items():
-        c["review"] = "no" if c["review"].lower() in ("no", "n", "false", "0") else "yes"
-        if not re.fullmatch(r"(?:[A-Za-z0-9][\w.:/-]{0,63})?", c["model"]) or not re.fullmatch(r"[a-z]*", c["effort"]):
-            raise Stop("%s: model or effort %r is not a plain name" % (s, c["model"] + " " + c["effort"]))
+        v, c["review"] = c["review"].lower(), "no" if c["review"].lower() in ("no", "n", "false", "0") else "yes"
+        if v not in ("", "yes", "y", "true", "1", "no", "n", "false", "0") or not re.fullmatch(  # blank: the default
+                r"(?:[A-Za-z0-9][\w.:/-]{0,63})?", c["model"]) or not re.fullmatch(r"[a-z]*", c["effort"]):
+            raise Stop("%s: review %r, model %r or effort %r is not plain; review is yes or no" % (s, v, c["model"], c["effort"]))
     return t, never, path
 
 
 def excluded(path, pats):
     low = path.lower()
     parts = low.split("/")
-    for p in (x.strip().lower() for x in pats):
+    for p in (re.sub(r"^(?:\.?/|\*\*/)+|(?<=/)\*\*$", "", x.strip().lower()) for x in pats):  # /a/, ./a/ and **/a/** mean a/
         if p.endswith("/"):
             d = p.rstrip("/")
-            if d and (low.startswith(d + "/") or ("/" not in d and d in parts[:-1])):
+            if d and (fnmatch.fnmatchcase(low, d + "/*") or "/" not in d and any(fnmatch.fnmatchcase(x, d) for x in parts[:-1])):
                 return True
         elif "/" in p:
             if fnmatch.fnmatchcase(low, p) or low.startswith(p + "/"):
@@ -132,9 +138,10 @@ def excluded(path, pats):
 
 
 def unsafe(path, nt=os.name == "nt"):
-    """A name Trio will not write or show: control characters, empty, '.' or '..' parts, or one Windows refuses."""
-    parts = path.split("/")
-    return bool(re.search(r"[\x00-\x1f\x7f\ufffd]", path)) or any(x in ("", ".", "..") for x in parts) or nt and any(
+    """A name Trio will not write or show: control, format or line-break characters, backticks, empty or dot parts, Windows names."""
+    parts, kinds = path.split("/"), set(map(unicodedata.category, path))  # Cf: bidi controls, zero-width marks, BOM
+    bad = re.search(r"[\u2028\u2029\ufffd`]", path) or kinds & {"Cc", "Cf"} or any(x in ("", ".", "..") for x in parts)
+    return bool(bad) or nt and any(
         re.search(r'[<>:"|?*\\]|[. ]$', x) or re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", x) for x in parts)
 
 
@@ -221,7 +228,7 @@ def cmd_prepare(a):
     expire()
     pid, source, top, fmt = project()
     t, never, _ = team(pid, a.set or ())
-    pats, only = NEVER + never, [o.strip("/") for o in a.only or []]
+    pats, only = NEVER + never, [o.lstrip("/") for o in a.only or []]  # a folder only with a trailing "/"
     commit = git(["rev-parse", "--verify", "--end-of-options", (a.commit or "HEAD") + "^{commit}"], top).strip()
     parents, subject = git(["rev-list", "-n", "1", "--format=%P%n%s", commit], top).split("\n")[1:3]
     if len(parents.split()) > 1:
@@ -235,7 +242,7 @@ def cmd_prepare(a):
         n = 3 if st[0] in "RC" else 2
         entries.append((st[0], om, nm, osha, nsha, fields[i + 1], fields[i + n - 1]))
         i += n
-    inside = lambda p: not only or any(p == o or p.startswith(o + "/") for o in only)  # noqa: E731
+    inside = lambda p, only=only: not only or any(p == o or o.endswith("/") and p.startswith(o) for o in only)  # noqa: E731
     todo, held, send = [], [], []
     for st, om, nm, osha, nsha, old, new in entries:  # checks on the whole change come before --only narrows it
         if st == "D" and excluded(old, pats) and old not in a.removed_ok:
@@ -248,18 +255,20 @@ def cmd_prepare(a):
                "same content as an excluded file" if {osha, nsha} & ex else "unsafe file name" if unsafe(new) or unsafe(old) else "")
         if inside(new):
             todo.append((st, om, nm, old, new, why, osha if st in "DMRT" else None, nsha if st != "D" else None))
+    for o in [o for o in only if not any(inside(p, [o]) for c in todo for p in c[3 if c[0] == "R" else 4:5])]:
+        raise Stop("--only %r names no file that %s changes: give exact paths, a folder with a trailing /" % (o, commit[:12]))
     texts = blobs(top, [x for c in todo if not c[5] for x in c[6:]], a.max_chars)
     for st, om, nm, old, new, why, a_sha, b_sha in todo:
         (a_text, a_why), (b_text, b_why) = [texts[x] if x and not why else ("", "") for x in (a_sha, b_sha)]
         if why or a_why or b_why:
             held.append([new, why or a_why or b_why])
             continue
-        label = {"A": "added", "D": "deleted", "R": "renamed from %s" % old, "C": "added, a copy of %s" % old}.get(
+        label = {"A": "added", "D": "deleted", "R": "renamed from %s" % old, "C": "added"}.get(
             st, "modified") + (", mode %s to %s" % (om, nm) if om != nm and "000000" not in (om, nm) else "")
         send.append((new, label, a_sha, b_sha, a_text, b_text))
     if not send:
-        print("nothing to review in %s: every changed file was held back.\n%s" % (commit[:12], "".join(
-            "- not sent: %r (%s)\n" % (p, why) for p, why in held)))
+        print("nothing to review in %s: %s.\n%s" % (commit[:12], "every changed file in scope was held back" if held else
+              "it changes no file", "".join("- not sent: %r (%s)\n" % (p, why) for p, why in held)))
         return 0
     tokens, sections, files = {}, [], {}
     for path, label, a_sha, b_sha, a_text, b_text in send:
@@ -310,16 +319,16 @@ def make_run(kind, a, pid, source, top, t, material, tokens, held, listing, fiel
                                  files=listing or "- none", **fields) for s in asked}
     hits = []
     for where, text in list(material.items()) + [("the brief for " + SEATS[s], x) for s, x in briefs.items()]:
-        part = where
+        part, n0, paths = where, 0, iter(tokens)
         for n, line in enumerate(text.split("\n"), 1):
-            if where == "change.diff" and line.startswith("#trio-file "):
-                part = "change.diff, section %s," % line[11:].split(" · ")[0]
-            hid = digest(where + "\0" + line)[:8]
-            hits += ["%s line %d (%s, id %s)" % (part, n, name, hid) for name, rx in CRED
-                     if re.search(rx, line) and hid not in a.allow]
+            if where == "change.diff" and line.startswith("#trio-file "):  # the sections follow the files sent, in order
+                part, n0 = "change.diff, section %s," % next(paths, "?"), n - 1
+            hits += ["%s line %d (%s, id %s)" % (part, n - n0, name, h) for name, rx in CRED for x in re.finditer(rx, line)
+                     for h in [digest("\0".join(map(str, (fields["commit"], part, n - n0, x.start(), name, line))))[:8]]
+                     if h not in a.allow]  # one ID per match, bound to the commit, the file and the line in that file
     if hits:
-        raise Stop("possible credential, so nothing was sent: %s. If Ethan checks a hit and says it is safe, rerun with "
-                   "--allow ID" % "; ".join(hits[:10]))
+        raise Stop("possible credential, so nothing was sent: %s%s. If Ethan checks a hit and says it is safe, rerun "
+                   "with --allow ID" % ("; ".join(hits[:10]), " and %d more" % (len(hits) - 10) if hits[10:] else ""))
     size = sum(map(len, material.values())) + max(map(len, briefs.values()))
     if size > a.max_chars:
         raise Stop("a member would receive %d characters, material and brief, over the limit of %d: send fewer files"
@@ -337,7 +346,7 @@ def make_run(kind, a, pid, source, top, t, material, tokens, held, listing, fiel
           tokens=tokens, held=held, fingerprint=fp, briefs={s: digest(x) for s, x in briefs.items()}, team=t,
           exceptions=exceptions, created=time.strftime("%Y-%m-%dT%H:%M:%S%z")))
     print("run %s · project %s (%s) · checkout %s\n%s" % (rid, pid, source, top, head))
-    print("send %d file(s), %d characters, fingerprint %s: %s" % (len(tokens), size, fp, ", ".join(tokens) or "none"))
+    print("send %d file(s), %d characters, fingerprint %s:\n%s" % (len(tokens), size, fp, listing or "- none"))
     for p, why in held:
         print("- not sent: %r (%s)" % (p, why))
     for s, c in t.items():
@@ -398,6 +407,8 @@ def leftovers(p, stopped=True):
 def launch(argv, cwd, out, err, limit, s):
     env = {k: v for k, v in os.environ.items() if k.upper() in ENV}
     group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    if STOP.is_set():
+        raise Stop("the run was stopped before this client started")
     p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE if s == "codex" else subprocess.DEVNULL,
                          stdout=out, stderr=err, **group)
     LIVE.add(p)
@@ -432,7 +443,7 @@ def attempt(d, r, s, limit):
         with open(os.path.join(folder, "brief.md"), "rb") as f:
             same = digest(f.read()) == r["briefs"][s] and fingerprint(folder, skip=("brief.md",)) == r["fingerprint"]
         if not same:
-            raise Stop("the material changed after prepare, so nothing was sent: prepare again")
+            raise Stop("its brief or material changed after prepare, so it was sent nothing: prepare again")
         rec["argv"] = command(s, c, folder, limit, r["kind"])
         with open(base + ".out", "wb") as out, open(base + ".err", "wb") as err:
             rec.update(launch(rec["argv"], folder, out, err, limit, s))
@@ -467,11 +478,16 @@ def cmd_run(a):
         for th in threads:
             th.join(a.timeout + 120)
     except KeyboardInterrupt:
-        print("run %s: interrupted; Trio sent its clients a stop signal, cleanup unconfirmed" % r["id"])
+        print("run %s: interrupted; Trio stops the clients it started, cleanup unconfirmed" % r["id"])
         return 130
     finally:
-        for p in list(LIVE):
-            kill(p, getattr(signal, "SIGKILL", None))
+        STOP.set()  # no client starts after this; one that was already starting is stopped by the loop below
+        for _ in range(int(GRACE * 20)):  # until each worker has left its record, stop any client that has started
+            for p in list(LIVE):
+                kill(p, getattr(signal, "SIGKILL", None))
+            if all(os.path.exists(os.path.join(d, "attempts", s + ".json")) for s in seats):
+                break
+            time.sleep(0.1)
     lost = [SEATS[s] for s in seats if not os.path.exists(os.path.join(d, "attempts", s + ".json"))]
     print("run %s: %s; next: claude-pass.md, then trio.py status %s" % (r["id"], "no record from " + " and ".join(lost)
           if lost else "every attempt has ended", r["id"]))
@@ -481,7 +497,7 @@ def reply(base, s):  # the answer text, the reported model, the one final result
     out, err = read(base + ".out"), read(base + ".err")
     if s == "codex":
         m = re.search(r"(?m)^model: (\S+)", err)
-        return out, m.group(1) if m else "unknown", {"status": "SUCCESS"}, err
+        return out, m.group(1) if m and re.fullmatch(r"[\w.:/-]{1,64}", m.group(1)) else "unknown", {"status": "SUCCESS"}, err
     events = []
     for line in out.splitlines():
         with contextlib.suppress(ValueError):
@@ -494,21 +510,17 @@ def reply(base, s):  # the answer text, the reported model, the one final result
 
 def covered(body, tokens):
     """The files whose exact path and token stand together on a coverage line."""
-    seen = set()
-    for line in body.split("\n"):
-        m = re.match(r"[:*\s]*(?:[-*]\s+|\d+[.)]\s+)?(?:COVERAGE[:*\s]*)?[*`]*(.+?)[*`]*\s+[*`]*([0-9A-F]{8})[*`]*[\s.,;]*$", line)
-        for path in {m.group(1), re.sub(r"^(?:\./)?files/", "", m.group(1))} if m else ():
-            if tokens.get(path) == m.group(2):
-                seen.add(path)
-    return seen
+    return {p for line in body.split("\n") for p, t in tokens.items() if t in line and re.fullmatch(  # token first: cheap
+        r"[:*\s]*(?:[-*]\s+|\d+[.)]\s+)?(?:COVERAGE\**[:：][*\s]*)?[*`]*(?:(?:\./)?files/)?%s[*`]*\s+[*`]*%s[*`]*[\s.,;]*"
+        % (re.escape(p), re.escape(t)), line)}
 
 
 def judge(d, r, s):
     """A machine count only: Claude still checks coverage and substance before the report."""
     base = os.path.join(d, "attempts", s)
     rec = load(base + ".json")
-    if rec is None:
-        return "failed", "no attempt record", ""
+    if rec is None:  # the worker never finished, so its client may still be running
+        return "failed", "no attempt record", "%s: no attempt record · cleanup unconfirmed" % SEATS[s]
     text, model, res, err = reply(base, s)
     kind = r.get("kind", "review")
     none = "no review" if kind == "review" else "no answer"
@@ -525,7 +537,8 @@ def judge(d, r, s):
     if res.get("denied_actions"):
         return none, "a command or tool was denied", info
     heads = {}
-    for m in re.finditer(r"(?m)^[\W_]*(ASSIGNMENT|COVERAGE|NO FINDINGS|FINDINGS|ANSWER)\b", text):
+    for m in re.finditer(r"(?m)^(?:[^\w\n]|_)*(ASSIGNMENT|COVERAGE|NO FINDINGS|FINDINGS|ANSWER)"  # a label after marks, then marks
+                         r"(?:(?:[^\w\n]|_|[(（]\w[^)）\n]*[)）])*(?:[:：]|$)|[*_ \t]*[.!,;—–-]+[*_]*\s)", text):  # to a colon or a stop
         heads.setdefault(m.group(1), m)
     last = min((heads[h] for h in (("FINDINGS", "NO FINDINGS") if kind == "review" else ("ANSWER",)) if h in heads),
                key=lambda m: m.start(), default=None)
@@ -535,17 +548,18 @@ def judge(d, r, s):
     seen = covered(text[heads["COVERAGE"].end():last.start()], r["tokens"])
     if r["tokens"] and not seen:
         return none, "read none of the files", info
-    if len(re.findall(r"\w+", text[last.end():])) < 3:
+    if not any(map(str.isalpha, text[last.end():])):  # a letter, in any script; digits, numerals and marks alone are empty
         return none, "%s with nothing in it" % last.group(1), info
     if len(seen) < len(r["tokens"]):
         return "partial", "covered %d of %d files" % (len(seen), len(r["tokens"])), info
     return "complete", "no findings" if last.group(1) == "NO FINDINGS" else "", info
 
 
-def passed(d, r):  # no result is shown until Claude's own pass names the commit and says something
-    text, path = read(os.path.join(d, "claude-pass.md")), os.path.join(d, "claude-pass.md")
-    if r["commit"][:7] not in text or len(re.findall(r"\w+", text)) < 5:
-        raise Stop("results stay hidden until %s names commit %s and says what Claude found" % (path, r["commit"][:7]))
+def passed(d, r):  # no result is shown until Claude's own pass names the commit on its first line and says something
+    path = os.path.join(d, "claude-pass.md")
+    head, _, body = read(path).strip().partition("\n")
+    if r["commit"][:7] not in head or not any(map(str.isalpha, body)):
+        raise Stop("results stay hidden until %s has commit %s on line 1 and Claude's findings below" % (path, r["commit"][:7]))
 
 
 def cmd_status(a):

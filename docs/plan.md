@@ -50,12 +50,13 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 - `<id>` is an alias that Ethan sets for a checkout. `trio.py alias <name>` stores it in `~/.trio/aliases.json`, keyed by the checkout's path.
 - Without an alias, `<id>` is the first 12 hex digits of the lowest root commit.
 - Forks share their root commit, so an alias keeps their teams apart. Every run shows the effective project and team.
-- The profile is a few `key: value` lines read by the helper (`codex.model`, `codex.effort`, `codex.review`, the same for `gemini`, and `never send`), then a `## Codex` and a `## Gemini` section with the duties in prose.
+- The profile is a few `key: value` lines read by the helper (`codex.model`, `codex.effort`, `codex.review`, the same for `gemini`, and `never send`), then a `## Codex` and a `## Gemini` section with the duties in prose. Above the first heading only these settings, blank lines and a `# ` title may stand. These stop the run: any other line there; a setting under a heading, or a line shaped like one (with a list mark, bold or `=`) anywhere; a heading other than Codex or Gemini; a byte that is not UTF-8. A leading BOM and indentation are ignored. A key given twice keeps its last value, which `project` shows.
+  - `never send` takes names or globs separated by commas (`，`, `、` and `;` also work). Quotes around a pattern are not part of it. A leading `/`, `./` or `**/` and a trailing `/**` are dropped, so the pattern holds back the same files or more. A `/**/` inside a pattern stands for at least one folder, so list `a/b` beside `a/**/b`. A space or `#` inside a pattern stops the run: `?` stands for either. A folder pattern may hold wildcards, as in `*.egg-info/`.
 - One-run overrides (`--set`, duties included as `SEAT.duties=TEXT`) never change the profile.
 
 ### Material
 
-- **Scope.** One committed change. `--only <path>` narrows the file list; a rename is named on both sides or neither. A root commit is compared with the empty tree. A merge and a shallow clone are refused.
+- **Scope.** One committed change. `--only <path>` narrows the file list to exact paths; a folder needs a trailing `/`, and a path that names no changed file stops the run. A rename is named on both sides or neither. A root commit is compared with the empty tree. A merge and a shallow clone are refused. Git's replace refs and grafts are ignored, so the parent is the commit's own. Trio trusts the rest of the checkout's `.git`: a hand-made commit-graph file, or `GIT_DIR` in the environment, is not checked.
 - **Source.** Git objects only, never the working tree:
   - `change.diff`: one section per file, headed `#trio-file <path> · <what changed>`. Each section comes from that file's own two blobs, so no path can widen it;
   - `files/`: the post-change text of each file.
@@ -66,20 +67,21 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
   - A file is held back if Git pairs it with an excluded source, or if either side has the blob of an excluded file in the parent or the commit.
   - If an excluded file is removed and Git finds no pair, Trio stops: its text may have moved under another name. Ethan can clear that one removal with `--removed-ok PATH`.
   - The promise covers paths, the pairs Git finds and exact copies. An edited copy of an excluded file that Git does not pair is not detected.
+  - A copy that is sent is labelled as an added file, without its source's name.
 - **Held back and listed for Claude:**
   - links and submodules;
   - binary files (a NUL anywhere) and text that is not UTF-8;
   - blobs over four times the size limit;
-  - unsafe names: control characters, `..`, and on Windows the reserved names.
+  - unsafe names: control, format and line-break characters (C0, C1, Unicode format characters such as bidi controls and zero-width marks, U+2028, U+2029), a backtick, empty, `.` or `..` parts, and on Windows the reserved names.
 
   Two names that differ only in letter case stop the run. A member sees only how many files were held back.
 - **Credential scan.** It covers the text each member receives: the material and the brief, with the subject and one-run duties. It is pattern-based.
-  - On a match, Trio stops before writing anything. It names the place and an ID, never the value.
-  - Ethan can clear one match with `--allow ID`. The ID binds to that line's place and text.
-- **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. An empty scope is reported as "nothing to review".
+  - On a match, Trio stops before writing anything. It names the place and an ID, never the matched text. The place is a file under `files/`, a section of `change.diff` by its file's full name, or a brief, with the line within it; a section's header is its line 1. The exception is a match inside a file name: the place then shows that name. It lists ten hits and counts the rest.
+  - Ethan can clear one match with `--allow ID`. The ID binds to that one match: the commit, the file or the section's path, the line within it, the position, the rule and the line's text. It still holds when `--only` narrows the scope, except for a match in a file name: its line in the brief's file list moves when an earlier file is dropped. It clears nothing in another commit.
+- **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. A commit that changes no file, or whose changed files in scope are all held back, is reported as "nothing to review".
 - **Commit message.** The subject line is sent; the body is not.
-- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch is a failed attempt.
-- **Approval** (A01). Every `prepare` prints the checkout, the full commit, the files sent and held back, the recipients and any exception. Claude goes on only if Ethan's request named that scope; otherwise it asks. Nothing stores an approval.
+- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch fails that member's attempt, and that member is sent nothing; a member whose copy matches still runs.
+- **Approval** (A01). Every `prepare` prints the checkout, the full commit, one line for each file sent with what changed, the files held back, the recipients and any exception. Claude goes on only if Ethan's request named that scope; otherwise it asks. Nothing stores an approval.
 
 ### Running
 
@@ -89,51 +91,52 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 - **Time limit.** Each member has a wall limit, 600 s by default.
   - On expiry, Trio stops the process group, then kills it. Each step has a bounded wait.
   - The record says "group empty", "stopped the rest of its group" or "cleanup unconfirmed". Only the original group is checked. On Windows it says "not checked on Windows".
-- **Interruption.** A stopped run (Ctrl-C or SIGTERM) kills its clients and says that cleanup is unconfirmed.
-- **Records.** `~/.trio` is private: folders 700, files 600. A run folder is deleted, best effort, at the first `prepare` or `ask` after 14 days.
+- **Interruption.** After Ctrl-C or SIGTERM, no client starts. For up to 10 s, Trio kills every client it started, including one that was still starting, until each member has left its attempt record. It says that cleanup is unconfirmed.
+  - Limits: a worker that passed the check just before the stop still starts its client, which this loop then kills. The skill stops a background run with TaskStop, which sends SIGKILL about 1.5 s after its SIGTERM and can cut the loop short. A member with no attempt record is reported as failed, with cleanup unconfirmed.
+- **Records.** `~/.trio` is private (700). The helper's own folders are 700 and its files 600; a file Claude writes there, such as `claude-pass.md`, is private through that folder. A run folder is deleted, best effort, at the first `prepare` or `ask` after 14 days.
 
 ### Counting reviews (Ethan's item 3)
 
-- Each brief asks for this outline, in order: `ASSIGNMENT`, `COVERAGE`, then `FINDINGS` or `NO FINDINGS`. A question ends with `ANSWER` instead. `COVERAGE` has one `<path> <token>` line per file read.
+- Each brief asks for this outline, in order: `ASSIGNMENT`, `COVERAGE`, then `FINDINGS` or `NO FINDINGS`. A question ends with `ANSWER` instead. A heading is the label at the start of its line, after any marks. Then come marks, spaces or a note such as `(2)` up to a colon or the line's end, or a stop such as `.` or `—` and a space. So `FINDINGS (2):`, `## FINDINGS ##` and `NO FINDINGS. I checked …` are headings, and `FINDINGS.md`, `FINDINGS-old.md`, `COVERAGEapp.py` and `FINDINGS follow below` are not. `COVERAGE` has one `<path> <token>` line per file read.
 - The helper classifies each attempt:
 
   | Class | When |
   |---|---|
-  | complete | All of these hold: exit 0; for agy, exactly one final result with status SUCCESS; the sections in order; each file's path beside its own token; at least three words in the last section |
+  | complete | All of these hold: exit 0; for agy, exactly one final result with status SUCCESS; the sections in order; each file's exact path beside its own token; a last section with a letter in it, in any script |
   | partial | As complete, but only some files are covered |
   | no review | A denial, no outline, no correct pair, or an empty last section |
-  | failed | A short category with the exit code: usage limit, not logged in, bad model, no or several final results, could not start, or unknown failure |
+  | failed | A short category with the exit code: usage limit, not logged in, bad model, no or more than one final result, or unknown failure. Or the attempt never ran: could not start, a changed brief or material, a stopped run, or no attempt record, with cleanup unconfirmed |
   | timed out | The wall limit expired |
 
-- The count is provisional. Claude then checks the stated coverage against the material, and each finding against the reviewed commit. Only complete reviews that Claude accepts count toward "external reviews n/2".
-- Claude saves its own pass first, naming the commit. Until then, `status` and `answer` show nothing.
+- The count is provisional. Claude then checks the stated coverage against the material, and each finding against the reviewed commit. Only complete reviews that Claude accepts count toward "external reviews n/2". Claude also reads an answer not counted for its form, no outline or no correct pair, for leads only.
+- Claude saves its own pass first: the commit's short hash on the first line, then what it found, with at least one letter. Until then, `status` and `answer` show nothing.
 - A member's "tests pass" is a claim, not evidence.
 - Raw logs stay private in `~/.trio/runs/`. The report gives only the short reason.
 
 ### Report
 
-- **Header,** for example `Claude done · Codex complete · Gemini failed (usage limit) · external reviews 1/2`.
+- **Header,** for example `Claude done · Codex complete · Gemini failed (usage limit, exit 1) · external reviews 1/2`.
 - **Findings,** each with its source and its verification.
-- **Also:** the coverage line, the requested and reported model, and the time taken.
+- **Also:** the coverage line, the requested and reported model, and the time taken. A reported model that is not a plain name of up to 64 characters shows as `unknown`.
 
 A missing required review is never reported as a full review.
 
 ### P1 acceptance
 
 1. **Offline checks:** eight checks with fake clients pass. Their time is a measured goal of 10 s.
-   1. **Projects and scope.** Two projects and an aliased fork give the right briefs. A one-run override leaves the profile alone. Each prepare prints the scope. A run starts once. An empty team, a shallow clone, and a changed brief or material copy are all refused before anything is sent.
+   1. **Projects and scope.** Two projects and an aliased fork give the right briefs. A one-run override leaves the profile alone. Each prepare prints the scope, one line per file. A run starts once. An empty team, a shallow clone and a review flag other than yes or no are refused before anything is sent. Replace refs and grafts change neither the base nor the project. A changed brief or material copy is never sent: that member's attempt fails, and a member whose own copy matches still runs with its prepared brief. A profile line the helper cannot read stops it: a setting under a heading or in another form, another heading, a space or `#` inside a `never send` pattern, a byte that is not UTF-8. A BOM, a title, indentation, `##Gemini`, quoted patterns and the other separators are read; `/`, `./`, `**/`, `/**` and folder wildcards widen as described.
    2. **Failures and coverage, end to end.** A usage limit and an exit-0 denial give short reasons, and no raw line. An empty answer, no tokens and a partial answer are counted correctly. Status and answer wait for a pass that names the commit.
-   3. **The count.** `judge` on the real layouts and on misplaced tokens, wrong pairs, empty sections, out-of-order sections, missing or repeated agy results, and the failure categories.
-   4. **Time limits.** A timeout with a child process leaves nothing running. A stop that never takes ends in bounded time as "cleanup unconfirmed". A worker that leaves no record is reported. An interrupted run stops its clients.
+   3. **The count.** `judge` on the real layouts and on misplaced tokens, wrong pairs, similar but wrong paths, file names that look like headings, empty sections, a conclusion in Chinese, out-of-order sections, missing or repeated agy results, a long model field, full-width colons, headings before a CR, with a count or marks, or before a stop and a space, sentences that start with a label, a section of digits, numerals or underscores only, long runs of marks or blank lines, and the failure categories. Claude's pass must name the commit on its first line and have a letter after it.
+   4. **Time limits.** A timeout with a child process leaves nothing running. A stop that never takes ends in bounded time as "cleanup unconfirmed". A worker that leaves no record is reported, with cleanup unconfirmed. An interrupted run stops its clients, including one still starting, and returns with both records; a stopping run starts no client.
    5. **Exclusions.** Excluded content stays out of both deliveries:
       - a file that becomes a folder, and a folder that becomes a file;
       - a rename out of an excluded folder (B1's T05-2) and a rename under `--only`;
       - a changed copy and exact copies, in the parent and the commit;
       - the `.env*` and `id_*` globs, and an excluded name.
 
-      An unpaired excluded removal stops the run, even under `--only`.
-   6. **Credentials.** A key on an added or a removed line, in the subject or in one-run duties stops the run. The stop names the place, never the value. `--allow` clears exactly one hit.
-   7. **Edge commits and names.** A root commit, a merge, "nothing to review", a too-large blob, the exact size boundary, control characters in a name, a late NUL, non-UTF-8 text, a link, two names that differ only in case, and Windows names.
+      An unpaired excluded removal stops the run, even under `--only`. `--only` takes exact paths, a folder only with a trailing `/`, and each must name a changed file. An exact copy of an unchanged file is sent as an addition, without the source's name.
+   6. **Credentials.** A key on an added or a removed line, in the subject or in one-run duties stops the run. The stop names the place, never the value. `--allow` clears exactly one hit: the same line in two files has two IDs, and so do two keys on one line. An ID stays with its file and line when `--only` narrows the scope (a match in a file name excepted), and clears nothing in the next commit. Two sections whose header lines read alike still get two IDs. A file name with ` · ` in it is named in full. A stop lists ten hits and counts the rest.
+   7. **Edge commits and names.** A root commit, a merge, an empty commit, "nothing to review", Git's own error message, a too-large blob, the exact size boundary, control, format and line-break characters and a backtick in a name, a late NUL, non-UTF-8 text, a link, two names that differ only in case, and Windows names.
    8. **`ask`.** Only the named files are sent. Answers are counted the same way. The question is scanned.
 2. **Smoke test** of the real clients on synthetic material, done before the core work (Ethan's order):
    - flags and versions;
@@ -188,7 +191,7 @@ Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic m
 
 **Consequences.**
 - The brief tells members not to run commands or search the web.
-- An agy answer with an empty `response` or with `denied_actions` is "no review", whatever the exit code.
+- An agy answer at exit 0 with an empty `response` or with `denied_actions` is "no review". At another exit code it is a failure, with that code.
 - Every agy run is saved in agy's own conversation history.
 
 ## Decisions

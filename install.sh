@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install the Trio skill into ~/.claude/skills/trio/, or remove it with --remove.
-# It copies three files and touches nothing else: no hooks, no settings, no rules.
+# It copies four files and touches nothing else: no hooks, no settings, no rules.
 set -eu
 src="$(cd "$(dirname "$0")" && pwd)/skill"
 dst="$HOME/.claude/skills/trio"

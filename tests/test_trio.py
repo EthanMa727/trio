@@ -191,7 +191,7 @@ class Checks(unittest.TestCase):
         b.commit(alpha, {"next.txt": "n\n"})
         p = b.trio(alpha, "prepare")
         self.assertIn("next: unless Ethan's request named this scope", p.stdout)
-        self.assertIn("next.txt", p.stdout)
+        self.assertIn("\n- `next.txt` (added)\n", p.stdout)
         self.assertEqual(b.trio(fork, "alias", "alpha-fork").returncode, 0)
         self.assertEqual(b.pid(fork), "alpha-fork")
         b.review(fork)
@@ -207,8 +207,18 @@ class Checks(unittest.TestCase):
         b.git(b.root, "clone", "-q", "--depth", "1", "file://" + alpha, shallow)
         p = b.trio(shallow, "prepare")
         self.assertEqual((p.returncode, "shallow clone" in p.stderr), (3, True))
-        for changed, want in (("briefs/gemini.md", "Codex complete · Gemini failed (the material changed"),
-                              ("material/files/next.txt", "Codex failed (the material changed")):
+        self.assertIn("review is yes or no", b.trio(alpha, "prepare", "--set", "gemini.review=off").stderr)
+        self.assertIn("Google (Gemini)", b.trio(alpha, "prepare", "--set", "gemini.review=").stdout)  # blank: the default
+        for kind in ("replace", "grafts"):  # neither changes the base or the project
+            g = os.path.join(b.root, kind)
+            b.git(b.root, "clone", "-q", alpha, g)
+            if kind == "replace":
+                b.git(g, "replace", "--graft", "HEAD")
+            else:
+                write(os.path.join(g, ".git", "info", "grafts"), b.git(g, "rev-parse", "HEAD") + "\n")
+            self.assertEqual((b.pid(g), "send 1 file(s)" in b.trio(g, "prepare").stdout), (b.pid(alpha), True), kind)
+        for changed, want in (("briefs/gemini.md", "Codex complete · Gemini failed (its brief or material changed"),
+                              ("material/files/next.txt", "Codex failed (its brief or material changed")):
             b.fakes("good", "good")
             rid, _ = b.prepare(alpha)
             write(os.path.join(b.run_dir(rid), *changed.split("/")), "changed\n")
@@ -217,8 +227,27 @@ class Checks(unittest.TestCase):
             st = b.trio(alpha, "status", rid).stdout
             self.assertIn(want, st)
             self.assertFalse(os.path.exists(os.path.join(b.home, "capture-gemini.json")))
+            if changed.startswith("briefs"):  # the member that ran got its prepared brief, byte for byte
+                self.assertEqual(b.capture("codex")["brief"], slurp(os.path.join(b.run_dir(rid), "briefs", "codex.md")))
         self.assertIn("external reviews 0/2", st)
         self.assertFalse(os.path.exists(os.path.join(b.home, "capture-codex.json")))
+        m, pid = module(b.trio_home), b.pid(alpha)
+        for bad in ("gemini.review = no\n", "- gemini.review: no\n", "**gemini.review:** no\n", "gemini.reviews: no\n",
+                    "## Gemini\ngemini.review: no\n", "## Gemini\n- gemini.review: no\n", "## Notes\nsome notes\n",
+                    "never send: a/ *.db\n", "never send: a/, b/#local\n", b"never send: donn\xe9es/\n"):  # each stops
+            with open(profile, "wb") as f:
+                f.write(bad if isinstance(bad, bytes) else bad.encode("utf-8"))
+            self.assertRaisesRegex(m.Stop, "cannot read", m.team, pid)
+        p = b.trio(alpha, "prepare")
+        self.assertEqual((p.returncode, "cannot read" in p.stderr), (3, True))
+        write(profile, "\ufeffgemini.review: no\n# Alpha\nnever send: `next.txt`, 'x/'，\t\"y\"、“z/”; /w/\n")  # BOM, title
+        self.assertEqual((m.team(pid)[0]["gemini"]["review"], m.team(pid)[1]), ("no", ["next.txt", "x/", "y", "z/", "/w/"]))
+        write(profile, "  codex.review: no\n\n  ## Codex\n  C.\n##Gemini\nG.\n")  # indented, as in SKILL.md; ## with no space
+        self.assertEqual([m.team(pid)[0][s][k] for s, k in (("codex", "review"), ("codex", "duties"), ("gemini", "duties"))],
+                         ["no", "C.", "G."])
+        self.assertEqual([m.excluded(p, [x]) for p, x in (("Client Data/x.md", "Client?Data/"), ("a/b.egg-info/c", "*.egg-info/"),
+                          ("db.sqlite", "**/*.sqlite"), ("private/x", "**/private/**"), ("w/a.py", "/w/"), ("a.py", "./w/"))],
+                         [True, True, True, True, True, False])
 
     def test_2_failures_and_coverage_end_to_end(self):
         b = Box(self, codex="quota", gemini="deny0")
@@ -275,11 +304,43 @@ class Checks(unittest.TestCase):
             (both + "FINDINGS:\n", ("no review", "FINDINGS with nothing in it")),
             ("COVERAGE:\na.py AAAA1111\nb.py BBBB2222\n" + top + "FINDINGS:\n" + real, ("no review", "no answer outline")),
             (top + "COVERAGE:\na.py AAAA1111\nFINDINGS:\n" + real, ("partial", "covered 1 of 2 files")),
+            (top + "COVERAGE:\nCOVERAGEa.py AAAA1111\nCOVERAGEb.py BBBB2222\nFINDINGS:\n" + real,
+             ("no review", "read none of the files")),
+            (both + "NO FINDINGS: 检查了两个文件，没有发现问题。\n", ("complete", "no findings")),
             ("", ("no review", "empty answer")),
+            (both + "FINDINGS:\n1.\n", ("no review", "FINDINGS with nothing in it")),  # digits and underscores are empty
+            (both + "__FINDINGS:__\n", ("no review", "FINDINGS with nothing in it")),
+            (both + "NO FINDINGS: _\n", ("no review", "NO FINDINGS with nothing in it")),
+            (both + "FINDINGS:\n① Ⅻ ²\n", ("no review", "FINDINGS with nothing in it")),  # numerals are not letters
+            (top + "COVERAGE: a.py AAAA1111\n**COVERAGE**: b.py BBBB2222\nFINDINGS:\n" + real, ("complete", "")),
+            ("ASSIGNMENT： x。\nCOVERAGE：\na.py AAAA1111\nCOVERAGE： b.py BBBB2222\nFINDINGS：\n" + real, ("complete", "")),
+            ("ASSIGNMENT\r\nx.\r\nCOVERAGE\r\na.py AAAA1111\r\nb.py BBBB2222\r\nFINDINGS\r\n" + real, ("complete", "")),
+            (both + "FINDINGS (2):\n" + real, ("complete", "")),  # a heading may carry a count or marks
+            (both + "**FINDINGS（1）：**\n" + real, ("complete", "")),
+            (both + "## FINDINGS ##\n" + real, ("complete", "")),
+            (both + "`FINDINGS` -\n" + real, ("complete", "")),
+            (both + "FINDINGS\u3000:\n" + real, ("complete", "")),
+            (both + "NO FINDINGS. Checked both files.\n", ("complete", "no findings")),
+            (both + "NO FINDINGS — checked both files\n", ("complete", "no findings")),
+            (top + "FINDINGS follow below.\nCOVERAGE:\na.py AAAA1111\nb.py BBBB2222\nFINDINGS:\n" + real, ("complete", "")),  # text
+            (top + "COVERAGE (2 files):\na.py AAAA1111\nb.py BBBB2222\nFINDINGS:\n" + real, ("complete", "")),
+            (top + "COVERAGE： a.py AAAA1111\nCOVERAGE： b.py BBBB2222\nFINDINGS：\n" + real, ("complete", "")),
         ]
         for text, want in cases:
             self.assertEqual(judge(text), want, text)
             self.assertEqual(judge(text, "gemini"), want, text)
+        long = top + "COVERAGE:\n" + "*" * 20000 + "\na.py AAAA1111\nb.py BBBB2222\nFINDINGS:\n" + "---\n" * 20000 + real
+        start = time.time()
+        self.assertEqual(judge(long), ("complete", ""))
+        self.assertLess(time.time() - start, 2)  # runs of marks or blank lines cost time in proportion, not squared
+        write(os.path.join(d, "attempts", "codex.err"), "model: " + "m" * 100 + "\n")
+        self.assertIn("unknown reported", m.judge(d, r, "codex")[2])
+        r["tokens"] = {"COVERAGE.md": "AAAA1111", "FINDINGS.md": "BBBB2222", "FINDINGS-old.md": "CCCC3333"}
+        for cov in ("COVERAGE:\nCOVERAGE.md AAAA1111\nFINDINGS.md BBBB2222\nFINDINGS-old.md CCCC3333\n",
+                    "COVERAGE: COVERAGE.md AAAA1111\nCOVERAGE: FINDINGS.md BBBB2222\nCOVERAGE: FINDINGS-old.md CCCC3333\n"):
+            for seat in ("codex", "gemini"):
+                self.assertEqual(judge(top + cov + "FINDINGS:\n" + real, seat), ("complete", ""), cov)
+        r["tokens"] = {"a.py": "AAAA1111", "b.py": "BBBB2222"}
         ok = both + "FINDINGS:\n" + real
         result = {"event": "result", "result": {"status": "SUCCESS", "response": ok}}
         self.assertEqual(judge(ok, "gemini", events=[]), ("failed", "no final result, exit 0"))
@@ -295,11 +356,13 @@ class Checks(unittest.TestCase):
         r.update(kind="ask", tokens={})
         self.assertEqual(judge(top + "COVERAGE: none\nANSWER: yes, because of x.\n"), ("complete", ""))
         self.assertEqual(judge(top + "COVERAGE: none\nFINDINGS: yes, because of x.\n"), ("no answer", "no answer outline"))
-        for text in ("", "a pass with plenty of words\n", "# pass · ccccccc\n"):
+        for text in ("", "a pass with plenty of words\n", "# pass · ccccccc\n", "# Claude's independent review · ccccccc\n",
+                     "# pass\nccccccc: nothing found after reading both files\n", "# pass · ccccccc\n1.\n", "# pass · ccccccc\n①\n"):
             write(os.path.join(d, "claude-pass.md"), text)
-            self.assertRaises(m.Stop, m.passed, d, r)
-        write(os.path.join(d, "claude-pass.md"), "# pass · ccccccc\nno findings at all\n")
-        m.passed(d, r)
+            self.assertRaisesRegex(m.Stop, "on line 1 and Claude's findings below", m.passed, d, r)
+        for text in ("# pass · ccccccc\nno findings at all\n", "# 复核 · ccccccc\n没有发现问题。\n"):
+            write(os.path.join(d, "claude-pass.md"), text)
+            m.passed(d, r)
 
     def test_4_timeouts_interruptions_and_lost_workers(self):
         b = Box(self, codex="hang")
@@ -323,14 +386,17 @@ class Checks(unittest.TestCase):
             os.killpg(int(slurp(pidfile)), signal.SIGKILL)
             self.assertEqual(res, {"exit": None, "timed_out": True, "cleanup": "cleanup unconfirmed"})
             self.assertLess(time.time() - start, 4)
+            m.STOP.set()  # a stopping run starts no client
+            self.assertRaises(m.Stop, m.launch, [sys.executable, "-c", ""], b.root, None, None, 1, "codex")
             m, out = module(b.trio_home), io.StringIO()  # workers that leave no record
-            m.attempt = lambda *a: None
+            m.attempt, m.GRACE = (lambda *a: None), 0.1  # a short drain for workers that never write a record
             self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
             rid, _ = b.prepare(r)
             with contextlib.redirect_stdout(out):
                 m.cmd_run(argparse.Namespace(run=rid, timeout=5))
             self.assertIn("no record from Codex and Gemini", out.getvalue())
-            self.assertEqual(m.judge(b.run_dir(rid), b.run(rid), "codex")[:2], ("failed", "no attempt record"))
+            self.assertEqual(m.judge(b.run_dir(rid), b.run(rid), "codex"),
+                             ("failed", "no attempt record", "Codex: no attempt record · cleanup unconfirmed"))
             m, out = module(b.trio_home), io.StringIO()  # a stopped run stops its clients
             b.fakes("hang", "good")
             rid, _ = b.prepare(r)
@@ -346,6 +412,21 @@ class Checks(unittest.TestCase):
         self.assertIn("interrupted", out.getvalue())
         self.assertTrue(gone(b.capture("codex")["child"]))
         self.assertFalse(m.LIVE)
+        m, out, real = module(b.trio_home), io.StringIO(), subprocess.Popen  # a client starting during the stop
+        b.fakes("good", "hang")
+        rid, _ = b.prepare(r)
+
+        def late(*args, **kw):  # the client exists, but Trio has not registered it yet
+            p = real(*args, **kw)
+            time.sleep(1.5)
+            return p
+        signal.signal(signal.SIGTERM, m.interrupted)
+        threading.Timer(0.7, os.kill, (os.getpid(), signal.SIGTERM)).start()
+        with mock.patch.dict(os.environ, b.env(), clear=True), mock.patch.object(m.subprocess, "Popen", late), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(m.cmd_run(argparse.Namespace(run=rid, timeout=30)), 130)
+        self.assertTrue(all(os.path.exists(os.path.join(b.run_dir(rid), "attempts", s + ".json")) for s in m.SEATS))
+        self.assertTrue(gone(b.capture("gemini")["child"]))
 
     def test_5_excluded_content_never_leaves(self):
         b = Box(self)
@@ -362,14 +443,22 @@ class Checks(unittest.TestCase):
         b.commit(r, {"app/main.py": "x = 2\n", ".env": "MARK-ENV-NEW\n", "docs/envcopy.txt": "MARK-ENV-NEW\n",
                      "docs/copy.yml": keep.replace("line 9", "line nine"), "private/NAMEMARK.yml": "n\n",
                      ".ENVIRONMENT": "MARK-ENVIRONMENT\n", "ID_personal": "MARK-ID\n", "guide/index.md": "index\n",
-                     "guide/archive.md": "MARK-ARCHIVE\n"})
+                     "guide/archive.md": "MARK-ARCHIVE\n", "docs/ch1-copy.md": "chapter one\n"})
         for only in ("docs/from.md", "docs/to.md"):
             p = b.trio(r, "prepare", "--only", only)
             self.assertEqual((p.returncode, "name both with --only, or neither" in p.stderr), (3, True))
         rid, _ = b.prepare(r, "--only", "docs/from.md", "--only", "docs/to.md")
         self.assertEqual(list(b.run(rid)["tokens"]), ["docs/to.md"])
-        rid, _, st = b.review(r)
+        for only in (["app/main.py", "nope.md"], ["app"]):  # each --only path must name a changed file
+            p = b.trio(r, "prepare", *sum([["--only", o] for o in only], []))
+            self.assertEqual((p.returncode, "names no file that" in p.stderr), (3, True), only)
+        self.assertIn("every changed file in scope was held back", b.trio(r, "prepare", "--only", ".env").stdout)
+        for only, want in (("guide", ["guide"]), ("guide/", ["guide/index.md"])):  # a folder only with a trailing "/"
+            self.assertEqual(list(b.run(b.prepare(r, "--only", only)[0])["tokens"]), want, only)
+        rid, out, st = b.review(r)
         self.assertIn("external reviews 2/2", st)
+        self.assertIn("\n- `docs/to.md` (renamed from docs/from.md)\n", out)
+        self.assertFalse(any("book/ch1.md" in x for x in b.sent()))  # a copy is sent as an addition
         self.assertEqual(sorted(map(tuple, b.run(rid)["held"])), [
             (".ENVIRONMENT", "excluded"), (".env", "excluded"), ("ID_personal", "excluded"),
             ("config/db.yml", "moved or copied from an excluded path"),
@@ -377,7 +466,8 @@ class Checks(unittest.TestCase):
             ("docs/envcopy.txt", "same content as an excluded file"), ("guide/archive.md", "excluded"),
             ("private/NAMEMARK.yml", "excluded")])
         self.assertEqual(sorted(re.findall(r"(?m)^#trio-file (.+)$", b.capture("codex")["diff"])), [
-            "app/main.py · modified", "docs/to.md · renamed from docs/from.md", "guide · deleted", "guide/index.md · added"])
+            "app/main.py · modified", "docs/ch1-copy.md · added", "docs/to.md · renamed from docs/from.md", "guide · deleted",
+            "guide/index.md · added"])
         stored = [slurp(p) for p in glob.glob(os.path.join(b.run_dir(rid), "*", "**"), recursive=True) if os.path.isfile(p)]
         for mark in ("MARK-", "NAMEMARK"):
             self.assertFalse(any(mark in x for x in b.sent()), mark)
@@ -398,7 +488,7 @@ class Checks(unittest.TestCase):
         b = Box(self)
         r = b.repo("k")
         key, aws = "sk-" + "Q" * 24, "AKIA" + "Z" * 16
-        b.commit(r, {"a.py": "x = 1\nAPI = '%s'\nAWS = '%s'\n" % (key, aws)})
+        b.commit(r, {"a.py": "x = 1\nAPI = '%s'\nAWS = '%s'\n" % (key, aws), "c.py": "API = '%s'\n" % key})
         outs = [b.trio(r, "prepare")]
         self.assertEqual(outs[0].returncode, 3)
         self.assertEqual(len(re.findall(r"change\.diff, section a\.py, line \d+ \((API|AWS) key", outs[0].stderr)), 2)
@@ -406,15 +496,18 @@ class Checks(unittest.TestCase):
         self.assertIn("files/a.py line 3 (AWS key", outs[0].stderr)
         self.assertFalse(glob.glob(os.path.join(b.trio_home, "runs", "*", "*")))
         ids = re.findall(r"id ([0-9a-f]{8})", outs[0].stderr)
-        self.assertEqual(len(set(ids)), 4)
-        outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in ids[:3]], [])))
+        self.assertEqual((len(ids), len(set(ids))), (6, 6))  # the same line in two files has two IDs
+        outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in ids[:-1]], [])))
         self.assertEqual((outs[-1].returncode, outs[-1].stderr.count(", id ")), (3, 1))
         outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in ids], [])))
         self.assertEqual(outs[-1].returncode, 0)
         self.assertIn("exceptions: --allow " + ids[0], outs[-1].stdout)
-        b.commit(r, {"a.py": "x = 1\n"}, msg="drop the keys")
+        b.commit(r, {"a.py": "x = 1\n", "c.py": "c = 1\n"}, msg="drop the keys")
         outs.append(b.trio(r, "prepare"))
         self.assertEqual(len(re.findall(r"change\.diff, section a\.py, line", outs[-1].stderr)), 2)
+        ids = re.findall(r"id ([0-9a-f]{8})", outs[-1].stderr)  # a.py and c.py lose the same line
+        outs.append(b.trio(r, "prepare", "--allow", ids[-1]))
+        self.assertEqual((len(set(ids)), outs[-1].stderr.count(", id ")), (3, 2))
         b.commit(r, {"b.py": "y = 1\n"}, msg="rotate %s" % key)
         outs.append(b.trio(r, "prepare"))
         self.assertIn("the brief for Codex line", outs[-1].stderr)
@@ -423,6 +516,28 @@ class Checks(unittest.TestCase):
         outs.append(b.trio(r, "prepare", "--set", "gemini.duties=check %s" % key))
         self.assertIn("the brief for Gemini line", outs[-1].stderr)
         self.assertNotIn("the brief for Codex", outs[-1].stderr)
+        b.commit(r, {"m.py": "K = '%s' + '%s'\n" % (key, key) + "".join("K%d = '%s'\n" % (i, key) for i in range(5))})
+        outs.append(b.trio(r, "prepare"))
+        self.assertIn("and 4 more", outs[-1].stderr)  # fourteen hits: ten listed
+        listed, two = (re.findall(x, outs[-1].stderr) for x in (r"id (\w{8})", r"files/m\.py line 1 \(API key, id (\w{8})"))
+        outs.append(b.trio(r, "prepare", "--allow", two[0]))  # two keys on one line have two IDs
+        self.assertEqual((len(set(two)), outs[-1].stderr.count("files/m.py line 1 ")), (2, 1))
+        b.commit(r, {"m.py": slurp(os.path.join(r, "m.py")) + "z = 1\n"})  # the same key lines in the next commit
+        outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in listed], [])))
+        self.assertIn("files/m.py line 1 (API key", outs[-1].stderr)  # an ID is bound to its commit
+        b.commit(r, {"d/a.py": "x = 1\nAPI = '%s'\n" % key, "d/b · c.py": "x = 1\nAPI = '%s'\n" % key})
+        b.commit(r, {"d/a.py": "x = 1\n", "d/b · c.py": "x = 1\n"}, msg="drop both")
+        outs.append(b.trio(r, "prepare"))  # one lost line, the same in two files
+        self.assertIn("change.diff, section d/b · c.py, line 4 (API key", outs[-1].stderr)  # the whole name; its own line
+        ids = re.findall(r"id ([0-9a-f]{8})", outs[-1].stderr)
+        for allow, code in ((ids[0], 3), (ids[1], 0)):  # an ID stays with its own file when the scope narrows
+            outs.append(b.trio(r, "prepare", "--only", "d/b · c.py", "--allow", allow))
+            self.assertEqual(outs[-1].returncode, code, allow)
+        same = "".join("line %d stays the same in both versions\n" % i for i in range(12))
+        b.commit(r, {"b · deleted": "API = '%s'\n%s" % (key, same), "a · renamed from b": "API = '%s'\nother\n" % key})
+        b.commit(r, {"a": same}, msg="rename one, delete one", remove=("b · deleted", "a · renamed from b"))
+        outs.append(b.trio(r, "prepare"))  # both sections are headed "#trio-file a · renamed from b · deleted"
+        self.assertEqual(len(set(re.findall(r"id ([0-9a-f]{8})", outs[-1].stderr))), 2, outs[-1].stderr)
         for p in outs:
             self.assertFalse(key in p.stdout + p.stderr or aws in p.stdout + p.stderr)
 
@@ -467,12 +582,17 @@ class Checks(unittest.TestCase):
             b.git(r, "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (blob, name))
         b.git(r, "commit", "-q", "-m", "two names")
         self.assertIn("differ only in letter case", b.trio(r, "prepare").stderr)
+        b.git(r, "commit", "-q", "--allow-empty", "-m", "empty")
+        self.assertIn("nothing to review in %s: it changes no file." % b.git(r, "rev-parse", "HEAD")[:12],
+                      b.trio(r, "prepare").stdout)
+        self.assertIn("Needed a single revision", b.trio(r, "prepare", "HEAD~50").stderr)  # Git's error, not a hint
         m = module(b.trio_home)
         for path in ("con.txt", "a/NUL", "a/b:c", "a/b.", "a\\b", "x/lpt1.log"):
             self.assertTrue(m.unsafe(path, True), path)
         self.assertFalse(m.unsafe("a/b.py", True) or m.unsafe("conx.txt", True) or m.unsafe("a/b:c", False)
-                         or m.unsafe("报告 1.md", False))
-        for path in ("../x", "a//b", "a\nb", "a\tb", "a\x7fb", "a\ufffdb"):
+                         or m.unsafe("报告 1.md", False) or m.unsafe("Shot\u202f9.41.png", False))
+        for path in ("../x", "a//b", "a\nb", "a\tb", "a\x7fb", "a\ufffdb", "a\x85b", "a\u2028b", "a\u2029b", "a\u200bb",
+                     "src/\u202eyp.ppa", "a\ufeffb", "a\u00adb", "doc/a`b.md"):  # also format characters and a backtick
             self.assertTrue(m.unsafe(path, False), repr(path))
 
     def test_8_ask_sends_only_named_files(self):
