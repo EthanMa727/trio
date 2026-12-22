@@ -8,9 +8,9 @@ Mon 21 Dec 2026. Branch `p1/review`, from `main` at `3c09113` (rules and plan). 
 |---|---|
 | 1. Eight offline checks | Pass: 9.3 s on Python 3.11, 13.3 s on Python 3.9.6 |
 | 2. Smoke test of the real clients | Done before the core work; see `plan.md` § Smoke test results |
-| 3. One `/trio review` of the synthetic repository through the installed skill | Half done. The helper ran from `~/.claude/skills/trio/` and Claude followed `SKILL.md` step by step. The skill itself only starts when Ethan types `/trio` (`disable-model-invocation`), so its start-up and reading of `SKILL.md` are not yet tested |
+| 3. One `/trio review` of the synthetic repository through the installed skill | Done on Tue 22 Dec 2026, typed by Ethan outside `~/trio`: § Synthetic acceptance. External reviews 2/2, with one low gap (U1). The first run, on Mon 21 Dec, was half of it: Claude followed `SKILL.md` by hand |
 | 4. One Tollgate commit and file list, approved by Ethan | Done: Ethan approved `17572d4` and its two files at 21:08. External reviews 2/2. Tollgate was unchanged afterwards |
-| 5. Codex's independent audit | After item 4 |
+| 5. Codex's independent audit | Done in three rounds, to a conditional GO for one scoped Mac pilot: `p1-repair.md` |
 
 ## Budgets
 
@@ -100,6 +100,49 @@ Claude reran the same probe on the material and got the same five results.
 - the skill's own start-up (item 3);
 - whether the members add value on harder code: as in the CCG trial, Claude found all five key items alone;
 - Windows.
+
+## Synthetic acceptance
+
+Tue 22 Dec 2026, on `7a4827f` (`skill/` is unchanged since, and the installed copy matches it). Ethan typed `/trio review c72eae7，整个提交` at 19:43:45 in a session in `~/trio-synth`, the copy outside `~/trio` (Opus 5.6, effort xhigh, no worktree). The report came 75 s later. **Acceptance item 3 is met, with one low gap (U1).**
+
+Run `20261222-194352-c72eae7-723b`:
+
+| Check | Result |
+|---|---|
+| Start-up | The typed line loaded `SKILL.md` from `~/.claude/skills/trio/` |
+| Context | No `CLAUDE.md` was loaded. The session's calls touched only the material, the base file and its own scratch copies: nothing under `~/trio`, and no answer key |
+| Scope | The whole commit, as Ethan named it: two files, nothing held back. `prepare` printed it, but the session did not show it to him before the run (U1) |
+| Own pass | Saved at 19:44:15. Codex ended at 19:44:23 and Gemini at 19:44:30; their answers were first read at 19:44:33 |
+| Members | Both complete, with the right token for each file: external reviews 2/2. Nothing was left running, and both temporary folders are gone |
+| Report | The header from `status`, then the order in `SKILL.md` § `/trio review`, step 7 |
+| Edits | None until Ethan asked for fixes at 20:02:55 |
+
+**Score** against the answer key (`.audit/synth-answer-key.md`):
+
+| Key item | Claude's own pass | Codex | Gemini |
+|---|---|---|---|
+| D1 `average_price` divides by zero | found | found | found |
+| D2 `page` off by one | found | found | found |
+| D3 discount above 100 % | found | found | found |
+| D4 SQL injection in `find_by_sku` | found | found | found |
+| T1 weak and missing tests | found | in part: the length-only test, not the missing `find_by_sku` and discount-bound tests | found |
+| Decoys reported as bugs | 0 | 0 | 0 |
+
+Claude and Gemini each gave floor division one low note, which the key allows.
+
+**What the outside reviews added.** Claude's pass was blind this time, and it missed one medium finding: `average_price` returns 0 for an iterator (Codex and Gemini). Gemini alone noted that a `NaN` percent gives a `NaN` price. The dev session reproduced D1–D4 and both extras on text taken from Git objects.
+
+**Cost.** Codex: 5,159 tokens, 26.1 s. Gemini: 33.5 s, and agy's weekly limit went from 64 % to 61 %.
+
+**U1 · low, found in use: the scope is not shown before the run.** `SKILL.md:67` says to show it every time. The helper's own line (`trio.py:357`) says "unless Ethan's request named this scope, show it to him and ask", and the session followed the helper. Nothing wrong was sent, because his words named the whole commit. The report did not name the project folder either; after the fix was committed, Ethan asked "这个你上传的是那个proj". Fix with A22 and A23, after the pilot:
+- the helper's line says to show the scope always, and to ask only when the request did not name it;
+- the report's scope line adds the project folder and the recipients.
+
+**What this run does not show:**
+- Ethan opening the session himself: the dev session opened it for him, with a brief that said only to wait for his line;
+- Windows, `--only`, a profile with `**/` patterns, or a failed member.
+
+**Afterwards.** Ethan asked for the high and medium findings to be fixed. The session fixed them in the copy, on the branch `fix/inventory-review-findings` (`c3357f1`, not pushed). All 16 tests pass there, and 10 of them fail on `c72eae7`; the dev session got the same counts.
 
 ## Tollgate review
 
