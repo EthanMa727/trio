@@ -9,7 +9,7 @@ Mon 21 Dec 2026. Branch `p1/review`, from `main` at `3c09113` (rules and plan). 
 | 1. Eight offline checks | Pass: 9.3 s on Python 3.11, 13.3 s on Python 3.9.6 |
 | 2. Smoke test of the real clients | Done before the core work; see `plan.md` § Smoke test results |
 | 3. One `/trio review` of the synthetic repository through the installed skill | Done on Tue 22 Dec 2026, typed by Ethan outside `~/trio`: § Synthetic acceptance. External reviews 2/2, with one low gap (U1). The first run, on Mon 21 Dec, was half of it: Claude followed `SKILL.md` by hand |
-| 4. One Tollgate commit and file list, approved by Ethan | Done: Ethan approved `17572d4` and its two files at 21:08. External reviews 2/2. Tollgate was unchanged afterwards |
+| 4. One Tollgate commit and file list, approved by Ethan | Done twice, each with external reviews 2/2 and Tollgate unchanged by the review: `17572d4` on Mon 21 Dec 2026 (§ Tollgate review), and `83adc5c` on Tue 22 Dec 2026, the Mac pilot through the installed skill (§ Mac pilot) |
 | 5. Codex's independent audit | Done in three rounds, to a conditional GO for one scoped Mac pilot: `p1-repair.md` |
 
 ## Budgets
@@ -182,6 +182,52 @@ Ethan approved the scope on Mon 21 Dec 2026, 21:08: commit `17572d4`, "fix: the 
 - Codex: 15,986 tokens.
 - agy: the weekly limit went from 81 % to 76 %, so this one review used 5 points.
 - Claude's own pass and verification ran in this session.
+
+## Mac pilot
+
+Tue 22 Dec 2026, on `7a4827f` (`skill/` is unchanged since, and the installed copy matches it). Ethan typed `/trio review 83adc5c，只发 backend/app/gateway/service.py 和 backend/tests/test_limits.py` at 20:25:50 in a session in `~/tollgate` (Opus 5.6, effort xhigh, no worktree). The report came 3 min 7 s later. **The pilot passed. U1 happened again.**
+
+Run `20261222-202555-83adc5c-1000`:
+
+| Check | Result |
+|---|---|
+| Scope sent | One `--only` for each file Ethan named: 56,151 characters, nothing held back, no exception. Apart from the token lines, the material is the commit's text, byte for byte |
+| Scope shown first | No: the run started 5 s after `prepare`, with no word to Ethan (U1) |
+| Own pass | Saved at 20:27:48. The members' answers were first read at 20:28:01 |
+| Members | Both complete, with the right token for each file: external reviews 2/2. Codex took 27.8 s and Gemini 94.2 s. Nothing was left running, and both temporary folders are gone |
+| Report | The header from `status`, then the order in `SKILL.md` § `/trio review`, step 7 |
+| Edits | None until Ethan asked for all six fixes at 20:37:47 |
+| Tollgate | Unchanged by the review; how that was checked is below |
+
+**How Tollgate was checked.** The fixes were committed before this check, so the state saved before the pilot could not be compared directly. Instead:
+- at 20:28:35, after its last test, the review session ran `git status --short` (empty) and `git rev-parse` (still `0c0cf86`): HEAD, the index's content and the files were as before;
+- no ref moved until the first fix, at 20:39:45 (the reflog of all refs);
+- no command of the review wrote to the checkout. It read Git objects and ran the tests on scratch copies;
+- the tests used five databases of their own in Tollgate's local Postgres, dropped before the report. Redis held as many keys as before.
+
+**Findings.** All six hold. The dev session ran the real `stream_chat`, `_relay` and `CallStream`, exported from Git objects, with a fake provider and no database. Findings 1 and 2 are older than `83adc5c`: its parent behaves the same.
+
+| # | Severity | Where | Problem | Found by | How verified |
+|---|---|---|---|---|---|
+| 1 | Medium | `service.py:267` | An adapter's own error in mid-stream is logged as 499 `client_disconnected`, though the client is still connected | Gemini | reproduced |
+| 2 | Low (Codex and Gemini: medium) | `service.py:246` | `upstream.events()` is called before the `try`. If it raises at once, the provider's stream stays open and the call is not logged. None of the three adapters does so today | Codex, Gemini | reproduced |
+| 3 | Low | `test_limits.py:621` | Every `RawCall` test hides `ClientDisconnect`, and none asserts that it is raised | Claude, Codex, Gemini | read |
+| 4 | Low | `test_limits.py:579` | On ASGI 2.4, `leave_after` starts again at each send | Claude, Gemini | read |
+| 5 | Low | `test_limits.py:687` | No test for a client that has left before the response starts | Claude, Gemini | read; the behaviour itself is right |
+| 6 | Low | `test_limits.py:670` | The early-close tests do not check the logged stream fields | Gemini | read |
+
+**What Gemini got wrong:**
+- An immediate disconnect does not skip the clean-up: the stream is closed and the call logged once, on ASGI 2.3 and 2.4.
+- A failure while the headers are built would leak the stream, but nothing can cause one today: each value is a UUID, a number, a supported provider's name or a fixed word. The pilot's report had left this unconfirmed.
+- The 2.4 test cannot notice the hang-up through `receive`: the installed Starlette does not listen to it on 2.4.
+
+**What the outside reviews added.** Claude's blind pass called the fix right and raised only three weak tests. Both `service.py` findings came from outside. On each Tollgate commit so far, one outside reviewer alone found the most serious problem: Codex on `17572d4`, Gemini here.
+
+**Cost.** Codex: 16,797 tokens. agy's weekly limit went from 61 % to 52 %, so one review of this size used 9 points: a full week covers about ten.
+
+**Afterwards.** Ethan had all six fixed: `48dab2e` and `4da3a16` on `step/0-demo-fixes`, merged into `feature/console` (`6048b20`), not pushed. On `6048b20`, findings 1 and 2 close the stream and log 500 `internal_error`, and the test changes cover findings 3 to 6. The dev session did not run Tollgate's own suite; that it passes is the other session's report. The two new commits have had no outside review.
+
+**What this run does not show:** Windows, a project with a profile, a failed member, a run with an exception, or `/trio ask`.
 
 ## Changes from the plan
 
