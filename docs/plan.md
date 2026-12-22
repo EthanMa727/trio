@@ -228,3 +228,6 @@ Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic m
 - **Pilot** (Ethan: "用 83adc5c"): Tollgate `83adc5c`, with `backend/app/gateway/service.py` and `backend/tests/test_limits.py`. Rejected: `bc57bae`.
 - **Handover** (Ethan: "我之后的开发就在那个新的session里面进行吧 你把需要的东西都放到/trio里面。 以及9900中一些交流习惯和审查风格"): development continues in a new session in `~/trio`. The 9900 working habits and review style are in `CLAUDE.md`.
 - **Round 3** (Ethan: "现在修"): A22, A23 and U1 are repaired together, straight after the pilot. The installed skill is then newer than `7a4827f`, the version Codex checked. Claude added the gaps of the same kind in the lines under repair, and left three older faults with a trigger each (`p1-repair.md` § Round 3). `skill/trio.py` goes from the accepted 547 non-blank lines to 554. Rejected: leaving them for later.
+
+**Wed 23 Dec 2026**
+- **Order** (Ethan: "先在 Mac 上用"): real use on the Mac comes next. A20, CN-09 and A25 wait for Windows, and the other findings keep their triggers. Rejected: the Windows repairs first.

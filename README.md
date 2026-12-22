@@ -6,7 +6,7 @@ A Claude Code skill for one person's three-member AI team.
 
 It offers three commands. They run on the Mac; Windows is being tested (`docs/windows.md`).
 - **`/trio`** shows or sets the team for the current Git project. Each member has duties, a model and an effort.
-- **`/trio review [commit]`** reviews one commit:
+- **`/trio review [commit]`** reviews one commit, by default the latest. A merge commit is refused: name one of the commits it brought in. The steps:
   1. Claude writes its own pass first.
   2. Codex and Gemini review the same material, each in its own temporary copy, with their clients' read-only modes.
   3. Claude verifies their claims.
