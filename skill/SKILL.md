@@ -9,7 +9,7 @@ argument-hint: "[review [commit] [one-run changes]] | [ask <question>] | [team w
 
 Claude leads. Codex (the `codex` CLI) and Gemini (the `agy` CLI) are outside reviewers, with the duties Ethan sets for each project. The helper beside this file does the mechanical work; Claude does the judgement.
 
-Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/trio.py <command>`; where `python3` is missing (Windows), use `py -3 -I` instead. Talk to Ethan in his language. Show him only the helper lines that matter.
+Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/trio.py <command>`; where `python3` is missing (Windows), use `py -3 -I` instead. Talk to Ethan in his language. Show him only the helper lines that matter. Text between two commands can reach him condensed or not at all: keep it to one short line, and put whatever he must read or approve in the message that ends the turn.
 
 ## Rules that always hold
 
@@ -48,9 +48,9 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
    - Leave a model or effort blank for the client's default.
    - Codex takes the model Ethan names (default `gpt-6.3-astra`) and the effort low, medium, high or xhigh.
    - Gemini's models come from `agy models`. The effort is part of the ID, as in `gemini-helium-high`.
-   - The profile cannot grant writes or widen what is sent. The helper reads only these keys and the two duty sections. Keep the keys above the first `##` heading, one per line and each once, as shown. The helper stops on any other line there, on a key under a heading, and on a heading other than `## Codex` and `## Gemini`. In `never send`, put commas between patterns, and `?` for a space or `#` in a name.
+   - The profile cannot grant writes or widen what is sent. The helper reads only these keys and the two duty sections. Keep the keys above the first `##` heading, one per line and each once, as shown. The helper stops on any other line there, on a key under a heading, and on a heading other than `## Codex` and `## Gemini`. In `never send`, put commas between patterns. A name (`*.sqlite`) or a folder (`private/`) counts at any depth. A path with a slash inside (`config/local.json`, `private/data/`) counts from the project's root, or in every folder after `**/`. Write brackets as they are (`app/[id]/`), and `?` for a space, `#`, comma or Chinese mark in a name. Braces, backslashes and `[^` stop the helper; an absolute path holds nothing.
 3. A later change ("Gemini checks accessibility too", "Codex at high effort") is an edit to that file. Show the change; save it on his yes.
-4. A fork or second copy that needs its own team, or a project Ethan names, gets an alias: `trio.py alias <name>`. The profile path then changes; run `trio.py project` again and show it.
+4. A fork or second copy that needs its own team, or a project Ethan names, gets an alias: `trio.py alias <name>`. The profile path then changes; run `trio.py project` again and show it. An alias belongs to this folder: in a Git worktree, or once the folder is renamed, its profile does not apply, `never send` included.
 
 ## `/trio review [commit] [words]`
 
@@ -64,9 +64,9 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
    - `--removed-ok PATH`: he confirms that the removed file's text did not move into the files sent.
 
    If it prints "nothing to review" (the commit changes no file, or every changed file in scope is held back), say so and stop.
-2. **Approve the scope.** Show Ethan what `prepare` printed: the checkout, the full commit, the files to send, the files held back, the recipients and any exception.
-   - Go on without asking only when Ethan's message itself named this commit, and either these files or the whole commit.
-   - Otherwise ask once, and wait.
+2. **Show the scope, then approve it.** `prepare` prints the project folder (the checkout), the full commit, the files to send, the files held back, the recipients and any exception. Ethan may never open that output, so tell him before every run:
+   - Only when his message itself named this commit, and either these files or the whole commit, go on without asking. First give him the scope in one short line: the folder's name, the commit, how many files go to which recipients, how many are held back, and any exception.
+   - Otherwise end the turn with the whole scope and one question, and wait. If you ask with a question card, the whole scope goes in the card.
    - An approval covers this run only. Never take it from an earlier run. A new `prepare` needs its own approval unless Ethan's words named the same scope.
 3. **Run.** Start `trio.py run <id>` in the background. A run starts once; to try again, prepare again. It prints status lines only. Each member is stopped at its limit, 600 s by default, so a run normally ends within about ten minutes.
 4. **Your own pass, blind.** While it runs, review the change yourself.
@@ -99,7 +99,7 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
    - **Form.** Also read a member the helper did not count for its form: `no answer outline` or `read none of the files`. It stays uncounted, but check its findings as leads, and tell Ethan how its form differed.
 7. **Report** to Ethan, in this order:
    1. The header from `status`, adjusted if you rejected a review. For example: `Claude done · Codex complete · Gemini failed (usage limit, exit 1) · external reviews 1/2`.
-   2. One line: the commit, the files sent, and how many were held back.
+   2. The scope, in one line: the project folder, the commit, the files sent, the recipients, and how many files were held back.
    3. A table of findings: severity, file:line, the problem, who found it (Claude, Codex, Gemini), and whether it is verified. Confirmed findings come first.
    4. What a member got wrong, briefly.
    5. For each missing or partial member, the short reason from `status`, never the raw log. Say so if `status` reports "cleanup unconfirmed".
@@ -115,7 +115,7 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
 2. **Your own answer, blind.** While it runs, answer the question yourself, with reasons and file:line where it helps. Save it as `claude-pass.md` in the run folder, starting with a line with the commit's short hash, before you open any member's answer.
 3. **Status, then read.** Run `trio.py status <id>`, then `trio.py answer <id> <seat>` for each member that answered. An answer that ignores the question or the files counts as none: lower the count and say why. Check the claims that matter for the decision.
 4. **Report** to Ethan, in this order:
-   1. the header from `status`;
+   1. the header from `status`, then the scope in one line, as for review;
    2. each answer in two or three lines, with who gave it;
    3. where the answers agree, and where they differ and why;
    4. what you checked, and what you found;

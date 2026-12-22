@@ -103,7 +103,7 @@ Claude reran the same probe on the material and got the same five results.
 
 ## Synthetic acceptance
 
-Tue 22 Dec 2026, on `7a4827f` (`skill/` is unchanged since, and the installed copy matches it). Ethan typed `/trio review c72eae7，整个提交` at 19:43:45 in a session in `~/trio-synth`, the copy outside `~/trio` (Opus 5.6, effort xhigh, no worktree). The report came 75 s later. **Acceptance item 3 is met, with one low gap (U1).**
+Tue 22 Dec 2026, on `7a4827f` (`skill/` was the same at the time of the run, and so was the installed copy). Ethan typed `/trio review c72eae7，整个提交` at 19:43:45 in a session in `~/trio-synth`, the copy outside `~/trio` (Opus 5.6, effort xhigh, no worktree). The report came 75 s later. **Acceptance item 3 is met, with one low gap (U1).**
 
 Run `20261222-194352-c72eae7-723b`:
 
@@ -111,7 +111,7 @@ Run `20261222-194352-c72eae7-723b`:
 |---|---|
 | Start-up | The typed line loaded `SKILL.md` from `~/.claude/skills/trio/` |
 | Context | No `CLAUDE.md` was loaded. The session's calls touched only the material, the base file and its own scratch copies: nothing under `~/trio`, and no answer key |
-| Scope | The whole commit, as Ethan named it: two files, nothing held back. `prepare` printed it, but the session did not show it to him before the run (U1) |
+| Scope | The whole commit, as Ethan named it: two files, nothing held back. `prepare` printed it and the session repeated it, but Ethan could not see that before the run (U1) |
 | Own pass | Saved at 19:44:15. Codex ended at 19:44:23 and Gemini at 19:44:30; their answers were first read at 19:44:33 |
 | Members | Both complete, with the right token for each file: external reviews 2/2. Nothing was left running, and both temporary folders are gone |
 | Report | The header from `status`, then the order in `SKILL.md` § `/trio review`, step 7 |
@@ -134,9 +134,7 @@ Claude and Gemini each gave floor division one low note, which the key allows.
 
 **Cost.** Codex: 5,159 tokens, 26.1 s. Gemini: 33.5 s, and agy's weekly limit went from 64 % to 61 %.
 
-**U1 · low, found in use: the scope is not shown before the run.** `SKILL.md:67` says to show it every time. The helper's own line (`trio.py:357`) says "unless Ethan's request named this scope, show it to him and ask", and the session followed the helper. Nothing wrong was sent, because his words named the whole commit. The report did not name the project folder either; after the fix was committed, Ethan asked "这个你上传的是那个proj". Fix with A22 and A23, after the pilot:
-- the helper's line says to show the scope always, and to ask only when the request did not name it;
-- the report's scope line adds the project folder and the recipients.
+**U1 · low, found in use: Ethan does not see the scope before the run.** The session did write it, 5 s after `prepare`: 109 characters between two commands, with the files and the recipients. The app stored that sentence as a condensed thinking block, and its normal view leaves thinking out, by the app's own description (not checked on screen). The first version of this record said that the session had skipped the scope. That was wrong. Nothing wrong was sent, because his words named the whole commit. The report did not name the project folder either; after the fix was committed, Ethan asked "这个你上传的是那个proj". Repaired the same day: `p1-repair.md` § Round 3.
 
 **What this run does not show:**
 - Ethan opening the session himself: the dev session opened it for him, with a brief that said only to wait for his line;
@@ -185,14 +183,14 @@ Ethan approved the scope on Mon 21 Dec 2026, 21:08: commit `17572d4`, "fix: the 
 
 ## Mac pilot
 
-Tue 22 Dec 2026, on `7a4827f` (`skill/` is unchanged since, and the installed copy matches it). Ethan typed `/trio review 83adc5c，只发 backend/app/gateway/service.py 和 backend/tests/test_limits.py` at 20:25:50 in a session in `~/tollgate` (Opus 5.6, effort xhigh, no worktree). The report came 3 min 7 s later. **The pilot passed. U1 happened again.**
+Tue 22 Dec 2026, on `7a4827f` (`skill/` was the same at the time of the run, and so was the installed copy). Ethan typed `/trio review 83adc5c，只发 backend/app/gateway/service.py 和 backend/tests/test_limits.py` at 20:25:50 in a session in `~/tollgate` (Opus 5.6, effort xhigh, no worktree). The report came 3 min 7 s later. **The pilot passed. U1 happened again.**
 
 Run `20261222-202555-83adc5c-1000`:
 
 | Check | Result |
 |---|---|
 | Scope sent | One `--only` for each file Ethan named: 56,151 characters, nothing held back, no exception. Apart from the token lines, the material is the commit's text, byte for byte |
-| Scope shown first | No: the run started 5 s after `prepare`, with no word to Ethan (U1) |
+| Scope shown first | Written 5 s after `prepare`, in 148 characters, but not visible to Ethan, as in the synthetic run (U1) |
 | Own pass | Saved at 20:27:48. The members' answers were first read at 20:28:01 |
 | Members | Both complete, with the right token for each file: external reviews 2/2. Codex took 27.8 s and Gemini 94.2 s. Nothing was left running, and both temporary folders are gone |
 | Report | The header from `status`, then the order in `SKILL.md` § `/trio review`, step 7 |

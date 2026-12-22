@@ -147,7 +147,7 @@ A second workflow attacked the self-check's fixes in four areas: the scan and `-
 
 | ID · severity | Finding | Repair | Check |
 |---|---|---|---|
-| profile-1 · medium | Common `never send` forms held nothing back, and nothing stopped: patterns split by spaces or `，`, a trailing `# note`, a leading `/`, `./` or `**/`, a trailing `/**`, a folder pattern with a wildcard | Patterns split on `,`, `，`, `、`, `;` and `；`. A space or `#` inside a pattern stops, and `?` stands for either. A leading `/`, `./` or `**/` and a trailing `/**` are dropped, which can only widen a pattern. Folder patterns take wildcards | t1 |
+| profile-1 · medium | Common `never send` forms held nothing back, and nothing stopped: patterns split by spaces or `，`, a trailing `# note`, a leading `/`, `./` or `**/`, a trailing `/**`, a folder pattern with a wildcard | Patterns split on `,`, `，`, `、`, `;` and `；`. A space or `#` inside a pattern stops, and `?` stands for either. A leading `/`, `./` or `**/` and a trailing `/**` are dropped. That was meant only to widen patterns, but it narrowed three kinds of them (§ Round 3). Folder patterns take wildcards | t1 |
 | profile-2 · medium | A key under a heading, a key with a list mark, bold or `=`, and a section other than Codex and Gemini were read as prose, so the setting did nothing | Each of these stops `project`, `prepare` and `ask`. The cost: duty prose that starts with a key, such as `- codex.review: no …`, also stops; a false stop is safe, a missed setting sends code against Ethan's choice | t1 |
 | profile-3 · low | `##Gemini` and an indented heading were not read as headings | A heading is `##` and a word, with or without a space or indentation; `###` stays prose | t1 |
 | profile-4 · low | After the self-check, the indented template stopped, with a hint that did not fit | Indentation is ignored | t1 |
@@ -164,7 +164,7 @@ A second workflow attacked the self-check's fixes in four areas: the scan and `-
 | CN-05 · low | scope-3 also holds back real names with format characters, such as emoji joiners, ZWNJ in Persian, RLM and soft hyphens | Kept, since such a character can make `private/` miss its pattern while it looks the same. Claude reviews such a file itself from Git and names the character | — |
 
 Recorded, not changed:
-- profile-6, a key given twice: the last value holds, and `project` shows it. The plan says so.
+- profile-6, a key given twice: the last value holds, and `project` shows it. `never send` lines add up. The plan says so.
 - critic2-1, under `--only`, a match in a file name: its line in the brief's file list moves when an earlier file is dropped, so its ID changes and the run stops again with the new ID. The plan says so.
 - critic2-5, time rows that did not reproduce: the times below come from interleaved runs at low load, with their date. Times rise with load.
 - critic2-6, `revert-each.py` counted any failure as a catch: it now counts a point only when its check fails at the intended assertion, and runs two points at a time. test_4's time bounds can fail under heavy load, for example with both interpreters at once; they are unchanged, so run the two suites one after the other.
@@ -198,3 +198,69 @@ What it cost, measured on Tue 22 Dec 2026 from 18:21: the two trees' suites inte
 | Time on Python 3.9 | 19.0–19.2 s | 26.4 s |
 
 The attack round added one line to `trio.py`, the heading rule's second line; its other fixes changed lines in place. The 10 s figure stays a measured goal.
+
+## Round 3 · Tue 22 Dec 2026, after the Mac pilot
+
+Ethan: "现在修". A22 and A23 come from Codex's third review (`.audit/claude-verify-p1r3-reply-2026-12-22.md`), and U1 from the two real runs (`p1-record.md`). While repairing them, Claude compared the exclusion rule with both earlier versions and with Git's own ignore rules, and two workflows attacked the repair. That showed more gaps of the same kind: a pattern or a setting that does nothing, and nothing says so. Those in the lines under repair are repaired together.
+
+| ID · severity | Finding | Repair | Check |
+|---|---|---|---|
+| A22 · high | `**/config/*.json` and `**/private/data/` held the path at the root only, so nested files were sent. Round 2's profile-1 lost the first; the second had never held a nested folder | What follows `**/` counts at the root and in every folder | t1, t5 |
+| profile-8 · high | Brackets counted only as a set of letters, so `app/[id]/`, a Next.js route, held nothing. It held at `302d055`; profile-1 lost it. `app/[id]/*.[jt]sx` had never held, and since profile-1 `app/[user-id]/` ended the helper in a traceback on Python 3.9 | Each pair of brackets counts both ways, on its own. A backward range counts for nothing, on every Python version | t1, t5 |
+| profile-9 · medium | A path with a wildcard that names a folder, such as `apps/*/private`, held none of its files without a trailing `/` | It holds them | t1 |
+| profile-10 · low | `**/**`, `/**` and `**/` were cut down to an empty pattern, which held nothing | They hold what they name. `/` alone still holds nothing | t1 |
+| profile-11 · medium | `private/**/*` missed the files directly in `private/`, and `a/**/b` missed `a/b` | An inner `/**/` also stands for no folder, as in Git | t1 |
+| profile-12 · medium | Forms that Trio does not read held nothing, and nothing stopped: `*.{csv,tsv}`, `a\b`, `[a/, *.db]`, and Chinese marks as in `Client？Data/`, `*。csv` or `app/【id】/`. `data/[^_]*` held the opposite of what it says | Each stops, and the stop shows the line and says what to write | t1 |
+| A23 · medium | A setting with a full-width `：` or `＝` under a heading was read as duty prose: it did nothing, and nothing stopped. So was a numbered one (`1. gemini.review: no`) and `gemini。review：no` | All of them stop | t1 |
+| U1 · low | In both real runs Claude wrote the scope between two commands. The app kept that text out of sight, so Ethan did not see the scope before the run | When his request named the scope, Claude gives it in one short line and runs. Otherwise the turn ends with the whole scope and a question. The helper's last line says the same, and the report's scope line names the project folder and the recipients | t1, for the helper's line |
+
+The attacks also found parts of the older code with no failing check: the same-content check inside folders, on the old side and in the parent commit, and patterns for a bracketed file name (`**/[id].tsx`). The code was right; t1 and t5 now cover them.
+
+**U1, tried before it was accepted.** Fresh sessions followed the skill on the synthetic repository with stand-in clients, so nothing left the machine:
+
+| Wording | Sessions | Before the run |
+|---|---|---|
+| `7a4827f` | 2, scope named | The scope in a condensed block, out of sight, in both |
+| First repair: "in a message, before every run" | 2, scope named | The same in both, so it was dropped |
+| Final: one short line, or the whole scope at the end of the turn | 6, scope named; one with Codex only, one an `ask` | One plain line of 64 to 87 characters in all six, with the right recipients |
+| Final | 3, no commit named | Nothing started: the turn ended with the whole scope and one question in all three |
+
+In the 2,596 messages with a command that Trio's sessions had written by then, text stayed as written up to about 195 characters in English and 95 in Chinese; 221 others were condensed. The two real runs' lines had 109 and 148. That is how this app and model behaved on Tue 22 Dec 2026, read from the session files, not from the screen. Another version may differ, so the report repeats the scope.
+
+**Left out on purpose.** Each holds nothing or stops, as described, until a real case shows it:
+- **Silent, in `never send`:** a name typed composed and stored decomposed, or the other way round (`é`; with N3 and scope-8); a trailing full stop or a note in brackets (`private/（内部）`); a list in round brackets, or of one name in square ones (`[private]`); a pasted invisible character; an absolute path; a separator inside a name, unless `?` stands for it.
+- **Silent, under a heading:** a setting after `①`, `a)`, `一、` or `- [x]` is read as prose. Only the first word of a heading counts, so text under `## Codex and Gemini` goes to Codex.
+- **Stops, though it could be read:** a list whose first pattern has only marks before a full-width `：` or `＝`, such as `*：*.md`. Put another pattern first.
+- **Narrower than `302d055`, and right:** `**/client*.csv` no longer holds `data/client/2026.csv`. Git's rule is the same.
+- **One cure for the silent kinds,** not built: `project` could list the patterns that match no file. It would also list every pattern for files that Git ignores, so it waits for a pattern that fails in real use.
+
+**Older faults found on the way, not repaired.** All three are the same at `302d055`:
+
+| ID · severity | Fault | Cure | When |
+|---|---|---|---|
+| profile-13 · medium | An alias belongs to one folder. In a Git worktree, after the folder is renamed, or when the alias is set after a profile was saved, the profile no longer applies: `never send` and `review: no` are lost, and only the project ID in the scope shows it. scope-2 loses it by another way. The skill now warns of it | `prepare` says which profile it used, or that there is none, and the scope line passes it on | Before the first alias |
+| profile-14 · medium | A short or misspelt key under a heading is read as prose: `review: no` under `## Gemini`, `never-send: private/`. Above the first heading both stop | To be chosen: ordinary duties also start with `Review:` | Before a profile is edited by hand |
+| scope-9 · low | Git stops looking for edited copies when the new files times the files in the repository pass 1,000,000, or at a low `diff.renameLimit`, and Trio drops its warning. An edited copy of an excluded file is then sent | `-l0` in the diff call: 1 to 7 s in such a commit | Before a project of about 5,000 files |
+
+Evidence, in `.audit/p1-repair3-2026-12-22/`:
+- `final/run.sh` repeats every check below without a client; the logs are beside it.
+- `new-checks-on-each-version.log`: the new expectations that each version misses. `7a4827f` misses 38 on Python 3.11 and 42 on 3.9; the repair misses none.
+- `against-git-*.log`: 29,672 random patterns over real layouts, beside `git check-ignore`. Trio holds all 1.66 million paths that Git ignores. Sets with a backward range are left out: Git still counts the first letter of such a range.
+- `random-*.log`: a million random pairs beside a matcher that a checking agent wrote from the plan's text alone. No difference, and nothing that `302d055` or `7a4827f` held is sent.
+- `errors-*.log`: 12,000 random sets of letters, 11,331 of them different. Python 3.9 answers as 3.11 does, except for 41 contrived sets that end in a traceback, which sends nothing.
+- `revert-*.log`: 33 repair points, each undone on its own and caught by its check, one of them on Python 3.9 only.
+- `older-faults.log`: profile-13, profile-14 and scope-9 on three versions.
+- `attack-1/` and `attack-2/`: the two workflows. The first reported 22 findings, of which 21 held; the second 13, of which 12 held.
+- `u1/`: what the two real runs and the stand-in sessions showed before the run.
+
+What it cost, measured on Tue 22 Dec 2026 from 23:17: the two trees' suites interleaved, one run at a time, two rounds.
+
+| | Round 2, final (`7a4827f`) | Round 3 |
+|---|---|---|
+| `skill/trio.py`, non-blank lines | 547, accepted by Ethan | 554, 23 % over the reference of 450 |
+| `skill/SKILL.md`, lines | 129 | 129, within 150 |
+| `tests/test_trio.py`, lines | 633 | 671 |
+| Offline checks | 8 | 8 |
+| Time on Python 3.11 | 18.4–18.9 s | 18.4 s |
+| Time on Python 3.9 | 26.2–26.5 s | 26.1–26.2 s |
+| 20,000 paths against 20 patterns | 0.7 s; 0.9 s on 3.9 | 1.7 s; 2.4 s on 3.9 |

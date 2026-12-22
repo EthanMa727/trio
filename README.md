@@ -35,7 +35,7 @@ Before anything is sent:
   - binary files and text that is not UTF-8;
   - unsafe names.
 - **Credential scan.** A small, pattern-based scan of everything a member receives stops the run before anything is written.
-- **Scope.** `prepare` prints the commit, the files, the recipients and any exception. Claude goes on only when Ethan's request named that scope.
+- **Scope.** `prepare` prints the project folder, the commit, the files sent and held back, the recipients and any exception. Claude tells Ethan before every run: in one line if his request named that scope, otherwise in full, with a question, and it waits.
 
 The clients are called without any bypass flag. Codex runs with `--sandbox read-only`; agy runs with `--sandbox --mode plan`. Their environment is an allow-list, so API keys never reach them. A read-only client can still read other files on the machine.
 

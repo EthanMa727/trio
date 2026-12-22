@@ -176,7 +176,8 @@ class Checks(unittest.TestCase):
         rid, out, st = b.review(alpha)
         for text in ("checkout " + os.path.realpath(alpha), "commit " + b.git(alpha, "rev-parse", "HEAD"),
                      "recipients: OpenAI (Codex), Google (Gemini)", "material " + os.path.join(b.run_dir(rid), "material"),
-                     "next: unless Ethan's request named this scope"):
+                     "next: if Ethan named this scope, repeat it to him in one short line, then trio.py run %s; "
+                     "if not, end the turn with the whole scope and a question" % rid):
             self.assertIn(text, out)
         self.assertIn("external reviews 2/2", st)
         self.assertIn("DUTY-ONE", b.capture("codex")["brief"])
@@ -190,7 +191,7 @@ class Checks(unittest.TestCase):
         self.assertEqual((again.returncode, "used once" in again.stderr), (3, True))
         b.commit(alpha, {"next.txt": "n\n"})
         p = b.trio(alpha, "prepare")
-        self.assertIn("next: unless Ethan's request named this scope", p.stdout)
+        self.assertIn("next: if Ethan named this scope, repeat it to him in one short line, then trio.py run ", p.stdout)
         self.assertIn("\n- `next.txt` (added)\n", p.stdout)
         self.assertEqual(b.trio(fork, "alias", "alpha-fork").returncode, 0)
         self.assertEqual(b.pid(fork), "alpha-fork")
@@ -234,20 +235,53 @@ class Checks(unittest.TestCase):
         m, pid = module(b.trio_home), b.pid(alpha)
         for bad in ("gemini.review = no\n", "- gemini.review: no\n", "**gemini.review:** no\n", "gemini.reviews: no\n",
                     "## Gemini\ngemini.review: no\n", "## Gemini\n- gemini.review: no\n", "## Notes\nsome notes\n",
+                    "gemini.review：no\n", "## Gemini\ngemini.review：no\n", "## Gemini\n**gemini.review** ＝ no\n",
+                    "## Codex\nnever send： private/\n", "## Gemini\ngemini.review = no\n", "## Gemini\n__Gemini.Review__: no\n",
+                    "## Gemini\n1. gemini.review: no\n", "## Codex\n（2）never send： a/\n", "## Gemini\ngemini。review：no\n",
+                    "gemini。review: no\n", "never send: *.{csv,tsv}\n", "never send: app/\\[id\\]/\n", "never send: a？b/\n",
+                    "never send: *。csv\n", "never send: [a/, *.db]\n", "never send: a/\u3000*.db\n", "never send: a/[^_]*\n",
+                    "never send: a/[[:digit:]]*\n", "never send: app/【id】/\n", "never send: ·a/·\n", "never send: a/，＊.db\n",
                     "never send: a/ *.db\n", "never send: a/, b/#local\n", b"never send: donn\xe9es/\n"):  # each stops
             with open(profile, "wb") as f:
                 f.write(bad if isinstance(bad, bytes) else bad.encode("utf-8"))
             self.assertRaisesRegex(m.Stop, "cannot read", m.team, pid)
+        write(profile, "never send: %s*.{csv,tsv}\n" % ("private/, " * 20))
+        self.assertRaisesRegex(m.Stop, "csv,tsv", m.team, pid)  # a long line shows what stopped it
         p = b.trio(alpha, "prepare")
         self.assertEqual((p.returncode, "cannot read" in p.stderr), (3, True))
-        write(profile, "\ufeffgemini.review: no\n# Alpha\nnever send: `next.txt`, 'x/'，\t\"y\"、“z/”; /w/\n")  # BOM, title
-        self.assertEqual((m.team(pid)[0]["gemini"]["review"], m.team(pid)[1]), ("no", ["next.txt", "x/", "y", "z/", "/w/"]))
-        write(profile, "  codex.review: no\n\n  ## Codex\n  C.\n##Gemini\nG.\n")  # indented, as in SKILL.md; ## with no space
+        write(profile, "\ufeffgemini.review: no\n# Alpha\nnever send: `next.txt`, 'x/'，\t\"y\"、“z/”; /w/；a/[[...b]]/，[!c]*\n")  # BOM, title
+        self.assertEqual((m.team(pid)[0]["gemini"]["review"], m.team(pid)[1]),
+                         ("no", ["next.txt", "x/", "y", "z/", "/w/", "a/[[...b]]/", "[!c]*"]))
+        write(profile, "  codex.review: no\n\n  ## Codex\n  Is codex.review：no kept?\n##Gemini\nG.\n")  # indented, as in SKILL.md
         self.assertEqual([m.team(pid)[0][s][k] for s, k in (("codex", "review"), ("codex", "duties"), ("gemini", "duties"))],
-                         ["no", "C.", "G."])
+                         ["no", "Is codex.review：no kept?", "G."])  # a key inside a sentence is prose; ## needs no space
         self.assertEqual([m.excluded(p, [x]) for p, x in (("Client Data/x.md", "Client?Data/"), ("a/b.egg-info/c", "*.egg-info/"),
                           ("db.sqlite", "**/*.sqlite"), ("private/x", "**/private/**"), ("w/a.py", "/w/"), ("a.py", "./w/"))],
                          [True, True, True, True, True, False])
+        deep = ["private/data/n.txt", "svc/private/data/n.txt", "x/y/private/data/n.txt", "svc/myprivate/data/n.txt", "private/data2/n.txt"]
+        for want, pats in (([1, 1, 1, 0, 0], ("**/private/data/n.txt", "**/private/data/", "**/private/data/**", "**/private/data",
+                                              "/**/private/data/", "**/priv*e/data", "**/**/private/data/*.txt")),
+                           ([1, 0, 0, 0, 0], ("private/data/", "./private/data/**", "private/data", "priv*e/data")),
+                           ([1, 1, 1, 1, 1], ("**/**", "/**", "**/", "**"))):
+            for x in pats:
+                self.assertEqual([m.excluded(p, [x]) for p in deep], want, x)
+        for x in ("app/[id]/", "app/[id]", "app/[id]/**", "app/[id]/page.tsx", "[id]/", "**/[id]/*.tsx", "a*/[id]/", "[a-c]pp/",
+                  "app/[id]/*.[jt]sx", "[a-c]pp/[id]/"):
+            self.assertTrue(m.excluded("app/[id]/page.tsx", [x]), x)  # brackets: a folder's own name, or a set of letters
+        for p, x in (("app/[user-id]/a.ts", "app/[user-id]/"), ("app/[user-id]/a.ts", "app/[user-id]/*.[jt]s"),
+                     ("app/[id]/[slug]/n", "app/[id]/[slug]/"), ("a/[[...slug]]/n", "[[...slug]]/"), ("svc/.env", ".env*"),
+                     ("[[...a]]/[...a]/n.ts", "[[...a]]/[...a]/*.[jt]s"), ("a/x/b/n", "a/**/b/**/*"),
+                     ("cfg/secrets/db.yml", "*secret*"), ("s/logs/n", "logs/**"), ("s/w/a.py", "/w/"), ("s/w/a.py", "./w/"),
+                     ("s/build-1/n", "build*/"), ("private/data/sub/n", "private/data/"), ("s/conf/x", "./**/conf/x"),
+                     ("a/b.txt", "a/**/b.txt"), ("a/x/y/b.txt", "a/**/b.txt"), ("s/a/x/b.txt", "**/a/**/**/b.txt"),
+                     ("private/n", "private/**/*"), ("private/n", "private/**/"), ("private/n", "private/**/**"),
+                     ("pages/[id].tsx", "**/[id].tsx"), ("api/[...auth].ts", "[...auth].ts"),
+                     ("data/ab.csv", "data/[a-z0-9_-.]*.csv"), ("data/ab.csv", "data/[!_-.]*")):  # a backward range counts for nothing
+            self.assertTrue(m.excluded(p, [x]), x)
+        for p, x in (("app/x/page.tsx", "app/[id]/"), ("app/x/page.tsx", "app/[user-id]/"), ("app/[id]/page.css", "app/[id]/*.[jt]sx"),
+                     ("s/a/b.txt", "a/**/b.txt"), ("a/xb.txt", "a/**/b.txt"), ("private", "private/**/*"),
+                     ("build", "build/"), ("private/data", "private/data/"), ("data/_.csv", "data/[_-.]*")):
+            self.assertFalse(m.excluded(p, [x]), x)
 
     def test_2_failures_and_coverage_end_to_end(self):
         b = Box(self, codex="quota", gemini="deny0")
@@ -433,9 +467,10 @@ class Checks(unittest.TestCase):
         keep = "".join("MARK-COPY line %d\n" % i for i in range(10))
         r = b.repo("x", {"app/main.py": "x = 1\n", "private/db.yml": "MARK-MOVED\n", "private/keep.yml": keep,
                          ".env": "MARK-ENV-OLD\n", "private/gone.yml": "MARK-GONE\n", "guide": "old guide\n",
-                         "docs/from.md": "from text\n" * 3, "book/ch1.md": "chapter one\n", "book/draft.md": "MARK-DRAFT\n"})
+                         "docs/from.md": "from text\n" * 3, "book/ch1.md": "chapter one\n", "book/draft.md": "MARK-DRAFT\n",
+                         "private/twin.yml": "MARK-TWIN\n", "docs/twin.txt": "MARK-TWIN\n"})
         write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"),
-              "never send: private/, guide/archive.md, book/draft.md\n")
+              "never send: private/, guide/archive.md, book/draft.md, **/conf/local.json, web/[id]/*.[jt]sx\n")
         os.makedirs(os.path.join(r, "config"))
         b.git(r, "mv", "private/db.yml", "config/db.yml")
         b.git(r, "mv", "docs/from.md", "docs/to.md")
@@ -443,7 +478,9 @@ class Checks(unittest.TestCase):
         b.commit(r, {"app/main.py": "x = 2\n", ".env": "MARK-ENV-NEW\n", "docs/envcopy.txt": "MARK-ENV-NEW\n",
                      "docs/copy.yml": keep.replace("line 9", "line nine"), "private/NAMEMARK.yml": "n\n",
                      ".ENVIRONMENT": "MARK-ENVIRONMENT\n", "ID_personal": "MARK-ID\n", "guide/index.md": "index\n",
-                     "guide/archive.md": "MARK-ARCHIVE\n", "docs/ch1-copy.md": "chapter one\n"})
+                     "guide/archive.md": "MARK-ARCHIVE\n", "docs/ch1-copy.md": "chapter one\n",
+                     "svc/a/conf/local.json": "MARK-NESTED\n", "web/[id]/page.tsx": "MARK-BRACKET\n",
+                     "private/twin.yml": "MARK-TWIN-NEW\n", "docs/twin.txt": "rewritten\n"})  # its old text was private
         for only in ("docs/from.md", "docs/to.md"):
             p = b.trio(r, "prepare", "--only", only)
             self.assertEqual((p.returncode, "name both with --only, or neither" in p.stderr), (3, True))
@@ -463,8 +500,9 @@ class Checks(unittest.TestCase):
             (".ENVIRONMENT", "excluded"), (".env", "excluded"), ("ID_personal", "excluded"),
             ("config/db.yml", "moved or copied from an excluded path"),
             ("docs/copy.yml", "moved or copied from an excluded path"),
-            ("docs/envcopy.txt", "same content as an excluded file"), ("guide/archive.md", "excluded"),
-            ("private/NAMEMARK.yml", "excluded")])
+            ("docs/envcopy.txt", "same content as an excluded file"), ("docs/twin.txt", "same content as an excluded file"),
+            ("guide/archive.md", "excluded"), ("private/NAMEMARK.yml", "excluded"), ("private/twin.yml", "excluded"),
+            ("svc/a/conf/local.json", "excluded"), ("web/[id]/page.tsx", "excluded")])
         self.assertEqual(sorted(re.findall(r"(?m)^#trio-file (.+)$", b.capture("codex")["diff"])), [
             "app/main.py · modified", "docs/ch1-copy.md · added", "docs/to.md · renamed from docs/from.md", "guide · deleted",
             "guide/index.md · added"])

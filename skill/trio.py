@@ -90,12 +90,14 @@ def team(pid, sets=()):
     never, prose, section = [], {}, ""
     for line in read(path).lstrip("\ufeff").splitlines():  # read() closes the file; a byte that is not UTF-8 reads as U+FFFD
         head = re.match(r"\s*##(?!#)\s*(\w*)", line)
-        m = re.fullmatch(r"([\W_]*)(?:(codex|gemini)\.(model|effort|review)|never send)([\W_]*)([:=])\s*(.*?)\s*", line, re.I)
-        odd = m and (section or (m[1] + m[4]).strip() or m[5] == "=" or not m[2] and re.search(r"#|[^\s,;，、；]\s+[^\s,;，、；]", m[6]))
+        m = re.fullmatch(r"([\W\d_]*)(?:(codex|gemini)[.。](model|effort|review)|never send)([\W_]*)([:=：＝])\s*(.*?)\s*", line, re.I)
+        odd = m and (section or re.search("[。？]", line) or (m[1] + m[4]).strip() or m[5] != ":" or not m[2] and re.search(
+            r"[#{}\\【】「」·＊／．]|\[\^|\[\[:|\[[^]]*[,;，、；/]|[^\s,;，、；]\s+[^\s,;，、；]", m[6]))  # forms not read as meant
         if odd or "\ufffd" in line or ((m or head[1].lower() not in SEATS) if head else not (m or section or not line.strip() or
                                                                                               line.startswith("# "))):
-            raise Stop("%s: cannot read %r. Settings go above the first heading, one per line, as in 'gemini.review: no' or "
-                       "'never send: a/, *.db' (? for a space or # in a name); then only ## Codex and ## Gemini" % (path, line[:80]))
+            raise Stop("%s: cannot read %r. Settings go above the first heading, one per line with a plain ':', as in "
+                       "'gemini.review: no' or 'never send: a/, *.db' (no {}, \\ or [^; a plain ? stands for a space, #, comma "
+                       "or Chinese mark in a name); then only ## Codex and ## Gemini" % (path, line[:300]))
         if head:
             section = head[1].lower()
         elif m and m[2]:
@@ -122,18 +124,23 @@ def team(pid, sets=()):
 
 
 def excluded(path, pats):
-    low = path.lower()
-    parts = low.split("/")
-    for p in (re.sub(r"^(?:\.?/|\*\*/)+|(?<=/)\*\*$", "", x.strip().lower()) for x in pats):  # /a/, ./a/ and **/a/** mean a/
-        if p.endswith("/"):
-            d = p.rstrip("/")
-            if d and (fnmatch.fnmatchcase(low, d + "/*") or "/" not in d and any(fnmatch.fnmatchcase(x, d) for x in parts[:-1])):
+    """A name and a folder a/ count at any depth, and so does what follows **/. Any other path counts from the root."""
+    parts = path.lower().split("/")
+    tails = ["/".join(parts[i:]) for i in range(len(parts))]  # the whole path, then the path below each folder
+    for x in (x.strip().lower() for x in pats):
+        p = re.sub(r"(?<=/)\*\*$", "", re.sub(r"^(?:\.?/|\*\*/)+(?=.)", "", x))  # /a/, ./a/ and a/** mean a/
+        inside, at = p.endswith("/"), tails if re.match(r"(?:\.?/)*\*\*/", x) else tails[:1]
+        globs = {""}
+        for bit in re.split(r"(/\*\*(?=/)|\[[^]/]*\])", p):  # a/**/b holds a/b; [id] is a set of letters, or a name
+            name = bit.replace("[", "[[]")
+            if re.fullmatch(r"\[.*-.*\]", bit):  # a backward range, as in [user-id], stops Python 3.9: \0 is in no path
+                bit = re.sub(r"([^[])-([^]])", lambda m: m[0] if m[1] <= m[2] else "\0", bit)
+            other = "" if bit == "/**" else name if "[" in bit and fnmatch.fnmatchcase(tails[0], "*%s*" % name) else bit
+            globs = {g + b for g in globs for b in (bit, other)}  # more only for an inner /**, or a name that the path has
+        for d in {g.rstrip("/") for g in globs} - {""}:
+            if ("/" in p and any(fnmatch.fnmatchcase(t, d + "/*") or not inside and fnmatch.fnmatchcase(t, d) for t in at)
+                    or "/" not in d and any(fnmatch.fnmatchcase(part, d) for part in parts[:len(parts) - inside])):
                 return True
-        elif "/" in p:
-            if fnmatch.fnmatchcase(low, p) or low.startswith(p + "/"):
-                return True
-        elif p and any(fnmatch.fnmatchcase(part, p) for part in parts):
-            return True
     return False
 
 
@@ -354,8 +361,8 @@ def make_run(kind, a, pid, source, top, t, material, tokens, held, listing, fiel
               if s in asked else "not asked", c["model"] or "default", c["effort"] or "default"))
     print("recipients: %s%s" % (", ".join("%s (%s)" % (VENDORS[s], SEATS[s]) for s in asked),
                                 "; exceptions: " + ", ".join(exceptions) if exceptions else ""))
-    print("material %s\nnext: unless Ethan's request named this scope, show it to him and ask; then trio.py run %s"
-          % (os.path.join(d, "material"), rid))
+    print("material %s\nnext: if Ethan named this scope, repeat it to him in one short line, then trio.py run %s; "
+          "if not, end the turn with the whole scope and a question" % (os.path.join(d, "material"), rid))
 
 
 def rundir(rid):
