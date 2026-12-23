@@ -69,7 +69,7 @@ They come from Ethan's decisions and hold until he changes them.
 
 The trusted interpreter, by absolute path: `/opt/homebrew/opt/python@3.11/bin/python3.11 -I -B`. The helper itself must also run on Python 3.9, macOS's `/usr/bin/python3`.
 
-Offline checks, about 19 s on 3.11 and 27 s on 3.9:
+Offline checks, about 44 s on 3.11 and 64 s on 3.9 (11 s and 14 s with one process for each check, `-k test_1_` to `-k test_11_`):
 
 ```bash
 cd ~/trio && /opt/homebrew/opt/python@3.11/bin/python3.11 -I -B -m unittest discover -s tests -q
@@ -114,7 +114,7 @@ The style comes from 9900's Codex audits (`~/Downloads/9900/.harness/state/codex
 
 ## Background
 
-- `docs/`: `plan.md` (the plan, the client calls, the decisions); `p1-record.md` and `p1-repair.md` (P1's results and its repair rounds); `p2-record.md`; `windows.md`.
+- `docs/`: `plan.md` (the plan, the client calls, the decisions); `p1-record.md` and `p1-repair.md` (P1's results and its repair rounds); `p2-record.md`; `run-design.md` and `p4-record.md` (the full flow: the approved page, then what was built, its checks and trials); `windows.md`.
 - `.audit/`:
   - the plan request, Codex's review of it and Claude's check;
   - for each P1 round, the request, Codex's reply, Claude's verification, the exported candidate (`p1-candidate/`, `p1r2-candidate/`, `p1r3-candidate/`) and the evidence folders;

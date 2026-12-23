@@ -52,7 +52,7 @@ The clients are called without any bypass flag and cannot write. Each reads its 
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
 | `docs/windows.md` | The Windows steps |
 | `docs/plan.md` | The plan, the verified client calls and the decisions |
-| `docs/run-design.md` | The page on `/trio run` that Ethan approved |
+| `docs/run-design.md`, `docs/p4-record.md` | The page on `/trio run` that Ethan approved; what was built, its checks and its trials |
 
 Run the checks with `python3 -I -B -m unittest discover -s tests -q`.
 
