@@ -56,7 +56,7 @@ AGENT = ("---\nname: trio-reader\ndescription: Reads the listed files and answer
 TEMP = {"codex": None, "gemini": "/private/var/tmp" if sys.platform == "darwin" else None}
 OWN = r"[A-Za-z0-9][\w-]{0,63}"  # a skill without a folder: one of Codex's own, which it finds by this name
 # Patterns of never send or hold that would not be read as meant
-ODD = r"[#{}\\【】「」·＊／．]|\[\^|\[\[:|\[[^]]*[,;，、；/]|[^\s,;，、；]\s+[^\s,;，、；]"
+ODD = r"[#{}\\【】「」·＊／．。？]|\[\^|\[\[:|\[[^]]*[,;，、；/]|[^\s,;，、；]\s+[^\s,;，、；]"
 PAGE = {"run": "on|done|stopped", "started": r"\d{8}-\d{4}", "folders": r".*[^\s,;，、；].*", "codex calls": r"\d{1,3}",
         "gemini calls": r"\d{1,3}", "hold": r"(?!.*(?:%s))[^`'\"“”‘’]*" % ODD, "uses": ".*"}  # a run's page: its first lines
 KEEP_DAYS, GRACE, LIVE, STOP = 14, 5, set(), threading.Event()
@@ -215,11 +215,20 @@ def hunks(top, old, new, a, b):
     return head + "".join(("-" if old else "+") + x + "\n" for x in lines) if lines else ""
 
 
-def exfiles(top, tree, pats, fmt):
-    """A tree's excluded files, each with its blob, less the empty ones, which reveal nothing."""
-    rows = [x.split("\t", 1) for x in git(["ls-tree", "-r", "-z", tree], top).split("\0") if x]
-    return {path: meta.split()[2] for meta, path in rows
-            if excluded(path, pats) and meta.split()[2] != hashlib.new(fmt, b"blob 0\0").hexdigest()}
+def exblobs(top, trees, pats, void):
+    """The blobs of excluded paths in these trees, less the empty blob, which reveals nothing."""
+    return {x.split()[2] for tree in trees for x in git(["ls-tree", "-r", "-z", tree], top).split("\0")
+            if x and excluded(x.split("\t", 1)[1], pats)} - {void}
+
+
+def pairs(top, *what, data=None):
+    """Git's raw diff, with the pairs it finds: status, both modes, both blobs, the old and the new path."""
+    fields, out = iter(git([*what, "--raw", "-z", "-M", "-C", "--find-copies-harder", "--no-abbrev"], top, data).split("\0")), []
+    for head in filter(None, fields):
+        row, old = head.lstrip(":").split(), next(fields)  # a merge has a mode and a blob for each parent, but one path
+        st, half = row[-1][0], len(row) // 2
+        out.append((st, row[0], row[1], row[half], row[-2], old, next(fields) if st in "RC" and half == 2 else old))
+    return out
 
 
 def fingerprint(root, skip=()):
@@ -242,7 +251,7 @@ def expire():
     """Best effort, at each prepare or ask: delete the run folders over KEEP_DAYS old, and the copies that a killed run left."""
     old = [d for d in glob.glob(os.path.join(HOME, "runs", "*", "*")) if os.path.basename(d) < cutoff()]
     old += [d for s in SEATS for d in glob.glob(os.path.join(TEMP[s] or tempfile.gettempdir(), "trio-%s-*" % s))
-            if os.path.getmtime(d) < time.time() - 86400]
+            if os.path.exists(d) and os.path.getmtime(d) < time.time() - 86400]
     for d in old:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -345,16 +354,12 @@ def cmd_prepare(a):
         subject = "%d commits, the last: %s" % (len(way), subject)
     elif len(parents.split()) > 1:
         raise Stop("%s is a merge commit; Trio reviews commits with one parent" % commit[:12])
-    trees = [exfiles(top, x, pats, fmt) for x in dict.fromkeys([commit, base] + way)]  # with every commit on the way
-    ex = {blob for x in trees for blob in x.values()}
-    fields, entries, i = git(["diff", "--raw", "-z", "-M", "-C", "--find-copies-harder", "--no-abbrev", base, commit],
-                             top).split("\0"), [], 0
-    while i + 1 < len(fields):
-        om, nm, osha, nsha, st = fields[i].lstrip(":").split()
-        n = 3 if st[0] in "RC" else 2
-        entries.append((st[0], om, nm, osha, nsha, fields[i + 1], fields[i + n - 1]))
-        i += n
-    gone = set().union(*trees) - {*trees[0], *a.removed_ok} - {e[5] for e in entries if e[0] == "R"}
+    void, entries = hashlib.new(fmt, b"blob 0\0").hexdigest(), pairs(top, "diff", base, commit)
+    ex, moved = exblobs(top, [base] + way, pats, void), {e[5] for e in entries if e[0] == "R"}  # with every commit on the way
+    steps = entries if not span else pairs(top, "diff-tree", "--stdin", "-r", "-c", "--no-commit-id", data=b"".join(
+        x.encode() + b"\n" for x in way))  # Git passes over a line without its end
+    gone = {old for st, _, _, osha, nsha, old, new in steps if excluded(old, pats) and osha != void and (  # by each commit's own
+        st == "D" or st in "MT" and nsha == void or st == "R" and old not in moved and not excluded(new, pats))} - {*a.removed_ok}
     if gone:  # checks on the whole change come before --only narrows it
         raise Stop("an excluded file was removed, and Git found no new name for it, so its text may have moved into a file "
                    "sent: %s. If Ethan confirms it did not, rerun with --removed-ok PATH for each" % (
@@ -398,7 +403,7 @@ def cmd_ask(a):
     if a.mcp and not a.web:
         raise Stop("an MCP server runs only with --web, in a question without project files")
     commit = git(["rev-parse", "--verify", "--end-of-options", (a.at or "HEAD") + "^{commit}"], top).strip()
-    ex, items, held = set(exfiles(top, commit, pats, fmt).values()), [], []
+    ex, items, held = exblobs(top, [commit], pats, hashlib.new(fmt, b"blob 0\0").hexdigest()), [], []
     found = [i.split("\t", 1) for i in (git(["ls-tree", "-z", commit, "--", *names], top) if names else "").split("\0") if i]
     regular = {path: meta.split()[2] for meta, path in found if meta.split()[:2] in (["100644", "blob"], ["100755", "blob"])}
     whys = {p: "excluded" if excluded(p, pats) else "unsafe file name" if unsafe(p) else "not a file at %s" % commit[:12]
@@ -438,7 +443,7 @@ def extras(a, held, top, pats, web):
             if p.is_dir() and not p.is_symlink() or ".git" in rel.split("/"):
                 continue
             why = ("link" if p.is_symlink() else "not a file" if not p.is_file() else "unsafe file name" if unsafe(rel) else
-                   "excluded" if any(excluded(p.relative_to(q).as_posix(), pats) for q in [root] + at) else
+                   "excluded" if excluded(rel, NEVER) or any(excluded(p.relative_to(q).as_posix(), pats) for q in at) else
                    "too large" if p.stat().st_size > 4 * a.max_chars else "")
             text, why = (None, why) if why else plain(p.read_bytes())
             if why and rel == "SKILL.md":
@@ -645,7 +650,8 @@ def attempt(d, r, s, limit):
           if rec["timed_out"] else "exit %s" % rec["exit"], rec["seconds"]), flush=True)
 
 
-def interrupted(*_):
+def interrupted(n, _):
+    signal.signal(n, lambda *_: None)  # zsh hangs up twice when its window closes: the clean-up goes on
     raise KeyboardInterrupt
 
 
@@ -660,8 +666,8 @@ def cmd_run(a):
     except FileExistsError:
         raise Stop("run %s was started before; a run is used once, so prepare again" % r["id"])
     threads = [threading.Thread(target=attempt, args=(d, r, s, a.timeout), daemon=True) for s in seats]
-    for name in {"SIGTERM", "SIGHUP"} & set(dir(signal)):  # Windows has no hang-up
-        signal.signal(getattr(signal, name), interrupted)
+    for n in [getattr(signal, x) for x in ("SIGTERM", "SIGHUP") if hasattr(signal, x)]:  # Windows has no hang-up
+        signal.signal(n, signal.getsignal(n) or interrupted)  # nohup stays nohup
     try:
         for th in threads:
             th.start()
@@ -709,8 +715,8 @@ def judge(d, r, s):
     """A machine count only: Claude still checks coverage and substance before the report."""
     base = os.path.join(d, "attempts", s)
     rec = load(base + ".json")
-    if rec is None:  # the worker never finished, so its client may still be running
-        return "failed", "no attempt record", "%s: no attempt record · cleanup unconfirmed" % SEATS[s]
+    if rec is None:  # the worker has not finished, or never will, so its client may be running
+        return "no result yet", "still running, or stopped", "%s: no attempt record · cleanup unconfirmed" % SEATS[s]
     text, model, res, err = reply(base, s)
     kind = r.get("kind", "review")
     none = "no review" if kind == "review" else "no answer"

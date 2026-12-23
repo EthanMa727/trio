@@ -1,6 +1,6 @@
 # The full flow · `/trio run`
 
-**Design of Wed 23 Dec 2026, waiting for Ethan's yes. Nothing here is built.** It is P4's `run`, brought forward ("写全流程方案"), with what Ethan added the same evening: when a task needs it, the members can search the web, do deep research, and use skills and MCP servers.
+**Approved by Ethan on Wed 23 Dec 2026 ("批准，开始做") and built the same day.** The page stays as Ethan approved it; `p4-record.md` says what was built and where it differs. It is P4's `run`, brought forward ("写全流程方案"), with what Ethan added the same evening: when a task needs it, the members can search the web, do deep research, and use skills and MCP servers.
 
 ## What Ethan does
 

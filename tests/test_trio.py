@@ -452,7 +452,7 @@ class Checks(unittest.TestCase):
                 m.cmd_run(argparse.Namespace(run=rid, timeout=5))
             self.assertIn("no record from Codex and Gemini", out.getvalue())
             self.assertEqual(m.judge(b.run_dir(rid), b.run(rid), "codex"),
-                             ("failed", "no attempt record", "Codex: no attempt record · cleanup unconfirmed"))
+                             ("no result yet", "still running, or stopped", "Codex: no attempt record · cleanup unconfirmed"))
             m, out = module(b.trio_home), io.StringIO()  # a stopped run stops its clients
             b.fakes("hang", "good")
             rid, _ = b.prepare(r)
@@ -483,19 +483,27 @@ class Checks(unittest.TestCase):
             self.assertEqual(m.cmd_run(argparse.Namespace(run=rid, timeout=30)), 130)
         self.assertTrue(all(os.path.exists(os.path.join(b.run_dir(rid), "attempts", s + ".json")) for s in m.SEATS))
         self.assertTrue(gone(b.capture("gemini")["child"]))
-        b.fakes("hang", "good")  # a hang-up, as when the app closes, ends like a stop: no client and no copy is left
-        rid, _ = b.prepare(r)
-        p = subprocess.Popen([sys.executable, "-I", TRIO, "run", rid], cwd=r, env=b.env(), stdout=subprocess.PIPE, text=True)
-        self.addCleanup(p.stdout.close)
-        for _ in range(100):
-            with contextlib.suppress(OSError, ValueError, KeyError):
-                child = b.capture("codex")["child"]
-                break
-            time.sleep(0.1)
-        p.send_signal(signal.SIGHUP)
-        self.assertEqual((p.wait(timeout=20), gone(child)), (130, True))
-        self.assertEqual(os.listdir(os.path.join(b.root, "tmp")), [])
+        # a closed terminal, which zsh hangs up twice, ends like a stop: no client and no copy is left. After nohup it goes on
+        for nohup, code in ((None, 130), (lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN), 0)):
+            b.fakes("hang", "hang")
+            rid, _ = b.prepare(r)
+            p = subprocess.Popen([sys.executable, "-I", TRIO, "run", rid, "--timeout", "3"], cwd=r, env=b.env(), text=True,
+                                 stdout=subprocess.PIPE, preexec_fn=nohup)
+            self.addCleanup(p.stdout.close)
+            for _ in range(100):
+                with contextlib.suppress(OSError, ValueError, KeyError):
+                    kids = [b.capture(s)["child"] for s in m.SEATS]
+                    break
+                time.sleep(0.02)
+            for _ in range(2):
+                p.send_signal(signal.SIGHUP)
+                time.sleep(0.003)
+            self.assertEqual((p.wait(timeout=20), [gone(x) for x in kids]), (code, [True, True]))
+            self.assertEqual([os.path.exists(b.capture(s)["cwd"]) for s in m.SEATS], [False, False])
+            self.assertEqual([json.loads(slurp(os.path.join(b.run_dir(rid), "attempts", s + ".json")))["timed_out"] for s in m.SEATS],
+                             [code == 0] * 2)
         old, new = [os.path.join(b.root, "tmp", "trio-codex-" + x) for x in ("old", "new")]
+        os.symlink("nowhere", os.path.join(b.root, "tmp", "trio-codex-link"))
         for d in (old, new):
             write(os.path.join(d, "brief.md"), "left by a killed run\n")
         os.utime(old, (time.time() - 90000,) * 2)
@@ -561,6 +569,44 @@ class Checks(unittest.TestCase):
         self.assertIn("external reviews 2/2", st)
         self.assertEqual(sorted(b.run(rid)["tokens"]), ["book", "book/ch1.md", "src/other.yml"])
         self.assertFalse(any("MARK-" in x for x in b.sent()))
+        # a range: what counts as removed is what one of its commits removed, not a name that changed, a file that a merged
+        # branch never had, or an empty file that came and went
+        code, stop = "".join("value %d\n" % i for i in range(12)), "into a file sent: '%s'. If Ethan"
+        r = b.repo("range", {"app/a.py": "a = 1\n", ".env": "MARK-A\n" * 2, ".env.prod": "MARK-B\n" * 2, ".env.example": code,
+                             ".env.local": "MARK-C\n" * 2})
+        b.git(r, "branch", "side")
+        b.commit(r, {}, remove=(".env.example",))
+        base = b.git(r, "rev-parse", "HEAD")
+        b.commit(r, {"app/credentials.py": code, "app/secrets/__init__.py": "", "app/__init__.py": ""})
+        b.git(r, "mv", "app/credentials.py", "app/credential_store.py")
+        b.commit(r, {"app/a.py": "a = 2\n"}, remove=("app/secrets/__init__.py",))
+        b.git(r, "checkout", "-q", "side")
+        b.commit(r, {"app/b.py": code.upper()})
+        b.git(r, "checkout", "-q", "main")
+        b.git(r, "merge", "-q", "--no-ff", "side", "-m", "merge")
+        self.assertEqual(sorted(b.run(b.prepare(r, base + "..HEAD")[0])["tokens"]), ["app/__init__.py", "app/a.py", "app/b.py"])
+        # one that leaves its lines in a file sent is, though its name comes back; so is one that is emptied, or removed by a merge
+        b.commit(r, {"app/a.py": "MARK-A\n" * 2}, remove=(".env",))
+        b.commit(r, {".env": "other\n" * 2, ".env.none": ""})
+        self.refused(b.trio(r, "prepare", "HEAD~2..HEAD"), stop % ".env")
+        b.commit(r, {".env": "", "app/a.py": "other\n" * 2})
+        self.refused(b.trio(r, "prepare"), stop % ".env")
+        b.git(r, "checkout", "-q", "-b", "late")
+        b.commit(r, {"app/c.py": "c = 1\n"})
+        b.git(r, "checkout", "-q", "main")
+        b.git(r, "merge", "-q", "--no-ff", "--no-commit", "late")
+        b.git(r, "mv", "app/b.py", "app/bb.py")  # a rename in a merge: one path, where another commit's has two
+        b.commit(r, {"app/a.py": "MARK-B\n" * 2, ".env.local": ""}, remove=(".env.prod", ".env.none"))
+        self.refused(b.trio(r, "prepare", "HEAD^1..HEAD"), stop % ".env.local', '.env.prod")
+        # two excluded files whose names, not in UTF-8, read alike: neither text leaves
+        blob = lambda text: subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=r, env=b.env(), input=text,  # noqa: E731
+                                           capture_output=True).stdout.strip()
+        rows = [(blob(x), n) for x, n in ((b"MARK-1\n", "\u62a5\u4ef7"), (b"MARK-2\n", "\u540d\u5355"))]
+        subprocess.run(["git", "update-index", "--index-info"], cwd=r, env=b.env(), check=True, input=b"".join(
+            b"100644 %s\tsecrets/%s.txt\n100644 %s\tcopy%d.txt\n" % (x, n.encode("gbk"), x, i) for i, (x, n) in enumerate(rows)))
+        b.git(r, "commit", "-q", "-m", "names in GBK")
+        self.assertIn("every file was held back: 'copy0.txt' (same content as an excluded file), 'copy1.txt' (same content as an",
+                      b.trio(r, "ask", "Q?", "--file", "copy0.txt", "--file", "copy1.txt").stderr)
 
     def test_6_scan_covers_everything_sent(self):
         b = Box(self)
@@ -820,13 +866,14 @@ class Checks(unittest.TestCase):
             f.write(b"caf\xe9\n")
         self.assertIn("SKILL.md (not UTF-8 text)", ask("prepare", "--skill", bad, code=3))
         # a skill inside the project obeys the profile, and never goes into a call with the web, nor does a folder around it
-        write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"), "never send: private/, tools/dep/plan.md\n")
+        write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"), "never send: private/, tools/dep/plan.md, ref/\n")
         dep = os.path.join(r, "tools", "dep")
         b.commit(r, {"tools/dep/SKILL.md": "DEP\n", "tools/dep/private/n.md": "MARK-NEVER\n", "tools/dep/plan.md": "MARK-PLAN\n"})
         b.commit(r, {"app/a.py": "x = 3\n"})
         out, _, cx, _ = ask("prepare", "--skill", dep)
         self.assertIn("beside them: .agents/skills/dep/SKILL.md\n", out)
         self.assertFalse(any("MARK-" in x for x in b.sent()))
+        self.assertIn(".agents/skills/house/ref/more.md\n", ask("prepare", "--skill", house)[0])  # one outside it does not
         write(os.path.join(b.root, "SKILL.md"), "AROUND\n")
         for x in (dep, os.path.join(r, "tools", "..", "tools", "dep"), b.root):
             self.assertIn("in this project", ask("ask", "Q?", "--web", "--skill", x, code=3))
@@ -868,6 +915,7 @@ class Checks(unittest.TestCase):
         for bad in ({"run": "yes"}, {"run": None}, {"codex_calls": "many"}, {"folders": " , "}, {"note": "x"}, {"started": "today"},
                     {"hold": "*.lock\nhold: *.md"},  # a line given twice, where one list would be lost
                     {"hold": '"*.lock"'}, {"hold": "`*.lock`, dist/"}, {"hold": "*.{lock,snap}"}, {"hold": "*.lock dist/"},
+                    {"hold": "*.lock，dist/。"}, {"hold": "*.lock, dist/？"},
                     {"hold": "*.lock (lock files), dist/"}):  # forms that would hold nothing
             say(**bad)
             no("run.md", "prepare")

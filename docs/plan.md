@@ -37,7 +37,7 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 |---|---|---|
 | `skill/SKILL.md` | The `/trio`, `/trio review` and (P2) `/trio ask` flows, Claude's rules, and (P4) the stops of a run | about 150 lines |
 | `skill/run.md` (P4) | `/trio run`: the page, the loop, the end, the report, the state | up to 120 lines |
-| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 620 non-blank lines with the full flow (P4; about 450 after the P1 audit, 547 accepted later), standard library, Python 3.9+ |
+| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 620 non-blank lines with the full flow (P4; about 450 after the P1 audit, 547 accepted later), standard library, Python 3.9+. It has 727: `p4-record.md` says where they go, and Ethan decides whether to cut |
 | `skill/brief.md`, `skill/ask.md`, `skill/research.md` | The briefs for a review, (P2) a question and (P4) research, each with a fixed answer outline | short |
 | `install.sh` | Copies `skill/` to `~/.claude/skills/trio/`, or removes it | short |
 | `tests/` | Fake clients and eleven checks | a measured goal of 10 s; about 6 s side by side |
@@ -68,14 +68,14 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
   - `files/`: the post-change text of each file.
   - Each file under `files/`, and the section of a deleted file, ends with a line `trio-file-token: <token>`.
 - **Beside them** (P4), scanned, counted and listed like the rest:
-  - `--skill FOLDER`: a skill that Ethan names, copied to `.agents/skills/<name>/` less its links, `.git/`, excluded, unsafe and binary files. `--skill NAME` calls one of Codex's own, and sends nothing;
+  - `--skill FOLDER`: a skill that Ethan names, copied to `.agents/skills/<name>/` less its links, `.git/`, excluded, unsafe and binary files. The defaults hold in every skill, and the profile's `never send` only in one inside the project. Both go by path here, so a copy of an excluded file inside the skill is sent. `--skill NAME` calls one of Codex's own, and sends nothing;
   - `--facts FILE`: `facts.md`, what Claude checked itself, from a file under `~/.trio` only.
 - **Research** (`ask --web`, P4) sends the question alone. Its brief has no duties, project ID, commit or path, and it refuses `--file` and `--facts`.
 - **Exclusions.** The defaults (`.env*`, keys and certificates, `id_*`, `*secret*`, `*credential*`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`) plus the profile's `never send`, matched without regard to case. They apply to both old and new paths.
 - **Renames and copies** (Ethan's item 2):
   - Git pairs files with `-M -C --find-copies-harder`. These checks run on the whole change, before `--only` narrows it.
   - A file is held back if Git pairs it with an excluded source, or if either side has the blob of an excluded file in the parent or the commit.
-  - If an excluded file is removed and Git finds no pair, Trio stops: its text may have moved under another name. Ethan can clear that one removal with `--removed-ok PATH`.
+  - If an excluded file is removed or emptied and Git finds no pair, Trio stops: its text may have moved under another name. For a range, this looks at what each of its commits did. Ethan can clear that one removal with `--removed-ok PATH`.
   - The promise covers paths, the pairs Git finds and exact copies. An edited copy of an excluded file that Git does not pair is not detected.
   - A copy that is sent is labelled as an added file, without its source's name.
 - **Held back and listed for Claude:**
@@ -101,8 +101,8 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 - **Time limit.** Each member has a wall limit, 600 s by default.
   - On expiry, Trio stops the process group, then kills it. Each step has a bounded wait.
   - The record says "group empty", "stopped the rest of its group" or "cleanup unconfirmed". Only the original group is checked. On Windows it says "not checked on Windows".
-- **Interruption.** After Ctrl-C or SIGTERM, no client starts. For up to 10 s, Trio kills every client it started, including one that was still starting, until each member has left its attempt record. It says that cleanup is unconfirmed.
-  - Limits: a worker that passed the check just before the stop still starts its client, which this loop then kills. The skill stops a background run with TaskStop, which sends SIGKILL about 1.5 s after its SIGTERM and can cut the loop short. A member with no attempt record is reported as failed, with cleanup unconfirmed.
+- **Interruption.** After Ctrl-C, SIGTERM or a closed terminal, no client starts; a run under `nohup` goes on when its terminal closes. For up to 10 s, Trio kills every client it started, including one that was still starting, until each member has left its attempt record. It says that cleanup is unconfirmed.
+  - Limits: a worker that passed the check just before the stop still starts its client, which this loop then kills. The skill stops a background run with TaskStop, which sends SIGKILL about 1.5 s after its SIGTERM and can cut the loop short. A member with no attempt record has "no result yet", with cleanup unconfirmed: its worker is still running, or was stopped.
 - **Records.** `~/.trio` is private (700). The helper's own folders are 700 and its files 600; a file Claude writes there, such as `claude-pass.md`, is private through that folder. A run folder is deleted, best effort, at the first `prepare` or `ask` after 14 days.
 
 ### Counting reviews (Ethan's item 3)
@@ -115,7 +115,8 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
   | complete | All of these hold: exit 0; for agy, exactly one final result with status SUCCESS; the sections in order; each file's exact path beside its own token; a last section with a letter in it, in any script |
   | partial | As complete, but only some files are covered |
   | no review | A denial, no outline, no correct pair, or an empty last section |
-  | failed | A short category with the exit code: usage limit, not logged in, bad model, no or more than one final result, or unknown failure. Or the attempt never ran: could not start, a changed brief or material, a stopped run, or no attempt record, with cleanup unconfirmed |
+  | failed | A short category with the exit code: usage limit, not logged in, bad model, no or more than one final result, or unknown failure. Or the attempt never ran: could not start, a changed brief or material, or a stopped run |
+  | no result yet | No attempt record: the worker is still running, or was stopped before it could write one. Cleanup unconfirmed |
   | timed out | The wall limit expired |
 
 - The count is provisional. Claude then checks the stated coverage against the material, and each finding against the reviewed commit. Only complete reviews that Claude accepts count toward "external reviews n/2". Claude also reads an answer not counted for its form, no outline or no correct pair, for leads only.
@@ -138,14 +139,14 @@ A missing required review is never reported as a full review.
    1. **Projects and scope.** Two projects and an aliased fork give the right briefs. A one-run override leaves the profile alone. Each prepare prints the scope, one line per file. A run starts once. An empty team, a shallow clone and a review flag other than yes or no are refused before anything is sent. Replace refs and grafts change neither the base nor the project. A changed brief or material copy is never sent: that member's attempt fails, and a member whose own copy matches still runs with its prepared brief. A profile line the helper cannot read stops it: a setting under a heading or in another form, another heading, a form that `never send` does not read, a byte that is not UTF-8. A BOM, a title, indentation, `##Gemini`, quoted patterns and the other separators are read; `/`, `./`, `**/`, `/**`, brackets and folder wildcards hold back what § Project identity says, at the root and nested.
    2. **Failures and coverage, end to end.** A usage limit and an exit-0 denial give short reasons, and no raw line. An empty answer, no tokens and a partial answer are counted correctly. Status and answer wait for a pass that names the commit.
    3. **The count.** `judge` on the real layouts and on misplaced tokens, wrong pairs, similar but wrong paths, file names that look like headings, empty sections, a conclusion in Chinese, out-of-order sections, missing or repeated agy results, a long model field, full-width colons, headings before a CR, with a count or marks, or before a stop and a space, sentences that start with a label, a section of digits, numerals or underscores only, long runs of marks or blank lines, and the failure categories. Claude's pass must name the commit on its first line and have a letter after it.
-   4. **Time limits.** A timeout with a child process leaves nothing running. A stop that never takes ends in bounded time as "cleanup unconfirmed". A worker that leaves no record is reported, with cleanup unconfirmed. An interrupted run stops its clients, including one still starting, and returns with both records; a stopping run starts no client.
+   4. **Time limits.** A timeout with a child process leaves nothing running. A stop that never takes ends in bounded time as "cleanup unconfirmed". A worker that leaves no record is reported, with cleanup unconfirmed. An interrupted run stops its clients, including one still starting, and returns with both records; a stopping run starts no client. A terminal that hangs up twice, as zsh's does, leaves no client and no copy; after `nohup` the run goes on. A copy left by a killed run goes a day later (P4).
    5. **Exclusions.** Excluded content stays out of both deliveries:
       - a file that becomes a folder, and a folder that becomes a file;
       - a rename out of an excluded folder (B1's T05-2) and a rename under `--only`;
       - a changed copy and exact copies, in the parent and the commit;
       - the `.env*` and `id_*` globs, and an excluded name.
 
-      An unpaired excluded removal stops the run, even under `--only`. `--only` takes exact paths, a folder only with a trailing `/`, and each must name a changed file. An exact copy of an unchanged file is sent as an addition, without the source's name.
+      An unpaired excluded removal stops the run, even under `--only`. In a range it is taken from each commit, a merge included. A move to another excluded name, a file that a merged branch never had and an empty file are not removals (P4). `--only` takes exact paths, a folder only with a trailing `/`, and each must name a changed file. An exact copy of an unchanged file is sent as an addition, without the source's name.
    6. **Credentials.** A key on an added or a removed line, in the subject or in one-run duties stops the run. The stop names the place, never the value. `--allow` clears exactly one hit: the same line in two files has two IDs, and so do two keys on one line. An ID stays with its file and line when `--only` narrows the scope (a match in a file name excepted), and clears nothing in the next commit. Two sections whose header lines read alike still get two IDs. A file name with ` · ` in it is named in full. A stop lists ten hits and counts the rest.
    7. **Edge commits and names.** A root commit, a merge, an empty commit, "nothing to send", Git's own error message, a too-large blob, the exact size boundary, control, format and line-break characters and a backtick in a name, a late NUL, non-UTF-8 text, a link, two names that differ only in case, and Windows names.
    8. **`ask`.** Only the named files are sent. Answers are counted the same way. The question is scanned.
@@ -247,5 +248,5 @@ Verified on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, on synthetic m
 **Wed 23 Dec 2026**
 - **Order** (Ethan: "先在 Mac 上用"): real use on the Mac comes next. A20, CN-09 and A25 wait for Windows, and the other findings keep their triggers. Rejected: the Windows repairs first.
 - **U2** (Ethan: "先补缺口"): the routes that Codex had out of its folder are closed before the full flow is designed (`p1-repair.md` § Round 4). `skill/trio.py` goes to 555 non-blank lines. Rejected: the design first.
-- **Tools by task** (Ethan: "那我觉得不好啊 如果需要 还是要做deepsearch online search 还有相应的codex skill和mcp"): what U2 closed for every task opens again where a task needs it: web search, deep research, skills and MCP servers. `run-design.md` says how, and waits for Ethan's yes; until then the installed skill keeps them closed. Rejected: closed for everything.
+- **Tools by task** (Ethan: "那我觉得不好啊 如果需要 还是要做deepsearch online search 还有相应的codex skill和mcp"): what U2 closed for every task opens again where a task needs it: web search, deep research, skills and MCP servers. `run-design.md` says how. Rejected: closed for everything.
 - **The full flow** (Ethan, on the page `run-design.md`: "批准，开始做"): it is built in the page's order, on the branch `p4/run`, and comes before Windows. Inside a run, the approval is the page's list of folders, for that run only, and Claude repairs without being asked. The budget of `trio.py` goes to about 620 non-blank lines. Before the first real task, Codex does a targeted re-review. Rejected: Windows first; members that write code.
