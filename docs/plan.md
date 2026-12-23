@@ -91,7 +91,7 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 ### Running
 
 - The calls are in § Clients. They use no bypass flag and no write mode.
-- **Environment.** Children get an allow-list only: home, path, user, shell, locale, temp, `CODEX_HOME`, and on Windows the system variables. API keys, `AGY_ADC_AUTH`, cloud credentials and endpoint overrides never reach them.
+- **Environment.** Children get an allow-list only: home, path, user, shell, locale, temp, `CODEX_HOME`, and on Windows the system variables. API keys, `AGY_ADC_AUTH`, cloud credentials and endpoint overrides are not on it. **One gap** (U3, found on Wed 23 Dec 2026): Codex starts each command as `zsh -lc`, which reads `~/.zshenv`, so a key exported there is in that command's environment. No log of a real run shows the key, its name or a command that lists the environment. Step 1 of `run-design.md` closes it.
 - **Single use.** A run starts once. To try again, prepare again.
 - **Time limit.** Each member has a wall limit, 600 s by default.
   - On expiry, Trio stops the process group, then kills it. Each step has a bounded wait.
@@ -234,3 +234,4 @@ Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic m
 **Wed 23 Dec 2026**
 - **Order** (Ethan: "先在 Mac 上用"): real use on the Mac comes next. A20, CN-09 and A25 wait for Windows, and the other findings keep their triggers. Rejected: the Windows repairs first.
 - **U2** (Ethan: "先补缺口"): the routes that Codex had out of its folder are closed before the full flow is designed (`p1-repair.md` § Round 4). `skill/trio.py` goes to 555 non-blank lines. Rejected: the design first.
+- **Tools by task** (Ethan: "那我觉得不好啊 如果需要 还是要做deepsearch online search 还有相应的codex skill和mcp"): what U2 closed for every task opens again where a task needs it: web search, deep research, skills and MCP servers. `run-design.md` says how, and waits for Ethan's yes; until then the installed skill keeps them closed. Rejected: closed for everything.
