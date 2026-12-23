@@ -11,7 +11,7 @@ Project {project}, commit {commit:.12} "{subject}", compared with {base:.12}.
 This folder holds the material, and only it:
 - `change.diff`: one section per file. Each section starts with a line `#trio-file <path> · <what changed>`.
 - `files/`: the full text of each file after the change. A deleted file has none: use its lines in `change.diff`.
-
+{extra}
 Files in the change:
 {files}
 

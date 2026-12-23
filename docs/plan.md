@@ -18,7 +18,7 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 | P1 | `/trio` (team) and `/trio review` (one commit), on the Mac | § P1 acceptance, then Codex's independent audit |
 | P2 | A Windows smoke test first, then `ask` | The same review runs on native Windows, or the gap stays visible |
 | P3 | One writer in a worktree, under the P07 rules (review the final commit, never by its writer, stale evidence voids approval) | Stale evidence never permits a merge |
-| P4 | `discuss`, `run`; Mac and Windows, two projects each | Comparable runs with the same duties, inputs and rules |
+| P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules |
 
 ## P1
 
@@ -36,7 +36,7 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 | File | What | Budget |
 |---|---|---|
 | `skill/SKILL.md` | The `/trio`, `/trio review` and (P2) `/trio ask` flows and Claude's rules | about 150 lines |
-| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 450 non-blank lines since the P1 audit (was 300), standard library, Python 3.9+ |
+| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 620 non-blank lines with the full flow (P4; about 450 after the P1 audit, 547 accepted later), standard library, Python 3.9+ |
 | `skill/brief.md`, `skill/ask.md` | The review brief and (P2) the question brief, each with a fixed answer outline | short |
 | `install.sh` | Copies `skill/` to `~/.claude/skills/trio/`, or removes it | short |
 | `tests/` | Fake clients and eight checks, `ask` included | a measured goal of 10 s |
@@ -86,12 +86,12 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 - **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. A commit that changes no file, or whose changed files in scope are all held back, is reported as "nothing to review".
 - **Commit message.** The subject line is sent; the body is not.
 - **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch fails that member's attempt, and that member is sent nothing; a member whose copy matches still runs.
-- **Approval** (A01). Every `prepare` prints the checkout, the full commit, one line for each file sent with what changed, the files held back, the recipients and any exception. Claude goes on only if Ethan's request named that scope, and first repeats it to him in one short line. Otherwise it ends the turn with the whole scope and a question. Longer text between two commands does not count as showing it: the app condenses it and its normal view hides the result (U1). Nothing stores an approval.
+- **Approval** (A01). Every `prepare` prints the checkout, the full commit, one line for each file sent with what changed, the files held back, the recipients and any exception. Claude goes on only if Ethan's request named that scope, and first repeats it to him in one short line. Otherwise it ends the turn with the whole scope and a question. Longer text between two commands does not count as showing it: the app condenses it and its normal view hides the result (U1). Nothing stores an approval, with one exception: in a `/trio run`, the yes to the run's page, kept in `run.md`, covers every `prepare` inside its folders until the run ends.
 
 ### Running
 
 - The calls are in § Clients. They use no bypass flag and no write mode.
-- **Environment.** Children get an allow-list only: home, path, user, shell, locale, temp, `CODEX_HOME`, and on Windows the system variables. API keys, `AGY_ADC_AUTH`, cloud credentials and endpoint overrides are not on it. **One gap** (U3, found on Wed 23 Dec 2026): Codex starts each command as `zsh -lc`, which reads `~/.zshenv`, so a key exported there is in that command's environment. No log of a real run shows the key, its name or a command that lists the environment. Step 1 of `run-design.md` closes it.
+- **Environment.** Children get an allow-list only: home, path, user, shell, locale, temp, `CODEX_HOME`, and on Windows the system variables. API keys, `AGY_ADC_AUTH`, cloud credentials and endpoint overrides are not on it. Codex starts each command as `zsh -lc`, which reads `~/.zshenv`; until P4 a key exported there was in that command's environment (U3). The permission profile keeps that file shut, and `tools/smoke.py` checks it: set or not set, never the value.
 - **Single use.** A run starts once. To try again, prepare again.
 - **Time limit.** Each member has a wall limit, 600 s by default.
   - On expiry, Trio stops the process group, then kills it. Each step has a bounded wait.
@@ -160,28 +160,33 @@ A missing required review is never reported as a full review.
 |---|---|
 | P2 | Windows (first), `ask` |
 | P3 | External writers |
-| Later | `discuss`, `status` as a command, `run`, timed overrides, model aliases, quota display, staged, working-tree and range scopes, a rebuttal round, log sanitising |
+| P4 | `run`, with a range scope for its last review and a second opinion on a rejected high finding (`run-design.md`) |
+| Later | `discuss`, `status` as a command, timed overrides, model aliases, quota display, staged and working-tree scopes, log sanitising |
 
 ## Clients
 
-Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic material in the real home with the allow-listed environment, and again on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, after Codex's switches changed (U2). Records are in `.audit/smoke-2026-12-21/` and `.audit/smoke-2026-12-23/`.
+Verified on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, on synthetic material in the real home with the allow-listed environment: 12 of 12 probes of `tools/smoke.py`. Records are in `.audit/smoke-2026-12-23/` (`darwin-182338`, `darwin-182616`, and `open/` for the tries behind them), and in `.audit/smoke-2026-12-21/` for the first calls.
 
 - **Codex:**
 
   ```
-  codex exec --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check --sandbox read-only --disable apps --disable plugins --disable hooks --no-subagents [--model M] [-c model_reasoning_effort="E"] -c web_search="disabled" -c mcp_servers={} -c approval_policy="never" --color never --cd <folder> -
+  codex exec --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check --disable apps --disable plugins --disable hooks --disable image_generation --no-subagents [--model M] -c default_permissions="trio" -c permissions.trio.filesystem={…} -c approval_policy="never" -c web_search="disabled" -c agents.max_concurrent_threads_per_session=3 -c mcp_servers={} [-c model_reasoning_effort="E"] --color never --cd <folder> -
   ```
 
-  A short instruction goes on stdin; the final answer comes on stdout.
-  - The sandbox governs shell commands only, and `--ignore-user-config` closes none of the other routes. The other switches close them: the apps connected to Ethan's ChatGPT account, plugins, hooks, saved command rules, the web and other agents.
+  It starts by its real path. A short instruction goes on stdin; the final answer comes on stdout.
+  - **Reading.** The profile `trio` grants its own folder, the system's minimum (`:minimal`), Codex's own program and Homebrew's Node; `/private/tmp` and `/private/var/tmp` are denied. Writes and the shell's network stay shut. `--sandbox` must not come back: it drops the profile without a word.
+  - **Research** (`ask --web`) differs in three switches: `web_search="live"`, `--subagents`, and for each server that Ethan names `mcp_servers.mN={url="…", required=true, default_tools_approval_mode="writes"}`, which runs only the tools that the server marks as read-only.
+  - The profile governs files and shell commands only, and `--ignore-user-config` closes none of the other routes. The other switches close them: the apps connected to Ethan's ChatGPT account, plugins, hooks, saved command rules, pictures (written outside the sandbox), the web and other agents.
   - A switch that a later Codex does not know ends the call with an error, so a new name cannot open a route in silence. A new feature can: run `tools/smoke.py` after an update.
 - **agy:**
 
   ```
-  agy --sandbox --mode plan --no-server [--model M] [--effort E] --print-timeout <n>s --output-format stream-json -p "<read brief.md and follow it>"
+  agy --sandbox --mode plan --no-server --agent trio-reader --settings '{…}' [--model M] [--effort E] --print-timeout <n>s --output-format stream-json -p "<read brief.md and follow it>"
   ```
 
-  It runs from the member's folder.
+  It runs from the member's folder, which lies in `/private/var/tmp` on the Mac.
+  - **Tools.** The agent's file, which Trio writes into the folder, leaves `read_file` (and `manage_task`, which agy keeps); in research also `search_web`. No other switch closes `search_web`.
+  - **Reading.** The settings, for this call only, refuse `/Users`, `/Volumes`, `/private/tmp` and `/private/var/folders`, and every write, command, page and MCP call. A rule names a plain folder: `**` in it holds nothing. A refused read is an error that Gemini sees, and it may still answer. Other files in `/private/var/tmp` and the system's own stay readable.
   - The first event, `init`, names the model and confirms plan mode.
   - The last event, `result`, carries `status`, `response` and any `denied_actions`.
 
@@ -235,3 +240,4 @@ Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic m
 - **Order** (Ethan: "先在 Mac 上用"): real use on the Mac comes next. A20, CN-09 and A25 wait for Windows, and the other findings keep their triggers. Rejected: the Windows repairs first.
 - **U2** (Ethan: "先补缺口"): the routes that Codex had out of its folder are closed before the full flow is designed (`p1-repair.md` § Round 4). `skill/trio.py` goes to 555 non-blank lines. Rejected: the design first.
 - **Tools by task** (Ethan: "那我觉得不好啊 如果需要 还是要做deepsearch online search 还有相应的codex skill和mcp"): what U2 closed for every task opens again where a task needs it: web search, deep research, skills and MCP servers. `run-design.md` says how, and waits for Ethan's yes; until then the installed skill keeps them closed. Rejected: closed for everything.
+- **The full flow** (Ethan, on the page `run-design.md`: "批准，开始做"): it is built in the page's order, on the branch `p4/run`, and comes before Windows. Inside a run, the approval is the page's list of folders, for that run only, and Claude repairs without being asked. The budget of `trio.py` goes to about 620 non-blank lines. Before the first real task, Codex does a targeted re-review. Rejected: Windows first; members that write code.

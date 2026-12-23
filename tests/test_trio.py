@@ -17,7 +17,10 @@ for sec in re.split(r"(?m)^#trio-file ", diff)[1:]:
     m = re.search(r"trio-file-token: ([0-9A-F]{{8}})\n$", sec)
     if m:
         toks.append((sec.split(" · ")[0], m.group(1)))
-cap = dict(argv=sys.argv, brief=open("brief.md", encoding="utf-8").read(), diff=diff, files=files,
+agents = {{os.path.relpath(os.path.join(d, n)).replace(os.sep, "/"): open(os.path.join(d, n), encoding="utf-8").read()
+          for d, _, ns in os.walk(".agents") for n in ns}}
+cap = dict(argv=sys.argv, brief=open("brief.md", encoding="utf-8").read(), diff=diff, files=files, agents=agents,
+           facts=open("facts.md", encoding="utf-8").read() if os.path.exists("facts.md") else "", cwd=os.getcwd(),
            env=sorted(os.environ), stdin=sys.stdin.read() if SEAT == "codex" else "")
 if MODE == "hang":
     cap["child"] = subprocess.Popen(["sleep", "60"]).pid
@@ -37,6 +40,9 @@ if SEAT == "codex":
     sys.stderr.write("workdir: %s\nmodel: %s\n" % (os.getcwd(), model or "gpt-fake"))
     if MODE == "quota":
         sys.stderr.write("RAW-ONE\nERROR: You've hit your usage limit. Try again at 6:15 PM.\nRAW-TWO\n")
+        sys.exit(1)
+    if MODE == "dropped":  # Codex's log quotes the material, then the connection is lost
+        sys.stderr.write(diff + "ERROR: stream disconnected before completion\n")
         sys.exit(1)
     sys.stdout.write(text)
     sys.exit(0)
@@ -154,7 +160,8 @@ class Box:
     def sent(self):
         """Everything both fakes received: briefs, diffs, files, arguments and input."""
         return [x for s in ("codex", "gemini") for c in [self.capture(s)]
-                for x in (c["brief"], c["diff"], json.dumps(c["files"]), " ".join(c["argv"]), c["stdin"])]
+                for x in (c["brief"], c["diff"], json.dumps(c["files"]), " ".join(c["argv"]), c["stdin"], c["facts"],
+                          json.dumps(c["agents"]))]
 
     def run_dir(self, rid):
         return glob.glob(os.path.join(self.trio_home, "runs", "*", rid))[0]
@@ -185,8 +192,8 @@ class Checks(unittest.TestCase):
         self.assertNotIn("DUTY-TWO", b.capture("codex")["brief"])
         self.assertIn("--model=m-alpha", b.capture("codex")["argv"])
         argv = " ".join(b.capture("codex")["argv"])
-        for x in ("--sandbox read-only", "--ignore-user-config", "--ignore-rules", "--disable apps", "--disable plugins",
-                  "--disable hooks", "--no-subagents", '-c web_search="disabled"', "-c mcp_servers={}"):  # no way out but the answer
+        for x in ("--ignore-user-config", "--ignore-rules", "--disable apps", "--disable plugins", "--disable hooks",
+                  "--no-subagents", '-c web_search="disabled"', "-c mcp_servers={}"):  # no way out but the answer
             self.assertIn(x, argv)
         self.assertEqual(b.capture("codex")["diff"], b.capture("gemini")["diff"])
         for name in ("OPENAI_API_KEY", "TRIO_HOME", "TRIO_CODEX", "GIT_CONFIG_GLOBAL"):
@@ -669,6 +676,125 @@ class Checks(unittest.TestCase):
         p = b.trio(r, "ask", "Use key %s?" % ("sk-" + "Q" * 24))
         self.assertEqual(p.returncode, 3)
         self.assertIn("the brief for Codex line", p.stderr)
+
+
+    def test_9_tools_by_task(self):
+        b = Box(self)
+        r = b.repo("webrepo", {"app/a.py": "x = 1\n", ".env": "MARK-ENV\n"})
+        write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"), "## Codex\nDUTY-ONE\n\n## Gemini\nDUTY-TWO\n")
+        b.commit(r, {"app/a.py": "x = 2  # quota, 429, not logged in\n"})
+        commit = b.git(r, "rev-parse", "HEAD")
+
+        def ask(*args, code=0):
+            for s in ("codex", "gemini"):
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(os.path.join(b.home, "capture-%s.json" % s))
+            p = b.trio(r, *args)
+            self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+            if code:
+                self.assertFalse(re.search(r"^run ", p.stdout, re.M), args)
+                return p.stderr
+            rid = re.search(r"^run (\S+)", p.stdout, re.M).group(1)
+            b.trio(r, "run", rid)
+            b.blind_pass(rid)
+            return p.stdout, b.trio(r, "status", rid).stdout, b.capture("codex"), b.capture("gemini")
+
+        # a review: Codex reads its folder and the system's files, Gemini has the reading tool only, and neither has the web
+        out, st, cx, gm = ask("prepare")
+        self.assertIn("external reviews 2/2", st)
+        argv = " ".join(cx["argv"])
+        self.assertNotIn("--sandbox", cx["argv"])  # it would drop the profile without a word
+        for x in ('-c default_permissions="trio"', '-c permissions.trio.filesystem={":minimal"="read", ":slash_tmp"="deny", '
+                  '"/private/var/tmp"="deny", ":workspace_roots"={"."="read"}, "%s"="read"' % os.path.realpath(cx["argv"][0]),
+                  '-c web_search="disabled"', "--no-subagents", "-c mcp_servers={}", "--disable image_generation"):
+            self.assertIn(x, argv)
+        self.assertEqual(cx["argv"][0], os.path.realpath(cx["argv"][0]))
+        self.assertEqual(gm["argv"][gm["argv"].index("--agent") + 1], "trio-reader")
+        deny = json.loads(gm["argv"][gm["argv"].index("--settings") + 1])["permissions"]
+        self.assertEqual((deny["allow"], deny["ask"]), ([], []))
+        for x in ("read_file(/Users)", "read_file(/Volumes)", "read_file(/private/tmp)", "read_file(/private/var/folders)",
+                  "write_file(*)", "command(*)", "mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"):
+            self.assertIn(x, deny["deny"])
+        self.assertRegex(gm["agents"][".agents/agents/trio-reader.md"], r"(?m)^tools:\n  - read_file\n---$")
+        self.assertIn("search the web", gm["argv"][-1])
+        if sys.platform == "darwin":  # a rule for the temporary folder would shut Gemini's own copy out
+            self.assertTrue(gm["cwd"].startswith("/private/var/tmp/trio-gemini-"), gm["cwd"])
+        self.assertFalse(os.path.exists(gm["cwd"]) or os.path.exists(cx["cwd"]))
+
+        # research: the web, sub-agents, and nothing of the project
+        out, st, cx, gm = ask("ask", "Which isolation level is the default?", "--web")
+        self.assertIn("external answers 2/2", st)
+        self.assertIn("web: Codex searches and opens pages · Gemini searches Google", out)
+        for x in (cx["brief"], gm["brief"]):
+            self.assertIn("Which isolation level is the default?", x)
+            for no in ("DUTY-", b.pid(r), commit[:7], "app/a.py", os.path.basename(r)):
+                self.assertNotIn(no, x)
+        argv = " ".join(cx["argv"])
+        for x in ('-c web_search="live"', "--subagents", "-c agents.max_concurrent_threads_per_session=3", "-c mcp_servers={}",
+                  '-c default_permissions="trio"'):
+            self.assertIn(x, argv)
+        self.assertIn("sub-agent", cx["brief"])
+        self.assertNotIn("sub-agent", gm["brief"])
+        self.assertRegex(gm["agents"][".agents/agents/trio-reader.md"], r"(?m)^tools:\n  - read_file\n  - search_web\n---$")
+        self.assertNotIn("search the web", gm["argv"][-1])  # the line that forbids it in a review
+        self.assertIn("no project file", ask("ask", "Q?", "--web", "--file", "app/a.py", code=3))
+
+        # MCP servers: in research only, by a plain https address, for Codex, and shown as recipients
+        out, _, cx, gm = ask("ask", "Q?", "--web", "--mcp", "https://docs.example.invalid/mcp")
+        self.assertIn('-c mcp_servers.m0={url="https://docs.example.invalid/mcp", required=true, '
+                      'default_tools_approval_mode="writes"}', " ".join(cx["argv"]))
+        self.assertIn("docs.example.invalid (MCP server, Codex)", out)
+        self.assertNotIn("docs.example.invalid", " ".join(gm["argv"]) + gm["brief"])
+        self.assertIn("only with --web", ask("ask", "Q?", "--mcp", "https://docs.example.invalid/mcp", code=3))
+        for bad in ("http://docs.example.invalid/mcp", "https://user@docs.example.invalid/", "https://docs.example.invalid/?key=1",
+                    'https://docs.example.invalid/",x="y', "docs.example.invalid"):
+            self.assertIn("https:// address", ask("ask", "Q?", "--web", "--mcp", bad, code=3))
+
+        # skills: a folder is copied in whole, less its links and excluded files; one of Codex's own goes by name
+        house = os.path.join(b.root, "skills", "house")
+        for rel, text in (("SKILL.md", "---\nname: house\n---\nHOUSE-RULE\n"), ("ref/more.md", "MORE\n"),
+                          ("credentials.json", "MARK-CRED\n"), ("keys/id_deploy", "MARK-ID\n")):
+            write(os.path.join(house, *rel.split("/")), text)
+        write(os.path.join(b.root, "diary.txt"), "MARK-DIARY\n")
+        os.symlink(os.path.join(b.root, "diary.txt"), os.path.join(house, "link.md"))
+        os.symlink(b.root, os.path.join(house, "up"))
+        out, st, cx, gm = ask("prepare", "--skill", house, "--skill", "openai-docs")
+        self.assertIn("external reviews 2/2", st)
+        for x in ("skill house: SKILL.md, ref/more.md", "skill $openai-docs: Codex's own, not for Gemini",
+                  "not sent: 'skill house: credentials.json' (excluded)", "not sent: 'skill house: keys/id_deploy' (excluded)",
+                  "not sent: 'skill house: link.md' (link)", "not sent: 'skill house: up' (link)"):
+            self.assertIn(x, out)
+        for c in (cx, gm):
+            self.assertEqual(sorted(k for k in c["agents"] if "/skills/" in k),
+                             [".agents/skills/house/SKILL.md", ".agents/skills/house/ref/more.md"])
+            self.assertIn(".agents/skills/house/SKILL.md", c["brief"])
+        self.assertIn(" $openai-docs", cx["stdin"])
+        self.assertNotIn("openai-docs", " ".join(gm["argv"]) + gm["brief"])
+        self.assertFalse(any("MARK-" in x for x in b.sent()))
+        for bad in (os.path.join(b.root, "skills", "typo"), os.path.join(b.root, "skills"), "$openai-docs", "a b"):
+            self.assertIn("a skill", ask("prepare", "--skill", bad, code=3))
+        write(os.path.join(house, "ref", "more.md"), "K = 'sk-%s'\n" % ("Q" * 24))
+        self.assertIn(".agents/skills/house/ref/more.md line 1 (API key", ask("prepare", "--skill", house, code=3))
+
+        # facts that Claude checked go in as a file, scanned, and only from Trio's own folder
+        facts = os.path.join(b.trio_home, "projects", b.pid(r), "facts.md")
+        write(facts, "The default is READ COMMITTED (https://example.invalid/).\n")
+        out, st, cx, gm = ask("prepare", "--facts", facts)
+        self.assertEqual((cx["facts"], gm["facts"]), (slurp(facts), slurp(facts)))
+        self.assertIn("`facts.md`: facts that Claude checked", cx["brief"])
+        self.assertIn("DUTY-ONE", cx["brief"])  # the duties stay
+        self.assertIn("- facts.md", out)
+        self.assertIn("no project file", ask("ask", "Q?", "--web", "--facts", facts, code=3))
+        self.assertIn("--facts takes", ask("prepare", "--facts", os.path.join(r, "app", "a.py"), code=3))
+        self.assertNotIn("facts.md", ask("prepare")[2]["brief"])
+        write(facts, "K = 'sk-%s'\n" % ("Q" * 24))
+        self.assertIn("facts.md line 1 (API key", ask("prepare", "--facts", facts, code=3))
+
+        # A19: a question whose files are all held back is not asked
+        self.assertIn("'.env' (excluded), 'nope.py' (not a file", ask("ask", "Q?", "--file", ".env", "--file", "nope.py", code=3))
+        # the reason of a failure is Codex's own last error line, not a word in the material that its log quotes
+        b.fakes("dropped", "good")
+        self.assertIn("Codex failed (unknown failure, exit 1)", ask("prepare")[1])
 
 
 if __name__ == "__main__":

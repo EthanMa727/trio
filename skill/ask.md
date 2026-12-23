@@ -12,7 +12,7 @@ You are {seat}, one of two outside advisers on a team led by Claude. Ethan has a
 
 Project {project}, at commit {commit:.12}. This folder holds this brief and, under `files/`, these files as they are at that commit:
 {files}
-
+{extra}
 Not sent to you:
 {notes}
 Each file under `files/` ends with an added line `trio-file-token: <token>`; the line is not part of the file.

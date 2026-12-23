@@ -35,9 +35,9 @@ Run these in Git Bash. Replace `/d/kit` with wherever the two bundles were copie
    cd ~/trio && py -3 tools/smoke.py
    ```
 
-   It should end with `8 of 8 probes passed`. Two matter most. The write probe: `wrote False` means the read-only mode holds on Windows. The tools probe: `PASS` for Codex means that it has no connected app, no web and no other agent.
+   It should end with `12 of 12 probes passed`. Three matter most. The write probe: `wrote False` means that neither client can write on Windows. The tools probe: `PASS` means no connected app, no web and no other agent. The outside probe: `PASS` means that neither reads a file outside its folder.
 
-3. Install the skill: `./install.sh`. It copies four files into `~/.claude/skills/trio/`.
+3. Install the skill: `./install.sh`. It copies the skill's files into `~/.claude/skills/trio/`.
 4. Run one review through the skill:
    1. Open Claude Code in `~/trio/.audit/synth-repo`.
    2. Type `/trio review`.
@@ -52,7 +52,8 @@ Run these in Git Bash. Replace `/d/kit` with wherever the two bundles were copie
 
 | Area | What to look for |
 |---|---|
-| Codex's sandbox | Native Windows support is newer than on the Mac. A failed read probe, or `wrote True` in the write probe, stops P2 until it is understood |
+| Codex's sandbox | Native Windows support is newer than on the Mac. By Codex's source, a permission profile there needs `-c windows.sandbox="elevated"`, and without it no command runs, so Codex could not read its files. A failed read probe, or `wrote True` in the write probe, stops P2 until it is understood |
+| Gemini's rules | The refused folders are the Mac's. On Windows the run folder lies under `C:\Users`, so the rules there need another way |
 | `python3` | It is often missing on Windows. `SKILL.md` tells Claude to use `py -3` instead |
 | Client launchers | If `codex` or `agy` is an npm `.cmd` shim, Windows passes the arguments through `cmd.exe`, which can change quoted values such as `approval_policy="never"`. A probe that fails with an argument error points here |
 | Leftover processes | `trio.py` stops a whole process tree with `taskkill /T /F`. It does not yet confirm that nothing is left, and says "not checked on Windows" |

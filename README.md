@@ -37,7 +37,7 @@ Before anything is sent:
 - **Credential scan.** A small, pattern-based scan of everything a member receives stops the run before anything is written.
 - **Scope.** `prepare` prints the project folder, the commit, the files sent and held back, the recipients and any exception. Claude tells Ethan before every run: in one line if his request named that scope, otherwise in full, with a question, and it waits.
 
-The clients are called without any bypass flag. Codex runs with `--sandbox read-only`; agy runs with `--sandbox --mode plan`. Their environment is an allow-list without API keys. One gap stays until Codex's reading is narrowed (`docs/run-design.md`): its shell reads `~/.zshenv`, so a key exported there is in its environment. A read-only client can still read other files on the machine.
+The clients are called without any bypass flag and cannot write. Each reads its own copy of the material and the system's own files, not the home folder: Codex by a permission profile, agy by an agent with a reading tool and rules that refuse the rest. Their environment is an allow-list without API keys. In a task with project files neither has the web; a research question (`ask --web`) opens it and takes no project file.
 
 ## Layout
 
@@ -45,8 +45,8 @@ The clients are called without any bypass flag. Codex runs with `--sandbox read-
 |---|---|
 | `skill/SKILL.md` | The flows Claude follows |
 | `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer` |
-| `skill/brief.md`, `skill/ask.md` | The briefs each member receives, for a review and for a question |
-| `tests/test_trio.py` | Eight offline checks with fake clients |
+| `skill/brief.md`, `skill/ask.md`, `skill/research.md` | The briefs each member receives, for a review, a question and research on the web |
+| `tests/test_trio.py` | The offline checks, with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
 | `docs/windows.md` | The Windows steps |
 | `docs/plan.md` | The plan, the verified client calls and the decisions |
