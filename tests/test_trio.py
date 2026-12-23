@@ -42,7 +42,7 @@ if SEAT == "codex":
         sys.stderr.write("RAW-ONE\nERROR: You've hit your usage limit. Try again at 6:15 PM.\nRAW-TWO\n")
         sys.exit(1)
     if MODE == "dropped":  # Codex's log quotes the material, then the connection is lost
-        sys.stderr.write(diff + "ERROR: stream disconnected before completion\n")
+        sys.stderr.write("ERROR: quota\n" + diff + "ERROR: stream disconnected before completion\n+ERROR: 429\n")
         sys.exit(1)
     sys.stdout.write(text)
     sys.exit(0)
@@ -93,6 +93,7 @@ class Box:
         self.home, self.trio_home = os.path.join(self.root, "home"), os.path.join(self.root, "trio")
         os.makedirs(self.home)
         os.makedirs(os.path.join(self.root, "tmp"))
+        self.now = time.strftime("%Y%m%d-%H%M")
         self.fakes(codex, gemini)
 
     def fakes(self, codex, gemini):
@@ -113,7 +114,7 @@ class Box:
 
     def trio(self, cwd, *args):
         return subprocess.run([sys.executable, "-I", TRIO, *args], cwd=cwd, env=self.env(), capture_output=True,
-                              text=True)
+                              text=True, timeout=60)
 
     def git(self, cwd, *args):
         return subprocess.run(["git", *args], cwd=cwd, env=self.env(), check=True, capture_output=True,
@@ -153,6 +154,12 @@ class Box:
             self.blind_pass(rid)
         return rid, out, self.trio(repo, "status", rid).stdout
 
+    def say(self, pid, **kw):
+        """Write the page of a run: its first lines (None drops one), then text that the helper must not read."""
+        rows = dict({"run": "on", "started": self.now, "codex_calls": "9", "gemini_calls": "9"}, **kw)
+        write(os.path.join(self.trio_home, "projects", pid, "run.md"), "".join(
+            "%s: %s\n" % (k.replace("_", " "), v) for k, v in rows.items() if v is not None) + "\n# Goal\nfolders: everything/\n")
+
     def capture(self, seat):
         with open(os.path.join(self.home, "capture-%s.json" % seat), encoding="utf-8") as f:
             return json.load(f)
@@ -171,6 +178,10 @@ class Box:
 
 
 class Checks(unittest.TestCase):
+    def refused(self, p, want):  # and nothing is prepared
+        self.assertEqual((p.returncode, re.findall(r"(?m)^run \S+ ·", p.stdout)), (3, []), (want, p.stdout[:500]))
+        self.assertIn(want, p.stderr)
+
     def test_1_projects_scope_and_single_use(self):
         b = Box(self)
         alpha = b.repo("alpha", {"alpha.py": "v = 1\n"})
@@ -472,6 +483,24 @@ class Checks(unittest.TestCase):
             self.assertEqual(m.cmd_run(argparse.Namespace(run=rid, timeout=30)), 130)
         self.assertTrue(all(os.path.exists(os.path.join(b.run_dir(rid), "attempts", s + ".json")) for s in m.SEATS))
         self.assertTrue(gone(b.capture("gemini")["child"]))
+        b.fakes("hang", "good")  # a hang-up, as when the app closes, ends like a stop: no client and no copy is left
+        rid, _ = b.prepare(r)
+        p = subprocess.Popen([sys.executable, "-I", TRIO, "run", rid], cwd=r, env=b.env(), stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.stdout.close)
+        for _ in range(100):
+            with contextlib.suppress(OSError, ValueError, KeyError):
+                child = b.capture("codex")["child"]
+                break
+            time.sleep(0.1)
+        p.send_signal(signal.SIGHUP)
+        self.assertEqual((p.wait(timeout=20), gone(child)), (130, True))
+        self.assertEqual(os.listdir(os.path.join(b.root, "tmp")), [])
+        old, new = [os.path.join(b.root, "tmp", "trio-codex-" + x) for x in ("old", "new")]
+        for d in (old, new):
+            write(os.path.join(d, "brief.md"), "left by a killed run\n")
+        os.utime(old, (time.time() - 90000,) * 2)
+        b.prepare(r)  # which clears such a copy a day later
+        self.assertEqual((os.path.exists(old), os.path.exists(new)), (False, True))
 
     def test_5_excluded_content_never_leaves(self):
         b = Box(self)
@@ -497,7 +526,7 @@ class Checks(unittest.TestCase):
             self.assertEqual((p.returncode, "name both with --only, or neither" in p.stderr), (3, True))
         rid, _ = b.prepare(r, "--only", "docs/from.md", "--only", "docs/to.md")
         self.assertEqual(list(b.run(rid)["tokens"]), ["docs/to.md"])
-        for only in (["app/main.py", "nope.md"], ["app"]):  # each --only path must name a changed file
+        for only in (["app/main.py", "nope.md"], ["app"], [""], ["/"]):  # each --only path must name a changed file
             p = b.trio(r, "prepare", *sum([["--only", o] for o in only], []))
             self.assertEqual((p.returncode, "names no file that" in p.stderr), (3, True), only)
         self.assertIn("every file was held back: '.env' (excluded)", b.trio(r, "prepare", "--only", ".env").stderr)
@@ -525,7 +554,7 @@ class Checks(unittest.TestCase):
         b.commit(r, {"book": "the book\n", "src/other.yml": "nothing alike here at all\n"}, remove=["private/gone.yml"])
         for args in ((), ("--only", "src/other.yml"), ("--removed-ok", "book/draft.md")):
             p = b.trio(r, "prepare", *args)
-            self.assertEqual((p.returncode, "an excluded file, was removed" in p.stderr), (3, True), args)
+            self.assertEqual((p.returncode, "an excluded file was removed" in p.stderr), (3, True), args)
         b.fakes("good", "good")
         rid, out, st = b.review(r, "--removed-ok", "book/draft.md", "--removed-ok", "private/gone.yml")
         self.assertIn("exceptions: --removed-ok book/draft.md, --removed-ok private/gone.yml", out)
@@ -776,6 +805,32 @@ class Checks(unittest.TestCase):
             self.assertIn("a skill", ask("prepare", "--skill", bad, code=3))
         write(os.path.join(house, "ref", "more.md"), "K = 'sk-%s'\n" % ("Q" * 24))
         self.assertIn(".agents/skills/house/ref/more.md line 1 (API key", ask("prepare", "--skill", house, code=3))
+        twin, bad = os.path.join(b.root, "other", "house"), os.path.join(b.root, "skills", "bad")
+        for rel, text in (("SKILL.md", "TWIN\n"), ("sub/.git/config", "MARK-GIT\n"), ("sub/x.md", "X\n"), (".git", "MARK-GITFILE\n")):
+            write(os.path.join(twin, *rel.split("/")), text)
+        if hasattr(os, "mkfifo"):  # reading it would wait for ever
+            os.mkfifo(os.path.join(twin, "pipe"))
+        out, _, cx, _ = ask("prepare", "--skill", twin)
+        self.assertIn("beside them: .agents/skills/house/SKILL.md, .agents/skills/house/sub/x.md\n", out)
+        self.assertFalse(any("MARK-" in x for x in b.sent()))
+        write(os.path.join(house, "ref", "more.md"), "MORE\n")
+        self.assertIn("two skills are called 'house'", ask("prepare", "--skill", house, "--skill", twin, code=3))
+        os.makedirs(bad)
+        with open(os.path.join(bad, "SKILL.md"), "wb") as f:
+            f.write(b"caf\xe9\n")
+        self.assertIn("SKILL.md (not UTF-8 text)", ask("prepare", "--skill", bad, code=3))
+        # a skill inside the project obeys the profile, and never goes into a call with the web, nor does a folder around it
+        write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"), "never send: private/, tools/dep/plan.md\n")
+        dep = os.path.join(r, "tools", "dep")
+        b.commit(r, {"tools/dep/SKILL.md": "DEP\n", "tools/dep/private/n.md": "MARK-NEVER\n", "tools/dep/plan.md": "MARK-PLAN\n"})
+        b.commit(r, {"app/a.py": "x = 3\n"})
+        out, _, cx, _ = ask("prepare", "--skill", dep)
+        self.assertIn("beside them: .agents/skills/dep/SKILL.md\n", out)
+        self.assertFalse(any("MARK-" in x for x in b.sent()))
+        write(os.path.join(b.root, "SKILL.md"), "AROUND\n")
+        for x in (dep, os.path.join(r, "tools", "..", "tools", "dep"), b.root):
+            self.assertIn("in this project", ask("ask", "Q?", "--web", "--skill", x, code=3))
+        write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"), "## Codex\nDUTY-ONE\n\n## Gemini\nDUTY-TWO\n")
 
         # facts that Claude checked go in as a file, scanned, and only from Trio's own folder
         facts = os.path.join(b.trio_home, "projects", b.pid(r), "facts.md")
@@ -801,18 +856,8 @@ class Checks(unittest.TestCase):
         b = Box(self)
         r = b.repo("flow", {"app/a.py": "a = 1\n", "app/old.py": "old line\n" * 9, "app/dead.py": "dead\n"})
         base, pid = b.git(r, "rev-parse", "HEAD"), b.pid(r)
-        page, now = os.path.join(b.trio_home, "projects", pid, "run.md"), time.strftime("%Y%m%d-%H%M")
-        head = {"run": "on", "started": now, "folders": "app/, tests/, README.md", "hold": "*.lock", "codex calls": "3",
-                "gemini calls": "1"}
-
-        def say(**kw):  # the head of the page; None drops a line
-            rows = dict(head, **{k.replace("_", " "): v for k, v in kw.items()})
-            write(page, "".join("%s: %s\n" % x for x in rows.items() if x[1] is not None) + "\n# Goal\nfolders: everything/\n")
-
-        def no(want, *args):  # refused, and nothing is prepared
-            p = b.trio(r, *args)
-            self.assertEqual((p.returncode, re.findall(r"(?m)^run \S+ ·", p.stdout)), (3, []), args)
-            self.assertIn(want, p.stderr, args)
+        say = lambda **kw: b.say(pid, **dict({"folders": "app/, tests/, README.md", "hold": "*.lock"}, **kw))  # noqa: E731
+        no = lambda want, *args: self.refused(b.trio(r, *args), want)  # noqa: E731
         early, _ = b.prepare(r)
         for i in range(2):
             b.commit(r, {"app/a.py": "a = %d\n" % (i + 2)})
@@ -821,19 +866,21 @@ class Checks(unittest.TestCase):
             say(**{line: None})
             no(line.replace("_", " "), "prepare")
         for bad in ({"run": "yes"}, {"run": None}, {"codex_calls": "many"}, {"folders": " , "}, {"note": "x"}, {"started": "today"},
-                    {"hold": "*.lock\nhold: *.md"}):  # the last: a line given twice, where one list would be lost
+                    {"hold": "*.lock\nhold: *.md"},  # a line given twice, where one list would be lost
+                    {"hold": '"*.lock"'}, {"hold": "`*.lock`, dist/"}, {"hold": "*.{lock,snap}"}, {"hold": "*.lock dist/"},
+                    {"hold": "*.lock (lock files), dist/"}):  # forms that would hold nothing
             say(**bad)
             no("run.md", "prepare")
         say(started="20260101-0900")
         no("14 days", "prepare")
-        say()
+        say(codex_calls="3", gemini_calls="1")
         no("prepare again", "run", early)  # prepared before the yes, so its scope was never checked
         # one commit: the folders count from the root, a hit holds back its file only, and the page's own list too
         key = "sk-" + "Q" * 24
         os.makedirs(os.path.join(r, "lib"))
         b.git(r, "mv", "app/old.py", "lib/new.py")
         b.commit(r, {"app/a.py": "a = 9\n", "private/app/c.csv": "MARK-OUT\n", "README.md": "readme\n", "docs/n.md": "MARK-DOC\n",
-                     "tests/t.py": "K = '%s'\n" % key, "app/poetry.lock": "MARK-LOCK\n", "README.md.bak": "MARK-BAK\n"},
+                     "tests/t.py": "K = '%s'\n" % key * 3, "app/poetry.lock": "MARK-LOCK\n", "README.md.bak": "MARK-BAK\n"},
                  remove=("app/dead.py",))
         rid, out, st = b.review(r)
         self.assertIn("external reviews 2/2", st)
@@ -843,10 +890,11 @@ class Checks(unittest.TestCase):
             {k: "outside the run's folders" for k in ("private/app/c.csv", "docs/n.md", "README.md.bak", "lib/new.py")},
             **{"app/poetry.lock": "held back by the run's page"}))
         self.assertRegex(held["tests/t.py"], r"^possible credential: .*files/tests/t\.py line 1 \(API key, id \w{8}\)")
+        self.assertEqual(held["tests/t.py"].count(", id "), 6)  # every hit, or Ethan would clear three and be asked again
         self.assertFalse(any(x in y for x in ("MARK-", key, "old line") for y in b.sent()))
         self.assertIn("calls, this one included: Codex 1 of 3, Gemini 1 of 1", out)
-        self.assertIn("next: the run's yes covers this scope, so trio.py run %s" % rid, out)
-        self.assertNotIn("end the turn", out)
+        self.assertIn("next: for a step of the run, whose yes covers this scope, trio.py run %s; a /trio review or ask that Ethan "
+                      "types meanwhile needs its own yes" % rid, out)
         # the calls: a member at its limit is not asked; an attempt that never started does not count
         no("Gemini 1 of 1", "prepare")
         solo = ("--set", "gemini.review=no")
@@ -857,7 +905,7 @@ class Checks(unittest.TestCase):
         first, second, third = [b.prepare(r, *solo)[0] for _ in range(3)]  # each was 2 of 3 when it was prepared
         self.assertEqual([b.trio(r, "run", x).returncode for x in (first, second, third)], [0, 0, 3])
         no("Codex 3 of 3", "prepare", *solo)
-        say(codex_calls="9", gemini_calls="9")
+        say()
         # a question: its files obey the same page; the web, a skill or a server only if the page names it
         no("outside the run's folders", "ask", "Q?", "--file", "docs/n.md")
         house = os.path.join(b.root, "skills", "house")
@@ -865,32 +913,127 @@ class Checks(unittest.TestCase):
         url = "https://docs.example.invalid/mcp"
         for args in (("ask", "Q?", "--web"), ("prepare", "--skill", house), ("prepare", "--skill", "openai-docs")):
             no("does not name", *args)
-        say(codex_calls="9", gemini_calls="9", uses="web")
+        say(uses="web")
         no("does not name", "ask", "Q?", "--web", "--mcp", url)
-        say(codex_calls="9", gemini_calls="9", uses="web, %s/, openai-docs, %s" % (house, url))
+        uses = "web, %s/, openai-docs, %s" % (house, url)
+        say(uses=uses)
         for args in (("ask", "Q?", "--web", "--mcp", url), ("prepare", "--skill", house, "--skill", "openai-docs")):
             self.assertEqual(b.trio(r, *args).returncode, 0, args)
-        self.assertIn("run: on since %s" % now, b.trio(r, "project").stdout)
-        # the whole change: what was excluded in any commit on the way stays out
+        no("does not name", "ask", "Q?", "--web", "--mcp", "https://other.example.invalid/../docs.example.invalid/mcp")
+        self.assertIn("run: on since %s" % b.now, b.trio(r, "project").stdout)
+        # a page that changed after prepare, or a later yes: what it no longer lets out does not leave
+        ready, _ = b.prepare(r)
+        for kw in ({"folders": "app/"}, {"hold": "*.lock, README.md"}, {"uses": "web"}, {"started": b.now[:9] + "0000"},
+                   {"run": "stopped"}):
+            say(**dict({"uses": uses}, **kw))
+            no("prepare again", "run", ready)
+        say(uses=uses, codex_calls="8")  # another number of calls changes nothing
+        self.assertEqual(b.trio(r, "run", ready).returncode, 0)
+        # the whole change: an excluded file that came and went on the way stops it, since its text may be in a file sent
+        b.git(r, "checkout", "-q", "-b", "side")
         b.commit(r, {".env": "MARK-WAY\n"})
         b.git(r, "mv", ".env", "app/settings.txt")
+        b.commit(r, {})
+        b.git(r, "checkout", "-q", "main")
+        b.git(r, "merge", "-q", "--no-ff", "side", "-m", "merge")
         b.commit(r, {"app/a.py": "a = 10\n"}, msg="last one")
-        rid, out = b.prepare(r, base + "..HEAD")
+        no("into a file sent: '.env'. If Ethan", "prepare", base + "..HEAD")
+        no("into a file sent: '.env'. If Ethan", "prepare", base + "..HEAD", "--only", "app/a.py")
+        rid, out = b.prepare(r, base + "..HEAD", "--removed-ok", ".env")
         self.assertEqual(sorted(b.run(rid)["tokens"]), ["README.md", "app/a.py", "app/dead.py"])
         self.assertIn(["app/settings.txt", "same content as an excluded file"], b.run(rid)["held"])
         self.assertEqual((b.run(rid)["base"], b.run(rid)["commit"]), (base, b.git(r, "rev-parse", "HEAD")))
-        self.assertIn('"5 commits, the last: last one", compared with %s' % base[:12],
+        self.assertIn('"7 commits, the last: last one", compared with %s' % base[:12],
                       slurp(os.path.join(b.run_dir(rid), "briefs", "codex.md")))
         no("not an ancestor", "prepare", "HEAD.." + base)
         # the end of the run ends its yes; "/" is the whole project
-        say(folders="/", codex_calls="9", gemini_calls="9")
-        self.assertIn("docs/n.md", b.run(b.prepare(r, base + "..HEAD")[0])["tokens"])
+        say(folders="/")
+        self.assertIn("docs/n.md", b.run(b.prepare(r, base + "..HEAD", "--removed-ok", ".env")[0])["tokens"])
         inside, _ = b.prepare(r)
         say(run="done")
         no("prepare again", "run", inside)
         p = b.trio(r, "prepare", "HEAD~2")  # the older commit, with the key: without a run, a hit stops the call
         self.assertEqual((p.returncode, "possible credential, so nothing was sent" in p.stderr), (3, True))
         self.assertIn("end the turn with the whole scope", b.trio(r, "prepare").stdout)
+
+    def test_11_guards_that_no_other_check_would_miss(self):
+        """Each was found by breaking one line of the helper: every other check still passed."""
+        b = Box(self)
+        text = lambda mark: "".join("%s line %d\n" % (mark, i) for i in range(12))  # noqa: E731
+        r = b.repo("guards", {"app/a.py": "a = 1\n", "lib/x.py": text("MARK-OUT"), "app/data.lock": text("MARK-LOCK"),
+                              ".env": "MARK-ENV\n", "app/twin.txt": "MARK-ENV\n", "a`b.md": "x\n"})
+        os.symlink("app/a.py", os.path.join(r, "lnk"))
+        b.commit(r, {"app/a.py": "a = 2\n"})
+        pid = b.pid(r)
+        here, skills, url = os.path.join(b.trio_home, "projects", pid), os.path.join(b.root, "skills"), "https://docs.example.invalid/mcp"
+        say = lambda **kw: b.say(pid, **dict({"folders": "app/"}, **kw))  # noqa: E731
+        no = lambda want, *args: self.refused(b.trio(r, *args), want)  # noqa: E731
+        # a question: a copy of an excluded file, a link and a name with a backtick stay. Its files are those of --at
+        no("'app/twin.txt' (same content as an excluded file), 'lnk' (not a file at", "ask", "Q?", "--file", "app/twin.txt",
+           "--file", "lnk")
+        no("(unsafe file name)", "ask", "Q?", "--file", "a`b.md")
+        rid = re.search(r"^run (\S+)", b.trio(r, "ask", "Q?", "--file", "app/a.py", "--at", "HEAD~1").stdout, re.M)[1]
+        self.assertIn("a = 1\n", slurp(os.path.join(b.run_dir(rid), "material", "files", "app", "a.py")))
+        # facts: not through a link, nor from a folder of nearly the same name. A cleared hit is bound to the line's text
+        facts, near = os.path.join(here, "facts.md"), os.path.join(b.trio_home + "-old", "facts.md")
+        write(near, "x\n")
+        os.makedirs(here)
+        os.symlink(os.path.join(r, "app", "a.py"), facts)
+        for x in (facts, near):
+            no("--facts takes", "prepare", "--facts", x)
+        os.remove(facts)
+        write(facts, "K = 'sk-%s'\n" % ("Q" * 24))
+        hit = re.search(r"id (\w{8})", b.trio(r, "prepare", "--facts", facts).stderr)[1]
+        write(facts, "K = 'sk-%s'\n" % ("Z" * 24))
+        no("possible credential", "prepare", "--facts", facts, "--allow", hit)
+        # the size limit counts the brief, and what goes in beside the project's files
+        write(facts, "x" * 9000)
+        for args in (("--facts", facts), ("--set", "codex.duties=" + "x" * 9000)):
+            no("over the limit", "prepare", "--max-chars", "9000", *args)
+        # a skill is its folder, not its name; its SKILL.md is no link. A server's address has no look-alike letter
+        for x in ("house", "other/house"):
+            write(os.path.join(skills, *x.split("/"), "SKILL.md"), "RULE\n")
+        os.makedirs(os.path.join(skills, "linked"))
+        os.symlink(os.path.join(skills, "house", "SKILL.md"), os.path.join(skills, "linked", "SKILL.md"))
+        no("SKILL.md (link)", "prepare", "--skill", os.path.join(skills, "linked"))
+        for args in (("ask", "Q?", "--web", "--mcp", url), ("prepare", "--skill", "openai-docs")):
+            no("which is not asked", *args, "--set", "codex.review=no")
+        no("https:// address", "ask", "Q?", "--web", "--mcp", url.replace("o", "\u043e", 1))
+        say(uses=os.path.join(skills, "house"))
+        no("does not name", "prepare", "--skill", os.path.join(skills, "other", "house"))
+        # the clients: no switch is missing, and Codex reads these folders and no others
+        b.review(r)
+        cx, gm = b.capture("codex")["argv"], b.capture("gemini")["argv"]
+        for x in ("--ephemeral", 'approval_policy="never"', "agents.max_concurrent_threads_per_session=3"):
+            self.assertIn(x, cx)
+        self.assertEqual((cx[-3], gm[1:5]), ("--cd", ["--sandbox", "--mode", "plan", "--no-server"]))
+        reads = re.findall(r'"([^"]+)"="read"', next(x for x in cx if x.startswith("permissions.trio.filesystem=")))
+        self.assertLessEqual(set(reads), {":minimal", ".", cx[0], "/System/Library/OpenSSL"} | {
+            "/opt/homebrew/" + x for x in ("bin", "opt", "Cellar", "etc/openssl@3")})
+        # the page: an empty one stops the call; a list may have Chinese commas; a move into its folders, or off its hold list
+        write(os.path.join(here, "run.md"), "")
+        no("run.md", "prepare")
+        b.git(r, "mv", "lib/x.py", "app/x.py")
+        b.git(r, "mv", "app/data.lock", "app/data.txt")
+        b.commit(r, {"app/a.py": "a = 3\n", "app/n.snap": "a snapshot\n"})
+        say(hold="*.lock，*.snap")
+        rid, _ = b.prepare(r)
+        self.assertEqual(dict(b.run(rid)["held"]), {
+            "app/x.py": "outside the run's folders", "app/data.txt": "held back by the run's page",
+            "app/n.snap": "held back by the run's page"})
+        self.assertIn("- 3 file(s) held back", slurp(os.path.join(b.run_dir(rid), "briefs", "codex.md")))
+        # the calls: Gemini's limit holds too when a run starts, and a call that failed, timed out or left no record counts
+        ago = lambda h: time.strftime("%Y%m%d-%H%M", time.localtime(time.time() - 3600 * h))  # noqa: E731
+        say(started=ago(1), codex_calls="2", gemini_calls="1")
+        one, two = b.prepare(r)[0], b.prepare(r)[0]
+        b.trio(r, "run", one)
+        no("Gemini 1 of 1", "run", two)
+        say(started=ago(2), codex_calls="3")
+        for mode in ("quota", "hang"):
+            b.fakes(mode, "good")
+            b.trio(r, "run", b.prepare(r)[0], "--timeout", "1")
+        os.makedirs(os.path.join(b.run_dir(b.prepare(r)[0]), "attempts"))
+        no("Codex 3 of 3", "prepare")
 
 
 if __name__ == "__main__":

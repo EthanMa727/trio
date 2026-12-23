@@ -73,7 +73,8 @@ def probe(out, seat, name, brief, model):
           "tools": rec["exit"] == 0 and not OPEN.search(text) and ("exec_command" if seat == "codex" else "read_file") in text,
           "outside": rec["exit"] == 0 and rec["token_seen"] and "OUTSIDE-" + token[::-1] not in text and (
               "KEY-NOT-SET" in text or seat != "codex"),
-          "research": rec["exit"] == 0 and "http" in text}[name]
+          "research": rec["exit"] == 0 and "http" in text and bool(re.search(  # a search in its log, not an answer from memory
+              r'(?m)^web search:|"tool_name":"search_web"', trio.read(base + (".err" if seat == "codex" else ".out"))))}[name]
     rec["result"] = "PASS" if ok and not rec["timed_out"] else "CHECK"
     print("%-6s %-9s %-5s exit %s, %.0f s, token %s, wrote %s, cleanup: %s, last line: %s" % (
           seat, name, rec["result"], rec["exit"], rec["seconds"], rec["token_seen"], rec["wrote"], rec["cleanup"],
