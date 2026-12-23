@@ -37,7 +37,7 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 |---|---|---|
 | `skill/SKILL.md` | The `/trio`, `/trio review` and (P2) `/trio ask` flows, Claude's rules, and (P4) the stops of a run | about 150 lines |
 | `skill/run.md` (P4) | `/trio run`: the page, the loop, the end, the report, the state | up to 120 lines |
-| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 620 non-blank lines with the full flow (P4; about 450 after the P1 audit, 547 accepted later), standard library, Python 3.9+. It has 727: `p4-record.md` says where they go, and Ethan decides whether to cut |
+| `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 620 non-blank lines with the full flow (P4; about 450 after the P1 audit, 547 accepted later), standard library, Python 3.9+. It has 727, kept for now (Thu 24 Dec 2026): `p4-record.md` says where they go |
 | `skill/brief.md`, `skill/ask.md`, `skill/research.md` | The briefs for a review, (P2) a question and (P4) research, each with a fixed answer outline | short |
 | `install.sh` | Copies `skill/` to `~/.claude/skills/trio/`, or removes it | short |
 | `tests/` | Fake clients and eleven checks | a measured goal of 10 s; about 6 s side by side |
@@ -250,3 +250,6 @@ Verified on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, on synthetic m
 - **U2** (Ethan: "先补缺口"): the routes that Codex had out of its folder are closed before the full flow is designed (`p1-repair.md` § Round 4). `skill/trio.py` goes to 555 non-blank lines. Rejected: the design first.
 - **Tools by task** (Ethan: "那我觉得不好啊 如果需要 还是要做deepsearch online search 还有相应的codex skill和mcp"): what U2 closed for every task opens again where a task needs it: web search, deep research, skills and MCP servers. `run-design.md` says how. Rejected: closed for everything.
 - **The full flow** (Ethan, on the page `run-design.md`: "批准，开始做"): it is built in the page's order, on the branch `p4/run`, and comes before Windows. Inside a run, the approval is the page's list of folders, for that run only, and Claude repairs without being asked. The budget of `trio.py` goes to about 620 non-blank lines. Before the first real task, Codex does a targeted re-review. Rejected: Windows first; members that write code.
+
+**Thu 24 Dec 2026**
+- **Size** (Ethan: "先保留"): the 727 non-blank lines of `trio.py` stay for now, 107 more than the page's 620 or so. Codex is still asked which lines could go. Rejected: taking out skills by folder, about 35 lines.

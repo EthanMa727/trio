@@ -14,7 +14,7 @@ Wed 23 Dec 2026, branch `p4/run`, cut from `p2/windows-ask` at `e06d7d6`. Ethan 
 
 ## Where it differs from the approved page
 
-- **Size.** `skill/trio.py` has 727 non-blank lines; the page said about 620. Ethan decides whether to cut. The 172 lines more than before the build:
+- **Size.** `skill/trio.py` has 727 non-blank lines; the page said about 620. Ethan keeps them for now (Thu 24 Dec 2026). The 172 lines more than before the build:
 
   | For | Lines |
   |---|---|
