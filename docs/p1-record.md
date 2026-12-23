@@ -227,6 +227,46 @@ Run `20261222-202555-83adc5c-1000`:
 
 **What this run does not show:** Windows, a project with a profile, a failed member, a run with an exception, or `/trio ask`.
 
+## First real use
+
+Wed 23 Dec 2026, with the skill of `f06d179`. Ethan typed `/trio review 48dab2e，整个提交` at 15:33:42 in a session in `~/tollgate` (Opus 5.6, effort xhigh, no worktree), which the dev session had opened. The commit is the fix for the pilot's findings 1 and 2. The report came 3 min 40 s later. **External reviews 2/2, and the scope line came before the run.**
+
+Run `20261223-153346-48dab2e-98c3`:
+
+| Check | Result |
+|---|---|
+| Scope sent | The whole commit, as Ethan named it: two files, 52,421 characters, nothing held back, no exception. Apart from the token lines, the material is the commit's text |
+| Scope shown first (U1) | One line of 88 characters, 2 s before the run, with the project, the commit, the number of files and both recipients. The session file holds it as plain text, not condensed. Ethan has not said whether it was on the screen |
+| Own pass | Saved at 15:36:21. Codex had ended at 15:34:14 and Gemini at 15:34:49, but nothing under `attempts/` was opened before the pass was saved |
+| Members | Both complete, with the right token for each file. Codex took 19.5 s and Gemini 54.5 s. Nothing was left running, and both temporary folders are gone |
+| Report | The header from `status`, then the order in `SKILL.md` § `/trio review`, step 7, with the project folder and the recipients |
+| Tollgate | Unchanged by the review: at 15:37:02 `git status --short` was empty and HEAD still `6048b20`. No branch moved until 15:42, after Ethan had asked for fixes |
+
+**Findings.** All six hold. The dev session ran 1 to 5 on the real `stream_chat`, `chat`, `_relay` and `CallStream`, exported from Git objects, with a fake provider, and read the test for 6.
+
+| # | Severity | Where | Problem | Found by |
+|---|---|---|---|---|
+| 1 | Low | `service.py:268` | A provider's malformed chunk is logged as 500 `internal_error`, not 502, and the client gets no error event | Claude |
+| 2 | Low, older | `service.py:117`, `:143` | An adapter's bug before the stream begins is not logged at all | Claude |
+| 3 | Low (Gemini: medium) | `service.py:249` | If `events()` raises at the call, the client gets 200 and an empty stream, where it used to get 500 | Claude, Gemini |
+| 4 | Low (Codex: medium) | `service.py:249` | The same after the deadline is logged as 500, not 504 | Codex |
+| 5 | Low | `service.py:268` | A bug after the deadline is now logged as 500, where it was 504, and nothing says that this is meant | Gemini |
+| 6 | Low | `test_limits.py:736` | The new test does not check what the client receives | Gemini |
+
+3 and 4 cannot happen today: all three adapters' `events()` are async generators, which do not raise at the call.
+
+**What the outside reviews added.** Less than in the pilot: no medium finding stood, and the two that Ethan chose to fix, 1 and 2, were Claude's own. Gemini did stop a wrong repair. Claude's pass wanted 3 fixed by opening the events before the first `yield`. Gemini showed that a provider's refusal would then reach the client as an empty 200, and both the review session and the dev session reproduced it.
+
+**What all three missed.** Half of a surrogate pair (half an emoji) in a provider's text cuts the stream and is logged as 499 `client_disconnected`. It was already there at `83adc5c`, so it was in the files of the pilot and of this review. Gemini came nearest: it asked for a test of a chunk that cannot be serialised. The review session met it while fixing 1.
+
+**Cost.** Codex: 19,282 tokens. agy's weekly limit went from 52 % to 47 %: 5 points, where the pilot's review, of about the same size, took 9.
+
+**What got in the way:**
+- `/trio review` without a commit would have stopped: Tollgate's latest commit is a merge. The README now says so.
+- One review covers one commit. The fixes that followed are four commits, and `test_gateway.py` is in all of them, so reviewing each would send it four times. A range scope is on the "Later" list (`plan.md` § Deferred) until Ethan wants a whole round reviewed at once.
+
+**Afterwards.** Ethan had 1 and 2 fixed (`1518def`, `8b212be`), then the half emoji in both directions (`161a51b`, `1d08474`), merged into `feature/console` (`34b7093`), not pushed. On `34b7093` the dev session saw 2 logged as 500 and half an emoji pass with 200, and read the adapters' new check for 1. That Tollgate's suites pass is the other session's report. The four commits have had no outside review.
+
 ## Changes from the plan
 
 - agy gets its own request that names its file tool (`ASK_AGY`).
