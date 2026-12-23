@@ -267,6 +267,39 @@ Run `20261223-153346-48dab2e-98c3`:
 
 **Afterwards.** Ethan had 1 and 2 fixed (`1518def`, `8b212be`), then the half emoji in both directions (`161a51b`, `1d08474`), merged into `feature/console` (`34b7093`), not pushed. On `34b7093` the dev session saw 2 logged as 500 and half an emoji pass with 200, and read the adapters' new check for 1. That Tollgate's suites pass is the other session's report. The four commits have had no outside review.
 
+## Second real use
+
+Wed 23 Dec 2026, with the same skill. Ethan typed `/trio review 8b212be，整个提交` at 16:06:50 in a new session in `~/tollgate`. The commit is the fix for finding 2 of the first real use. The report came 2 min 53 s later. **External reviews 2/2, and one medium regression found by all three.**
+
+Run `20261223-160655-8b212be-eb9a`: two files, 60,552 characters, nothing held back. The scope line, 85 characters of plain text, came 2 s before the run. **U1 is closed:** that is two real runs in a row, and Ethan, asked to say if the line was not on the screen, has not. Claude's pass was saved at 16:09:00, after Codex (16:07:23) and Gemini (16:07:58) had ended and before either answer was read. No branch moved until Ethan asked for fixes at 16:10:18. Both temporary folders are gone.
+
+**Findings.** All five hold. The dev session reproduced 1, 2, 3 and 5 on `8b212be` and its parent, with a fake provider, and read the test for 4.
+
+| # | Severity | Where | Problem | Found by |
+|---|---|---|---|---|
+| 1 | Medium, regression (Gemini: low) | `service.py:233`, `:240` | An answer that cannot be sent as JSON, such as one with `NaN`, is logged with 0 tokens and no cost although the provider reported its usage, so the spend escapes the budgets and the token limits | Claude, Codex, Gemini |
+| 2 | Low, older (Codex: medium) | `service.py:103` | The input is measured outside the part that logs errors. An embeddings input nested about 600 deep gives 500 and no log | Claude, Codex, Gemini |
+| 3 | Low, older (Codex and Gemini: medium) | `service.py:155` | If the streamed response cannot be built, nothing is logged at once, and later 499 instead of 500. No real trigger is known | Codex, Gemini |
+| 4 | Low | `test_gateway.py:465` | The test for 1 sends no usage and checks no cost | Claude, Gemini |
+| 5 | Low, partly older | `service.py:70`, `:240` | `NaN` from a provider is the gateway's error (500), or goes out as invalid JSON in a stream. Other malformed answers are the provider's (502) | Claude, Gemini |
+
+**What the outside reviews added.** Agreement on 1 and 2, and finding 3, which nothing triggers today. Claude's own pass had missed nothing that mattered.
+
+**Cost.** Codex: 17,664 tokens, 23.1 s. Gemini: 58.2 s, and agy's weekly limit went from 47 % to 41 %: 6 points.
+
+**Afterwards.** Ethan had 1, 2 and 4 fixed (`a2a3479`, `74bee0f`). Then came a fault that the session met on the way: a token count too large for the database lost the whole batch's logs (`76eca75`). All are merged into `feature/console` (`b87c3f9`), not pushed, and have had no outside review. On `b87c3f9` the dev session saw 1 logged with its usage and 2 logged. Whether `NaN` is the provider's failure (5) waits for Ethan.
+
+**The four Tollgate reviews so far:**
+
+| Commit | Most serious finding | Found by |
+|---|---|---|
+| `17572d4` | High | Codex alone |
+| `83adc5c` | Medium | Gemini alone |
+| `48dab2e` | Low | no one alone; Gemini stopped a wrong repair |
+| `8b212be` | Medium | all three |
+
+One review cost 16,000 to 19,300 Codex tokens and 5 to 9 points of agy's weekly limit.
+
 ## Changes from the plan
 
 - agy gets its own request that names its file tool (`ASK_AGY`).
