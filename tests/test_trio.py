@@ -184,6 +184,10 @@ class Checks(unittest.TestCase):
         self.assertIn("DUTY-TWO", b.capture("gemini")["brief"])
         self.assertNotIn("DUTY-TWO", b.capture("codex")["brief"])
         self.assertIn("--model=m-alpha", b.capture("codex")["argv"])
+        argv = " ".join(b.capture("codex")["argv"])
+        for x in ("--sandbox read-only", "--ignore-user-config", "--ignore-rules", "--disable apps", "--disable plugins",
+                  "--disable hooks", "--no-subagents", '-c web_search="disabled"', "-c mcp_servers={}"):  # no way out but the answer
+            self.assertIn(x, argv)
         self.assertEqual(b.capture("codex")["diff"], b.capture("gemini")["diff"])
         for name in ("OPENAI_API_KEY", "TRIO_HOME", "TRIO_CODEX", "GIT_CONFIG_GLOBAL"):
             self.assertNotIn(name, b.capture("codex")["env"] + b.capture("gemini")["env"])

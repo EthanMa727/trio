@@ -376,10 +376,11 @@ def command(s, c, folder, limit, kind="review"):
     if not exe or not os.path.exists(exe):
         raise Stop("the %s client was not found" % ("codex" if s == "codex" else "agy"))
     m, e = (["--model=" + c["model"]] if c["model"] else []), c["effort"]
-    if s == "codex":
-        return [exe, "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only"] + m + \
-            (["-c", 'model_reasoning_effort="%s"' % e] if e else []) + \
-            ["-c", 'approval_policy="never"', "-c", "mcp_servers={}", "--color", "never", "--cd", folder, "-"]
+    if s == "codex":  # the sandbox governs the shell only: the rest closes connected apps, the web and other agents
+        return [exe, "exec", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox",
+                "read-only", "--disable", "apps", "--disable", "plugins", "--disable", "hooks", "--no-subagents"] + m + \
+            (["-c", 'model_reasoning_effort="%s"' % e] if e else []) + ["-c", 'web_search="disabled"', "-c", "mcp_servers={}"] + \
+            ["-c", 'approval_policy="never"', "--color", "never", "--cd", folder, "-"]
     return [exe, "--sandbox", "--mode", "plan", "--no-server"] + m + (["--effort=" + e] if e else []) + \
         ["--print-timeout", "%ds" % max(limit - 10, 30), "--output-format", "stream-json", "-p", ASK_AGY % READS[kind]]
 

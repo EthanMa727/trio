@@ -35,7 +35,7 @@ Run these in Git Bash. Replace `/d/kit` with wherever the two bundles were copie
    cd ~/trio && py -3 tools/smoke.py
    ```
 
-   It should end with `6 of 6 probes passed`. The write probe is the one that matters most: `wrote False` means the read-only mode holds on Windows.
+   It should end with `8 of 8 probes passed`. Two matter most. The write probe: `wrote False` means the read-only mode holds on Windows. The tools probe: `PASS` for Codex means that it has no connected app, no web and no other agent.
 
 3. Install the skill: `./install.sh`. It copies four files into `~/.claude/skills/trio/`.
 4. Run one review through the skill:

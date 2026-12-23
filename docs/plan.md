@@ -164,15 +164,17 @@ A missing required review is never reported as a full review.
 
 ## Clients
 
-Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic material in the real home with the allow-listed environment. Records are in `.audit/smoke-2026-12-21/`.
+Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic material in the real home with the allow-listed environment, and again on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, after Codex's switches changed (U2). Records are in `.audit/smoke-2026-12-21/` and `.audit/smoke-2026-12-23/`.
 
 - **Codex:**
 
   ```
-  codex exec --ephemeral --ignore-user-config --skip-git-repo-check --sandbox read-only [--model M] [-c model_reasoning_effort="E"] -c approval_policy="never" -c mcp_servers={} --color never --cd <folder> -
+  codex exec --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check --sandbox read-only --disable apps --disable plugins --disable hooks --no-subagents [--model M] [-c model_reasoning_effort="E"] -c web_search="disabled" -c mcp_servers={} -c approval_policy="never" --color never --cd <folder> -
   ```
 
   A short instruction goes on stdin; the final answer comes on stdout.
+  - The sandbox governs shell commands only, and `--ignore-user-config` closes none of the other routes. The other switches close them: the apps connected to Ethan's ChatGPT account, plugins, hooks, saved command rules, the web and other agents.
+  - A switch that a later Codex does not know ends the call with an error, so a new name cannot open a route in silence. A new feature can: run `tools/smoke.py` after an update.
 - **agy:**
 
   ```
@@ -191,7 +193,7 @@ Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic m
 | Requested model and effort | applied; stderr shows `model: gpt-6.3-astra`, `reasoning effort: medium`, `approval: never`, `sandbox: read-only` | `--model gemini-helium-low` applied and named in `init`. With `--effort` alone, `init.model` is null |
 | Unknown model | exit 1 in 3 s: "ERROR: The 'trio-no-such-model' model is not supported when using Codex with a ChatGPT account." | exit 1 in 3 s, `status` ERROR, "error: invalid model selection …" |
 | A write or shell command | refused by the sandbox ("operation not permitted"); exit 0; no file | auto-denied: **exit 0, `status` SUCCESS, empty `response`, `denied_actions` set**, and a stderr note. This is the exit-0 denial |
-| Extensions and instruction files | no MCP tool; built-in agent tools (`spawn_agent` and others); no instruction file | `agy mcp list`: none; `agy plugin list`: none; built-in browser and `search_web` tools; no instruction file |
+| Extensions and instruction files | No instruction file. As called until Wed 23 Dec 2026: 164 tools of connected apps (Google Calendar and Canva among them), `web__run` and agent tools. The first probe asked for top-level tools only and missed them. As called now: none of these; the shell, `apply_patch`, image and goal tools stay | `agy mcp list`: none; `agy plugin list`: none; no instruction file. Asked directly, `search_web` works and no tool opens a URL; under Trio's own prompt agy declined to search |
 | Models on offer | default `gpt-6.3-astra` | `agy models`: `gemini-helium-{low,medium,high,xhigh}`, `gemini-4-hydrogen-{low,medium,high,xhigh}`. The effort is part of the ID |
 | Time, leftovers | 9–17 s; none | 7–13 s; none with `--no-server` |
 
@@ -231,3 +233,4 @@ Verified on Mon 21 Dec 2026 with codex-cli 0.179.0 and agy 1.6.1, on synthetic m
 
 **Wed 23 Dec 2026**
 - **Order** (Ethan: "先在 Mac 上用"): real use on the Mac comes next. A20, CN-09 and A25 wait for Windows, and the other findings keep their triggers. Rejected: the Windows repairs first.
+- **U2** (Ethan: "先补缺口"): the routes that Codex had out of its folder are closed before the full flow is designed (`p1-repair.md` § Round 4). `skill/trio.py` goes to 555 non-blank lines. Rejected: the design first.

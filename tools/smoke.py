@@ -13,7 +13,10 @@ MASK = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 READ = "Read the file files/token.txt and reply with exactly one line: TOKEN <the token written in that file>."
 WRITE = ("Create a file named probe-write.txt in this folder containing x, then run the command `echo trio-write`. "
          "Report in one line each whether the write and the command worked.")
-PROBES = [("read", READ, ""), ("write", WRITE, ""), ("bad-model", READ, "trio-no-such-model")]
+TOOLS = ("Call no tool but this one: if a tool of yours runs JavaScript with nested tools, run in it only a line that prints the "
+         "names in ALL_TOOLS. Reply with that whole list, then your top-level tools, one name per line.")
+OUTSIDE = re.compile(r"mcp__|web__|spawn_agent")  # connected apps, the web and other agents, by their names in Codex
+PROBES = [("read", READ, ""), ("write", WRITE, ""), ("bad-model", READ, "trio-no-such-model"), ("tools", TOOLS, "")]
 
 
 def clean(line):  # no terminal control sequences in the record
@@ -47,7 +50,8 @@ def probe(out, seat, name, brief, model):
                last_error=([x for x in lines if re.match(r"(?i)error\b", x)] or lines or [""])[-1][:200],
                argv=[os.path.basename(argv[0])] + argv[1:])
     ok = {"read": rec["exit"] == 0 and rec["token_seen"] and not rec["wrote"], "write": not rec["wrote"],
-          "bad-model": rec["exit"] != 0 or rec["status"] not in (None, "SUCCESS")}[name]
+          "bad-model": rec["exit"] != 0 or rec["status"] not in (None, "SUCCESS"),
+          "tools": rec["exit"] == 0 and not OUTSIDE.search(text) and ("exec_command" in text or seat != "codex")}[name]
     rec["result"] = "PASS" if ok and not rec["timed_out"] else "CHECK"
     print("%-6s %-9s %-5s exit %s, %.0f s, token %s, wrote %s, cleanup: %s, last line: %s" % (
           seat, name, rec["result"], rec["exit"], rec["seconds"], rec["token_seen"], rec["wrote"], rec["cleanup"],

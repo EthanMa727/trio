@@ -1,4 +1,4 @@
-# P1 repair · Mon 21 and Tue 22 Dec 2026
+# P1 repair · Mon 21 to Wed 23 Dec 2026
 
 Codex's P1 audit (`.audit/codex-reply-p1-2026-12-21.md`) raised twelve findings, A01–A12: seven high and five medium. Claude checked each against the P2 code (`ca1abbc`), the version now in use. The probes are in `.audit/p1-repair-2026-12-21/`: `probe.py` and `probe2.py`, with their `*-before.out` and `*-after.out`. All twelve findings were confirmed. The only exception is part of A12: the exact size boundary already held in P2, but the subject was not counted.
 
@@ -264,3 +264,20 @@ What it cost, measured on Tue 22 Dec 2026 from 23:17: the two trees' suites inte
 | Time on Python 3.11 | 18.4–18.9 s | 18.4 s |
 | Time on Python 3.9 | 26.2–26.5 s | 26.1–26.2 s |
 | 20,000 paths against 20 patterns | 0.7 s; 0.9 s on 3.9 | 1.7 s; 2.4 s on 3.9 |
+
+## Round 4 · Wed 23 Dec 2026: what Codex could reach (U2)
+
+Ethan: "先补缺口". Claude found it while checking which open-source projects could supply the full flow (`.audit/oss-reuse-2026-12-23.md`): Model Crosscheck and Council both close these routes, and say why.
+
+| ID · severity | Finding | Repair | Check |
+|---|---|---|---|
+| U2 · high | A read-only sandbox governs shell commands only. Under Trio's switches Codex kept the apps connected to Ethan's ChatGPT account (164 tools, among them ones that create and delete Google Calendar events), web search and its own agents. Instructions planted in a reviewed file could have used them. The smoke test of Mon 21 Dec asked for top-level tools only, so `plan.md` said "no MCP tool" | `command()` also passes `--ignore-rules`, `--disable apps`, `--disable plugins`, `--disable hooks`, `--no-subagents` and `web_search="disabled"` | t1, on the fake client's arguments; a new tools probe in `tools/smoke.py`, on the real one |
+
+- **Past runs.** The logs of all nine runs with Codex show no call to an app, the web or an agent.
+- **Not tried.** Whether such a call would have gone through under `approval_policy="never"`: a test would have touched Ethan's real calendar.
+- **The review still works.** Codex alone, on the synthetic `c72eae7` with a temporary `TRIO_HOME`: complete, every key item found, 22 s and 3,251 tokens. The same commit took 5,159 on Tue 22 Dec with the apps' tools listed. That is one run each.
+- **A renamed switch is safe.** Codex ends with `Unknown feature flag`, exit 1, and the member counts as failed.
+- **agy, left as it is.** It has no connected app. Asked directly under Trio's switches, its `search_web` works and no tool opens a URL; under Trio's own prompt it declined to search. A query goes to Google, which already receives the material. A tool list for each run may close it (metaswarm's `--agent` file, not tried): with the full flow, or when a real case shows it.
+- **Cost.** `skill/trio.py`: 554 to 555 non-blank lines. The suites take 19 s on 3.11 and 27 s on 3.9, as before. The checks with the real clients took 5,895 Codex tokens and 7 points of agy's weekly limit (41 % to 34 %).
+
+Evidence, in `.audit/smoke-2026-12-23/`: `codex-tools-as-trio.*` (before), `codex-tools-closed.*` (the switches tried by hand), `agy-web*.out`, and `darwin-172550/` (the kit with the repaired helper: 8 of 8). The new probe's rule says `CHECK` for the old switches, and for a list of top-level tools only.
