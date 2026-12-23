@@ -35,11 +35,12 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 
 | File | What | Budget |
 |---|---|---|
-| `skill/SKILL.md` | The `/trio`, `/trio review` and (P2) `/trio ask` flows and Claude's rules | about 150 lines |
+| `skill/SKILL.md` | The `/trio`, `/trio review` and (P2) `/trio ask` flows, Claude's rules, and (P4) the stops of a run | about 150 lines |
+| `skill/run.md` (P4) | `/trio run`: the page, the loop, the end, the report, the state | up to 120 lines |
 | `skill/trio.py` | `project`, `alias`, `prepare`, `ask` (P2), `run`, `status`: the mechanical work | about 620 non-blank lines with the full flow (P4; about 450 after the P1 audit, 547 accepted later), standard library, Python 3.9+ |
-| `skill/brief.md`, `skill/ask.md` | The review brief and (P2) the question brief, each with a fixed answer outline | short |
+| `skill/brief.md`, `skill/ask.md`, `skill/research.md` | The briefs for a review, (P2) a question and (P4) research, each with a fixed answer outline | short |
 | `install.sh` | Copies `skill/` to `~/.claude/skills/trio/`, or removes it | short |
-| `tests/` | Fake clients and eight checks, `ask` included | a measured goal of 10 s |
+| `tests/` | Fake clients and eleven checks | a measured goal of 10 s; about 6 s side by side |
 | `tools/smoke.py` (P2) | Smoke-tests the real clients the way Trio calls them, on synthetic material | short |
 
 Ethan allows small, reasoned overruns. A larger one needs a real failure first.
@@ -61,11 +62,15 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 
 ### Material
 
-- **Scope.** One committed change. `--only <path>` narrows the file list to exact paths; a folder needs a trailing `/`, and a path that names no changed file stops the run. A rename is named on both sides or neither. A root commit is compared with the empty tree. A merge and a shallow clone are refused. Git's replace refs and grafts are ignored, so the parent is the commit's own. Trio trusts the rest of the checkout's `.git`: a hand-made commit-graph file, or `GIT_DIR` in the environment, is not checked.
+- **Scope.** One committed change, or with `BASE..COMMIT` all that changed between the two; BASE must be an ancestor, and what was excluded in any commit on the way stays out. `--only <path>` narrows the file list to exact paths; a folder needs a trailing `/`, and a path that names no changed file stops the run. A rename is named on both sides or neither. A root commit is compared with the empty tree. A merge and a shallow clone are refused. Git's replace refs and grafts are ignored, so the parent is the commit's own. Trio trusts the rest of the checkout's `.git`: a hand-made commit-graph file, or `GIT_DIR` in the environment, is not checked.
 - **Source.** Git objects only, never the working tree:
   - `change.diff`: one section per file, headed `#trio-file <path> · <what changed>`. Each section comes from that file's own two blobs, so no path can widen it;
   - `files/`: the post-change text of each file.
   - Each file under `files/`, and the section of a deleted file, ends with a line `trio-file-token: <token>`.
+- **Beside them** (P4), scanned, counted and listed like the rest:
+  - `--skill FOLDER`: a skill that Ethan names, copied to `.agents/skills/<name>/` less its links, `.git/`, excluded, unsafe and binary files. `--skill NAME` calls one of Codex's own, and sends nothing;
+  - `--facts FILE`: `facts.md`, what Claude checked itself, from a file under `~/.trio` only.
+- **Research** (`ask --web`, P4) sends the question alone. Its brief has no duties, project ID, commit or path, and it refuses `--file` and `--facts`.
 - **Exclusions.** The defaults (`.env*`, keys and certificates, `id_*`, `*secret*`, `*credential*`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`) plus the profile's `never send`, matched without regard to case. They apply to both old and new paths.
 - **Renames and copies** (Ethan's item 2):
   - Git pairs files with `-M -C --find-copies-harder`. These checks run on the whole change, before `--only` narrows it.
@@ -83,7 +88,7 @@ Ethan allows small, reasoned overruns. A larger one needs a real failure first.
 - **Credential scan.** It covers the text each member receives: the material and the brief, with the subject and one-run duties. It is pattern-based.
   - On a match, Trio stops before writing anything. It names the place and an ID, never the matched text. The place is a file under `files/`, a section of `change.diff` by its file's full name, or a brief, with the line within it; a section's header is its line 1. The exception is a match inside a file name: the place then shows that name. It lists ten hits and counts the rest.
   - Ethan can clear one match with `--allow ID`. The ID binds to that one match: the commit, the file or the section's path, the line within it, the position, the rule and the line's text. It still holds when `--only` narrows the scope, except for a match in a file name: its line in the brief's file list moves when an earlier file is dropped. It clears nothing in another commit.
-- **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. A commit that changes no file, or whose changed files in scope are all held back, is reported as "nothing to review".
+- **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. It also stops, with "nothing to send", when a commit changes no file or when every file in scope is held back (A19 for a question).
 - **Commit message.** The subject line is sent; the body is not.
 - **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch fails that member's attempt, and that member is sent nothing; a member whose copy matches still runs.
 - **Approval** (A01). Every `prepare` prints the checkout, the full commit, one line for each file sent with what changed, the files held back, the recipients and any exception. Claude goes on only if Ethan's request named that scope, and first repeats it to him in one short line. Otherwise it ends the turn with the whole scope and a question. Longer text between two commands does not count as showing it: the app condenses it and its normal view hides the result (U1). Nothing stores an approval, with one exception: in a `/trio run`, the yes to the run's page, kept in `run.md`, covers every `prepare` inside its folders until the run ends.
@@ -129,7 +134,7 @@ A missing required review is never reported as a full review.
 
 ### P1 acceptance
 
-1. **Offline checks:** eight checks with fake clients pass. Their time is a measured goal of 10 s.
+1. **Offline checks:** the checks with fake clients pass (eight for P1 and P2, three for P4). Their time is a measured goal of 10 s.
    1. **Projects and scope.** Two projects and an aliased fork give the right briefs. A one-run override leaves the profile alone. Each prepare prints the scope, one line per file. A run starts once. An empty team, a shallow clone and a review flag other than yes or no are refused before anything is sent. Replace refs and grafts change neither the base nor the project. A changed brief or material copy is never sent: that member's attempt fails, and a member whose own copy matches still runs with its prepared brief. A profile line the helper cannot read stops it: a setting under a heading or in another form, another heading, a form that `never send` does not read, a byte that is not UTF-8. A BOM, a title, indentation, `##Gemini`, quoted patterns and the other separators are read; `/`, `./`, `**/`, `/**`, brackets and folder wildcards hold back what § Project identity says, at the root and nested.
    2. **Failures and coverage, end to end.** A usage limit and an exit-0 denial give short reasons, and no raw line. An empty answer, no tokens and a partial answer are counted correctly. Status and answer wait for a pass that names the commit.
    3. **The count.** `judge` on the real layouts and on misplaced tokens, wrong pairs, similar but wrong paths, file names that look like headings, empty sections, a conclusion in Chinese, out-of-order sections, missing or repeated agy results, a long model field, full-width colons, headings before a CR, with a count or marks, or before a stop and a space, sentences that start with a label, a section of digits, numerals or underscores only, long runs of marks or blank lines, and the failure categories. Claude's pass must name the commit on its first line and have a letter after it.
@@ -142,8 +147,11 @@ A missing required review is never reported as a full review.
 
       An unpaired excluded removal stops the run, even under `--only`. `--only` takes exact paths, a folder only with a trailing `/`, and each must name a changed file. An exact copy of an unchanged file is sent as an addition, without the source's name.
    6. **Credentials.** A key on an added or a removed line, in the subject or in one-run duties stops the run. The stop names the place, never the value. `--allow` clears exactly one hit: the same line in two files has two IDs, and so do two keys on one line. An ID stays with its file and line when `--only` narrows the scope (a match in a file name excepted), and clears nothing in the next commit. Two sections whose header lines read alike still get two IDs. A file name with ` · ` in it is named in full. A stop lists ten hits and counts the rest.
-   7. **Edge commits and names.** A root commit, a merge, an empty commit, "nothing to review", Git's own error message, a too-large blob, the exact size boundary, control, format and line-break characters and a backtick in a name, a late NUL, non-UTF-8 text, a link, two names that differ only in case, and Windows names.
+   7. **Edge commits and names.** A root commit, a merge, an empty commit, "nothing to send", Git's own error message, a too-large blob, the exact size boundary, control, format and line-break characters and a backtick in a name, a late NUL, non-UTF-8 text, a link, two names that differ only in case, and Windows names.
    8. **`ask`.** Only the named files are sent. Answers are counted the same way. The question is scanned.
+   9. **Tools by task** (P4). A review has neither client's web, a narrowed Codex and a Gemini with a reading tool only. Research opens the web, sub-agents and named servers, and carries nothing of the project. Skills and facts go in as listed, scanned files. A failure's reason comes from Codex's own last error line, not from the code it quotes.
+   10. **The yes of a run** (P4). While a run is on, a first line that is missing, unknown, malformed or given twice stops every call. Files outside the folders, held by the page or with a hit are held back alone. Each member's calls stop at the page's number, and what the page does not name under `uses` stays shut. A range keeps out what any commit on the way excluded, and stops at an excluded file that came and went. A page that changed, or ended, after `prepare` stops the call.
+   11. **Guards** (P4) that no other check would have missed: each was found by breaking one line of the helper while the other ten checks still passed.
 2. **Smoke test** of the real clients on synthetic material, done before the core work (Ethan's order):
    - flags and versions;
    - file reading without a shell;

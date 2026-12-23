@@ -4,14 +4,16 @@ A Claude Code skill for one person's three-member AI team.
 - **Claude leads.** It plans, writes code, verifies and decides.
 - **Codex and Gemini** take the duties set for each project. They work through their own command-line clients (`codex`, `agy`) and use only the owner's existing subscriptions.
 
-It offers three commands. They run on the Mac; Windows is being tested (`docs/windows.md`).
+It offers four commands. They run on the Mac; Windows waits (`docs/windows.md`).
+- **`/trio run <goal>`** works through a whole task. Ethan approves one page: the goal, what counts as done, the steps, the folders that may be sent, what may be used, and the number of calls. Claude then builds, has each step reviewed, checks and repairs, and stops only for the reasons listed in `skill/SKILL.md`. It ends with a report on a branch of its own; nothing is merged or pushed.
 - **`/trio`** shows or sets the team for the current Git project. Each member has duties, a model and an effort.
 - **`/trio review [commit]`** reviews one commit, by default the latest. A merge commit is refused: name one of the commits it brought in. The steps:
   1. Claude writes its own pass first.
   2. Codex and Gemini review the same material, each in its own temporary copy, with their clients' read-only modes.
   3. Claude verifies their claims.
   4. One report says who found what, what was verified, and which reviews were missing and why.
-- **`/trio ask <question>`** puts one question to Codex and Gemini, with only the files Ethan names. They answer separately, Claude writes its own answer first, and the report sets out where they agree and differ.
+- **`/trio ask <question>`** puts one question to Codex and Gemini, with only the files Ethan names. They answer separately, Claude writes its own answer first, and the report sets out where they agree and differ. With `--web` it is research: both search the web, Codex also opens pages and splits the work among sub-agents, and no project file goes in.
+- A skill, or for research an MCP server, can be added by name to a call (`skill/SKILL.md`).
 
 ## Install
 
@@ -34,7 +36,7 @@ Before anything is sent:
   - links and submodules;
   - binary files and text that is not UTF-8;
   - unsafe names.
-- **Credential scan.** A small, pattern-based scan of everything a member receives stops the run before anything is written.
+- **Credential scan.** A small, pattern-based scan of everything a member receives stops the call before anything is written. In a `/trio run`, a hit in a file holds back that file instead.
 - **Scope.** `prepare` prints the project folder, the commit, the files sent and held back, the recipients and any exception. Claude tells Ethan before every run: in one line if his request named that scope, otherwise in full, with a question, and it waits.
 
 The clients are called without any bypass flag and cannot write. Each reads its own copy of the material and the system's own files, not the home folder: Codex by a permission profile, agy by an agent with a reading tool and rules that refuse the rest. Their environment is an allow-list without API keys. In a task with project files neither has the web; a research question (`ask --web`) opens it and takes no project file.
@@ -43,12 +45,15 @@ The clients are called without any bypass flag and cannot write. Each reads its 
 
 | Path | What |
 |---|---|
-| `skill/SKILL.md` | The flows Claude follows |
+| `skill/SKILL.md`, `skill/run.md` | The flows Claude follows; the second is for `/trio run` |
 | `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer` |
 | `skill/brief.md`, `skill/ask.md`, `skill/research.md` | The briefs each member receives, for a review, a question and research on the web |
 | `tests/test_trio.py` | The offline checks, with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
 | `docs/windows.md` | The Windows steps |
 | `docs/plan.md` | The plan, the verified client calls and the decisions |
+| `docs/run-design.md` | The page on `/trio run` that Ethan approved |
 
 Run the checks with `python3 -I -B -m unittest discover -s tests -q`.
+
+The rules of the full flow (approve once, three rounds, two repairs, CLOSED or NOT CLOSED, what "done" means) follow ideas from [skyhook-skills](https://github.com/skyhook-io/skyhook-skills), [superpowers](https://github.com/obra/superpowers), [adversarial-fix-loop-skill](https://github.com/cambium-earth/adversarial-fix-loop-skill) and [model-crosscheck](https://github.com/SameerKhan/model-crosscheck), all under the MIT licence. No text or code was copied.
