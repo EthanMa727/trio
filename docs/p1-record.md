@@ -295,7 +295,7 @@ Run `20261223-160655-8b212be-eb9a`: two files, 60,552 characters, nothing held b
 |---|---|---|
 | `17572d4` | High | Codex alone |
 | `83adc5c` | Medium | Gemini alone |
-| `48dab2e` | Low | no one alone; Gemini stopped a wrong repair |
+| `48dab2e` | Low, all six | each found some alone; Gemini also stopped a wrong repair |
 | `8b212be` | Medium | all three |
 
 One review cost 16,000 to 19,300 Codex tokens and 5 to 9 points of agy's weekly limit.
