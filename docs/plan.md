@@ -233,7 +233,7 @@ Verified on Thu 24 Dec 2026 with codex-cli 0.179.0 and agy 1.6.4, on synthetic m
 | Models on offer | default `gpt-6.3-astra` | `agy models`: `gemini-helium-{low,medium,high,xhigh}`, `gemini-4-hydrogen-{low,medium,high,xhigh}`; with Google AI Pro (Thu 24 Dec) also `gemini-4-neon-{low,medium,high,xhigh}`, `gemini-4-carbon-{low,medium,high}`, and Claude models, which Trio has no use for. The effort is part of the ID |
 | Time, leftovers | 9–17 s; none | 7–13 s; none with `--no-server` |
 
-**Gemini's quota on Google AI Pro** (Thu 24 Dec 2026): `agy usage` shows a five-hour limit beside the weekly one, in whole points. One review of the synthetic commit with each model, one run each:
+**Gemini's quota on Google AI Pro** (Thu 24 Dec 2026): `agy usage` shows a five-hour limit beside the weekly one, in whole points, and a reading can be off by one (the week read 97, then 98 with nothing sent between). One review of the synthetic commit with each model, one run each:
 
 | Model | Time | Output tokens | Five hours left | Week left |
 |---|---|---|---|---|
