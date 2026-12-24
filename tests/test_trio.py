@@ -1002,7 +1002,10 @@ class Checks(unittest.TestCase):
         self.assertRegex(held["tests/t.py"], r"^possible credential: .*files/tests/t\.py line 1 \(API key, id \w{8}\)")
         self.assertEqual(held["tests/t.py"].count(", id "), 6)  # every hit, or Ethan would clear three and be asked again
         self.assertFalse(any(x in y for x in ("MARK-", key, "old line") for y in b.sent()))
-        self.assertIn("calls, this one included: Codex 1 of 3, Gemini 1 of 1", out)
+        self.assertIn("calls, this one included: Codex 1 of 3, Gemini 1 of 1 · held back by the page: *.lock\n", out)
+        say(codex_calls="3", gemini_calls="2", hold="\n\nhold: *.lock")  # below the first blank line, so it is not read
+        self.assertIn("Gemini 2 of 2 · held back by the page: nothing\n", b.prepare(r)[1])
+        say(codex_calls="3", gemini_calls="1")
         self.assertIn("next: for a step of the run, whose yes covers this scope, trio.py run %s; a /trio review or ask that Ethan "
                       "types meanwhile needs its own yes" % rid, out)
         # the calls: a member at its limit is not asked; an attempt that never started does not count

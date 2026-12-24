@@ -534,7 +534,7 @@ def make_run(kind, a, pid, source, top, t, run, pats, items, held, fields, head)
                                           ["%s (MCP server, Codex)" % u.split("/")[2] for u in mcp]),
                                 "; exceptions: " + ", ".join(exceptions) if exceptions else ""))
     if run:
-        print("calls, this one included: " + calls)
+        print("calls, this one included: %s · held back by the page: %s" % (calls, ", ".join(run["hold"]) or "nothing"))
     print("material %s\nnext: %s" % (os.path.join(d, "material"), (
           "for a step of the run, whose yes covers this scope, trio.py run %s; a /trio review or ask that Ethan types "
           "meanwhile needs its own yes" if run else "if Ethan named this scope, repeat it to him in one short line, then "

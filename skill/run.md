@@ -36,7 +36,7 @@ gemini calls: 4
 ```
 
 - The helper reads the lines before the first blank one, and nothing goes out that they do not name. Leave `hold` or `uses` out if there is nothing to say; add no other line there.
-- `started` is the time of the yes, as `date +%Y%m%d-%H%M` prints it; a later change of the page leaves it alone. A folder ends with `/`, and `/` alone is the whole project; a part of one that stays back goes under `hold`. `hold` takes the patterns of `never send`: plain, with commas between them, no quotes, backticks or braces. It goes by name, so a copy under another name is not held. `uses` takes `web`, skills and MCP servers.
+- `started` is the time of the yes, as `date +%Y%m%d-%H%M` prints it; a later change of the page leaves it alone. A folder ends with `/`, and `/` alone is the whole project; a part of one that stays back goes under `hold`. `hold` takes the patterns of `never send`: plain, with commas between them, no quotes, backticks or braces. It goes by name, so a copy under another name is not held. Each `prepare` prints the list as it was read: compare it with the page at the first call. `uses` takes `web`, skills and MCP servers.
 
 Once `git status --short` shows none of Ethan's work, make a branch for the run, `trio/<short-name>` from HEAD or as the project's rules say, and work only there. The commit it is made from is BASE below.
 

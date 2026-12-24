@@ -33,7 +33,7 @@ Wed 23 Dec 2026, branch `p4/run`, cut from `p2/windows-ask` at `e06d7d6`. Ethan 
 
 - **Offline:** eleven checks pass on Python 3.11 and on 3.9. One after the other they take 49 s and 71 s; side by side, 11 s and 18 s.
 - **Each repair in the helper has a check that needs it.** 41 lines of the repairs were broken one at a time, and each time a check failed. So did 36 one-line changes that had passed the first ten checks.
-- **After Codex's re-review** the new and changed lines were broken in 73 ways, one at a time. A check failed 72 times, and the other break changes nothing.
+- **After Codex's re-review** the new and changed lines were broken in 75 ways, one at a time. A check failed 74 times, and the other break changes nothing.
 - **The range check,** on random histories in which excluded files are moved, copied, removed and made again (D06, D07):
 
   | Histories | Lines of an excluded file sent | Stops |
@@ -97,6 +97,7 @@ Three agents then attacked the draft of the repairs. Of their 22 findings 3 were
 - Two of the medium ones were in the range check. A merge that renames a folder lost the trail of a file that came from an excluded one, and so did an exact copy over a file that was there. Both are followed now.
 - The third was a page that said `folders: /, !ops/`: it was accepted, and `ops/` went to both members. Such a list is refused now.
 - The low ones changed the text (which calls the yes covers, going on after a crash, the report's first line), a check that failed by chance under load (a member that timed out was sometimes called "cleanup unconfirmed" with nothing left running), and `--facts`, which is a plain switch now.
+- One more of the same kind as D01, taken last: a `hold` line below the page's first blank line was not read, and nothing said so. Each `prepare` now prints the list it read.
 
 ## Trials on a synthetic project
 
