@@ -36,7 +36,7 @@ gemini calls: 4
 ```
 
 - The helper reads the lines before the first blank one, and nothing goes out that they do not name. Leave `hold` or `uses` out if there is nothing to say; add no other line there.
-- `started` is the time of the yes; a later change of the page leaves it alone. A folder ends with `/`, and `/` alone is the whole project. `hold` takes the patterns of `never send`: plain, with commas between them, no quotes, backticks or braces. It goes by name, so a copy under another name is not held. `uses` takes `web`, skills and MCP servers.
+- `started` is the time of the yes, as `date +%Y%m%d-%H%M` prints it; a later change of the page leaves it alone. A folder ends with `/`, and `/` alone is the whole project; a part of one that stays back goes under `hold`. `hold` takes the patterns of `never send`: plain, with commas between them, no quotes, backticks or braces. It goes by name, so a copy under another name is not held. `uses` takes `web`, skills and MCP servers.
 
 Once `git status --short` shows none of Ethan's work, make a branch for the run, `trio/<short-name>` from HEAD or as the project's rules say, and work only there. The commit it is made from is BASE below.
 
@@ -54,7 +54,7 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 
 **Rounds.** The review is round 1. Each repair with its re-check, by one member or both, is one more. A finding that is NOT CLOSED after its second repair stops the run, and so does a high finding that would need a fourth round. Lower findings that are left go into the report as open.
 
-**A call that brought no review** (failed, timed out, or an answer that counts as none) is prepared once more, or goes to the other member. While a member is left, no step goes on without an outside review. **A member is out** after two failures in a row, or when its quota or its calls are used up. Go on with the other one, and say so in the report.
+**A call that brought no review** (failed, timed out, `no result yet` after a quarter of an hour, or an answer that counts as none) is prepared once more, or goes to the other member. While a member is left, no step goes on without an outside review, unless every file of it was held back. **A member is out** after two failures in a row, or when its quota or its calls are used up. Go on with the other one, and say so in the report.
 
 ## 3. The calls
 
@@ -68,7 +68,7 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 | A question about the code or the design | `ask '…' --file PATH` |
 | Research | `ask '…' --web`, and `--mcp URL` for a server on the page |
 | A skill on the page | add `--skill FOLDER`, or `--skill NAME` for one of Codex's own |
-| Facts that you checked | write `~/.trio/projects/<project>/facts.md`, each fact with its source, and add `--facts` with that path |
+| Facts that you checked | write `~/.trio/projects/<project>/facts.md`, each fact with its source, and add `--facts` |
 
 - **Single quotes** around your text: in double quotes the shell runs backticks and `$( )`. Write an apostrophe inside as ’.
 - **Smallest material that will do.** One member is enough for most steps; choose it by its duties, and spend Gemini where the page says.
@@ -81,14 +81,14 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 ## 4. The end
 
 1. **The whole change**: `prepare BASE..HEAD`, to both members. If it is over the size limit, send it in parts with `--only`, first the files that more than one step touched. If neither review counts, send it once more. Its findings go through steps 4 and 5 of § 2, with rounds of their own.
-2. **Done**: on the last commit, check each item of the list with its command and look at the result. An item without such a result is not done; its repair is one more step (§ 2).
-3. Set `run: done`, or `run: stopped` if Ethan ends it. Merge nothing.
+2. **Done**: on the last commit, with nothing of yours uncommitted, check each item of the list with its command and look at the result. An item without such a result is an open high finding of your own (§ 2, step 5).
+3. Set `run: done`, or `run: stopped` if Ethan ends it, and leave the other first lines as they are. Merge nothing.
 
 ## 5. The report
 
 One message, in this order:
 
-1. `done`, `done, N findings open`, or `stopped at step N`, with the reason, and in the same line how many of the two external reviews of the whole change counted, as in `last review 1/2`. A disputed finding counts as open.
+1. `done`, `done, N findings open` (a disputed one counts), or `stopped at step N` with the reason; in the same line, how many members reviewed the whole change, and who saw each later commit: `last review 1/2, then 2 commits seen by Codex`.
 2. Each item of "done when", with its command and result.
 3. The branch, BASE and its commits.
 4. Each finding: severity, file:line, who found it, and what became of it (repaired in …, rejected because …, disputed, open).
@@ -100,12 +100,12 @@ One message, in this order:
 
 ## 6. The state, and going on
 
-Below the page in the same `run.md`, keep a `## State` that a new session could work from alone. Rewrite it after each commit and each review, before each call, and at each stop: the branch and BASE; the step, the round and what comes next; each run ID whose answers are not dealt with; each finding and what became of it; and what the report will need (decisions, held files, research questions, instructions found, members out).
+Below the page in the same `run.md`, keep a `## State` that a new session could work from alone. Rewrite it after each commit and each review, before each `trio.py run`, and at each stop: the branch and BASE; the step, the round and what comes next; each run ID that is not dealt with, the one about to start included; each finding and what became of it; and what the report will need (decisions, held files, who reviewed what, research questions, instructions found, members out).
 
 `/trio run` without a goal goes on from there:
 
 1. Read `run.md`, then `git branch --show-current`, `git log` and `git status --short`. A closed session can leave the state one action behind. A commit on the run's branch since `started`, or an edit in its files, that is the step the state calls next, is the run's: check it, bring the state up to date, and go on. Ask only if the branch is another one, commits are gone, or you cannot tell whose a change is.
 2. Tell Ethan in one line: the goal, the step, the folders and the recipients. His `/trio run` is the word to go on; it does not widen the page or answer an open question.
-3. Look at the newest folder in `~/.trio/runs/<project>/`: it is the last call. Without `attempts/` in it, it was never started: start it if it still fits the state. If its answers are not dealt with, write your pass and read them before you send anything again (a run is used once).
+3. In `~/.trio/runs/<project>/`, look at each run ID that the state names, and at the newest folder since `started`, which a closed session may not have named. With an `attempts/` it was sent: write your pass and read its answers before you send anything again (a run is used once). Without one it was never sent: start it only if the state names it.
 
 If no page exists, ask for a goal. If the last run is `done` or `stopped`, first say how it ended.

@@ -28,14 +28,14 @@ Ethan approves one page; then you work through it to the end. Read `run.md` besi
 **Before his yes** to the page, build nothing and send nothing. The helper reads that file's first lines at each call: the folders, what is held back, what may be used, the calls. Change them only on Ethan's word; one sentence is enough, at any time.
 
 **Different inside a run,** and only there:
-- The yes covers every `prepare` and `ask` for a step of the run that the helper lets through: give the scope in one short line, and go on. A `/trio review` or `/trio ask` that Ethan types meanwhile keeps its own approval, within the page's folders and calls.
+- The yes covers every `prepare` and `ask` for a step of the run whose `next:` line begins `for a step of the run`: give the scope in one short line, and go on. On any other line start nothing, and check the page. A `/trio review` or `/trio ask` that Ethan types meanwhile keeps its own approval, within the page's folders and calls.
 - You choose the files inside the approved folders, and write the questions.
 - You repair, test and commit without being asked, on the run's own branch.
 - One finding, in your words with its evidence, or a fact that you checked, may go to the other member. Never quote or describe a file that is held back or outside the folders, nor in a commit's subject, which goes out too.
-- `--allow` and `--removed-ok` still need Ethan's word; for the same removed file, once in a run is enough.
+- `--allow` and `--removed-ok` still need Ethan's word. For the same removal, once in a run is enough; a file that was made again and removed again needs a new one.
 
 **Stop and ask only for these.** You decide everything else, and list it in the report.
-1. **Outside the yes:** a real credential in the code; an excluded file removed; a dependency or any other download (`npx`, `pip`, `brew`), an account, a key or a paid service that the page does not name.
+1. **Outside the yes:** a real credential in the code (look at each `possible credential` that `prepare` names before you go on); an excluded file removed; a dependency or any other download (`npx`, `pip`, `brew`), an account, a key or a paid service that the page does not name.
 2. **The plan must change:** the goal, what counts as done, or a choice about the product or the architecture that neither the page nor evidence settles.
 3. **No progress:** a finding is still open after two repairs; a high finding would need a fourth round; the checks cannot be made to pass.
 4. **No way back, or outward:** deleting data, changing a database other than the run's own, merging, pushing, publishing, sending a message, spending money.
@@ -134,7 +134,7 @@ To stop, write the state, then end the turn with what happened and one question.
    - Add `--file PATH` (repeatable) only for files Ethan names. If the question needs others, name them and ask him first.
    - A path counts from the project's root. `--at COMMIT` takes the files from that commit, HEAD by default. `--set` works as for review.
    - `--web` makes it research, when Ethan asks for a search or the answer lies on the web: Codex searches and opens pages, with up to three sub-agents; Gemini searches Google and opens nothing. It takes no project file. The question must be in public terms, with no code, path, name or data of the project: if his words are not, show him yours and ask. `--mcp URL` adds an MCP server that he names, for Codex.
-   - `--skill FOLDER` sends a skill that he names, all its files as they are on disk, to both members; one inside the project, or in another copy of it (a worktree or a clone, which the helper does not notice), cannot go with `--web`. `--skill NAME` calls one of Codex's own. `--facts FILE` sends what you checked yourself, each fact with its source, from a file under `~/.trio/projects/<project>/`.
+   - `--skill FOLDER` sends a skill that he names, all its files as they are on disk, to both members; one inside the project, or in another copy of it (a worktree or a clone, which the helper does not notice), cannot go with `--web`. `--skill NAME` calls one of Codex's own. `--facts` sends what you checked yourself, each fact with its source: `~/.trio/projects/<project>/facts.md`.
    - A question that needs the web and the code takes two calls: research first, then the question with its files and your facts.
    - Stops, approval and running are as for review (steps 1 to 3 there). Ethan's question, with the files he named, approves exactly that scope.
 2. **Your own answer, blind.** While it runs, answer the question yourself, with reasons and file:line where it helps. Save it as `claude-pass.md` in the run folder, starting with a line with the commit's short hash, before you open any member's answer.
