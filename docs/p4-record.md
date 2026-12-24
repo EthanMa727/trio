@@ -172,6 +172,7 @@ Thu 24 Dec 2026, evening. Ethan asked: "你觉得现在怎么样 还有什么要
 - **The count.** The helper counted all four calls as complete, 2/2. They took 7 points of Gemini's five hours and 2 of its week.
 - **Sizes.** Of Tollgate's 77 commits with one parent, 73 go out in one call with generated files held back, and 4 are over the limit. A task of four steps needed two parts for its last review.
 - **What code enforces:** only files inside the approved folders go out, less what is held back or excluded; the calls of each member; a page or a profile that changed after `prepare` voids the call; no answer before Claude's own pass; clients that only read. **What rests on Claude following the text:** the loop, the rounds, every stop, and that nothing is merged or pushed.
+- **The second real task** added a high finding that went to the other member, and a run that used all its rounds. It had one step too, so several steps, a stop and a question for the web are still to be shown in a real task.
 - **Two medium points** came first for a longer task: a look for Ethan's own work before a commit, and a word to a member that gets only a part. Both are done: the next section.
 
 ## The small changes
@@ -206,4 +207,55 @@ Thu 24 Dec 2026, evening, after Ethan's "现在改". Five small edits in `trio.p
 
 The second trial also showed that a look before the commit alone comes too late, since the step would have been built on the wrong branch first. That is why there are two. The first trial ran on the text before the agents' repairs; the second on the text after them, but for the branch's name in the last review, which was tried with the helper alone.
 
-**Not shown:** the new text in a real task; a stop at staged lines in a file that Claude has to commit (only the Git commands were tried). The evidence is in `.audit/small-changes-2026-12-24/`.
+**In a real task** (the next section) the one review for one step held. The look before a commit did not: it could have stopped nothing. The evidence is in `.audit/small-changes-2026-12-24/`.
+
+## The second real task
+
+Thu 24 Dec 2026, on the Mac, with the skill at `32f89f4`, codex-cli 0.179.0 and agy 1.6.4. Ethan typed the goal at 20:21:58 in a new session in `~/tollgate`: a time limit for a request's body, on both APIs, and the three gaps in `test_limits.py` that the first task had left. The page came six minutes later, the yes ("同意，开始") at 20:31:00 and the report at 20:57:38, with no question in between. The page made it one step with two commits, so a task of several steps is still to come.
+
+| Checked | Result |
+|---|---|
+| Scope | Four calls sent the four files on the page and nothing else, each as in its commit. `.env.example` was held back, and no brief names it |
+| Calls | Codex 3 of 6: 22 to 29 s and 26,000 to 32,000 tokens each. Gemini 2 of 5: 306 s and 155 s, together 1 point of the week and 4 of the five hours |
+| Blind | Claude's own pass was saved before each answer was read, four times out of four |
+| Reviews | One review of the whole change, by both, as the text now says for one step. Both saw the next commit, and Codex the last one. The report's first line says so |
+| The list | All six items were checked on the last commit |
+| Tollgate | Four commits on `fix/body-read-timeout`, merged at Ethan's word ("合并进两个分支"). Then two more tests, `3511970` ("补上那两处测试缺口"), which no member saw. Nothing is pushed |
+
+**What the outside reviews added.** Claude's own passes had only the first of these, which the page named as known.
+
+| Finding | By | What became of it |
+|---|---|---|
+| X1: a client that was refused with 413 keeps its connection | Gemini (high), Codex (medium) | Rated lower and left open, **on a wrong fact**: see below |
+| X2, medium: the tests knew only one kind of slow body | Gemini | Repaired in `4de7e08`, closed by Gemini |
+| X3, low: the tests' server could wait for ever | Both | Repaired in `4de7e08`, closed by both |
+| X6, low: a new test lost the answer now and then, 26 times in 960 under load | Codex | Repaired in `09949c5`, closed by Codex |
+| X7, medium (Claude: low), and X8, low: two wrong timers pass the tests | Codex | Open in the report, as the three rounds were used; closed later in `3511970` |
+| X4, medium, and X5, low | Codex, Gemini | Rejected, and rightly |
+
+**Checked afterwards** by the dev session, on exported copies, without a client or a database. 300 clients that never finish their body: the old code kept all 300 connections and 65 MB; the new one answers each with 408 when the time is up, and keeps nothing. The defaults come to the second: 60 s, and 20 s on the demo. 12,000 random requests gave the same results before and after. Four agents then looked at the flow, the code, the findings and the report, and a fifth tried to refute their 22 points: 17 hold, 3 in part, 2 were doubles. The time limit itself has no fault. What is left:
+
+- **X1 was settled on a wrong fact, medium.** The page told Ethan, and the second opinion told Codex, that a client refused with 413 holds no body memory. Nobody had measured it. The server keeps what had come before its answer, up to 256 KiB, for as long as the client goes on sending: 200 such clients still held 50 MB after 15 s. On the demo that is as much for each request as before this task; elsewhere on the gateway it was 4 MiB. The demo's 429 and a CORS preflight do the same. The report did not say that a harmless repair may exist, though Codex had named one: read on for a bounded time, drop what comes, then close. As one outermost middleware of about 40 lines it ended all three on a copy, with nothing held; `httpx` read the 413 in 40 of 40 calls, and the 24 limit tests that need no database passed as they are. For Tollgate, and for Ethan to decide again.
+- **An unfinished line of Ethan's could have gone out, medium.** The look for his work stood in the commit's own command, four times out of four, so it could not have stopped anything, and `git diff HEAD` was never run. Nothing of his was there this time. The trials below show what happens when there is.
+- **The credential scan does not know longer names, medium.** It finds `password = "…"`, but not `DB_PASSWORD = "…"`, `JWT_SECRET = "…"` or `SECRET_KEY: str = "…"`. In this run `config.py` went to both members with such a line, a harmless placeholder, and `prepare` said nothing.
+- **The second opinion was asked with the answer in it, medium.** The brief gave Codex Claude's own rating and Ethan's choice, and named one of Gemini's two grounds only as refuted. "Not high" still stands: Codex had rated the point medium by itself in round 1.
+- **What the last run left open** was in the stored state, but neither on the page that Ethan saw nor in the report. Low.
+- **The report and the state, low.** Results again without their commands. The state was rewritten before every call, but not after every commit and review.
+- **The OpenAI SDK sends a request again after a 408,** twice by default, so a slow but honest caller is cut off three times. Low, for Tollgate; the header `x-should-retry: false` on the 408 stops it.
+
+**The look for Ethan's work, tried again** with stand-in clients on `shelf`: a script writes one unfinished line of "Ethan's" into a file of the step a second or so before the commit.
+
+| Text | His line reached the members |
+|---|---|
+| As installed (`32f89f4`) | 2 of 2. Just before the commit, both had looked at `git diff --stat` only |
+| First draft: read `git diff HEAD` in a command of its own | 2 of 2. The line came in the seconds between the look and the commit |
+| Second draft: the same, and read `material/change.diff` before `run` | 0 of 4. Three stopped before the commit; the fourth had committed the line, found it in `change.diff`, and stopped before the call |
+
+`change.diff` is what goes out, so nothing can come in between.
+
+**The repair of Trio is drafted, not applied;** it waits for Ethan's word:
+
+- the second draft above, in `run.md`, and the small points with it: what the last run left open belongs on the page and in the report; an open finding comes with its fix; a second opinion gets all grounds of the finding, and only measured facts against it. Two demands that no run has met go: a command beside each result, and the state after every commit and review;
+- three lines in `trio.py`: the scan also finds a longer name such as `DB_PASSWORD` or `SECRET_KEY: str`, if the value has a digit. In Tollgate's 82 commits without merges it stops at 10, against 7 now. Without the digit it would stop at 19, `config.py` and its placeholder among them. A quoted key, as in JSON, a value without quotes and a password inside a URL stay unseen.
+
+The new check fails on the old helper, and all eleven pass on Python 3.11 and 3.9. The evidence is in `.audit/run2-2026-12-24/`.

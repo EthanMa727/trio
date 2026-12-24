@@ -18,10 +18,10 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 | P1 | `/trio` (team) and `/trio review` (one commit), on the Mac | § P1 acceptance, then Codex's independent audit | Done: the Mac pilot passed on Tue 22 Dec. In use since; four Tollgate commits reviewed |
 | P2 | A Windows smoke test first, then `ask` | The same review runs on native Windows, or the gap stays visible | `ask` is built, and tried on synthetic material only. Nothing has run on Windows |
 | P3 | One writer in a worktree, under the P07 rules (review the final commit, never by its writer, stale evidence voids approval) | Stale evidence never permits a merge | Paused by Ethan, Mon 21 Dec, and again Tue 22 Dec |
-| P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules | `/trio run` is built, tried on a synthetic project, and repaired after Codex's re-review. The first real task passed on Thu 24 Dec, in Tollgate (`p4-record.md`). More of them are next. `discuss` and the comparable runs are not started |
+| P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules | `/trio run` is built, tried on a synthetic project, and repaired after Codex's re-review. Two real tasks passed on Thu 24 Dec, both in Tollgate and of one step (`p4-record.md`). More of them are next. `discuss` and the comparable runs are not started |
 
 **What is left, in this order:**
-1. More real tasks with `/trio run` on the Mac, in two projects. One is done, in Tollgate; what it and the synthetic project have shown, wish by wish, is in `p4-record.md` § How ready it is. The small changes that a longer task needed are made (§ Decisions). Next, a task of several steps. Each open finding (§ Deferred) comes back at its trigger.
+1. More real tasks with `/trio run` on the Mac, in two projects. Two are done, in Tollgate, each of one step; what they and the synthetic project have shown, wish by wish, is in `p4-record.md` § How ready it is. The second showed three medium points (`p4-record.md` § The second real task): two are of Trio and come before the next task, and one is of Tollgate. Next, a task of several steps, with a question for the web. Each open finding (§ Deferred) comes back at its trigger.
 2. Windows: A20, CN-09, A25 and profile-13, another way to narrow what the clients read there (`windows.md`), then the same review.
 3. `discuss`, and the comparable runs. P3 only if Ethan takes it up again.
 
@@ -192,7 +192,7 @@ A missing required review is never reported as a full review.
 | Before a project of about 5,000 files | scope-9: Git stops looking for edited copies of excluded files |
 | Before Windows | A20, CN-09, A25, and profile-13 |
 | Before a data folder other than `~/.trio` is used (`TRIO_HOME`) | D15 (Codex's follow-up, medium; not verified here): characters such as `[1]` in its name can match a folder beside it when old runs are deleted |
-| When a real case shows it | A21, A24, A26, N3, scope-8, CN-07; a skill file called `skill.md`; both members with only their last-review calls left; a pre-commit hook that reformats, after which `git commit -- FILES` leaves the old text staged; a commit that Ethan makes himself on the run's branch, which no member sees in a run of one step; a range that stops for nothing, because it merged a branch older than BASE that still had an excluded file |
+| When a real case shows it | A21, A24, A26, N3, scope-8, CN-07; a skill file called `skill.md`; both members with only their last-review calls left; a pre-commit hook that reformats, after which `git commit -- FILES` leaves the old text staged; a commit that Ethan makes himself on the run's branch, which no member sees in a run of one step; a range that stops for nothing, because it merged a branch older than BASE that still had an excluded file; a credential that the scan does not see: a quoted key, as in JSON, a value without quotes, a password inside a URL |
 
 ## Clients
 
