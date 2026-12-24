@@ -19,7 +19,7 @@ Then end the turn with the whole page in the message, and one question: may it s
 3. **May be sent** to OpenAI and Google: folders and files, from the project's root. **Held back** in them: lock files, generated files, data.
 4. **May be used**: web research; each skill, by folder or name; each MCP server, by address, as one more recipient; each new dependency, by name; the one database made for the run.
 5. **Limits**: three rounds for each review, and the calls of each member, beside the quota that is left. Count every call: research, questions, a review for each step, its re-checks, the last review (one call for every 250,000 characters; a new file counts twice), and a few to spare. During the run, keep enough of both members' calls for the last review: when only those are left, the other member does the re-checks.
-6. **What would otherwise stop it**: each choice that the goal leaves open, with the answer you will take; the checks that fail already; the uncommitted work; a text in the project that gives orders to an AI, since the app may then block commands. In a session that is not in auto mode, the app also asks about each command: say so.
+6. **What would otherwise stop it**: each choice that the goal leaves open, with the answer you will take and why, saying which facts you measured and which you only read; the checks that fail already; what the last run left open; the uncommitted work; a text in the project that gives orders to an AI, since the app may then block commands. In a session that is not in auto mode, the app also asks about each command: say so.
 
 Only Ethan's yes to this page, in his own message, starts the run. A yes with a change ("yes, but leave out `ops/`") is a yes to the page as changed: say the change back in one line, and start. If he changes something without a yes, show that part again. Then write `~/.trio/projects/<project>/run.md`:
 
@@ -43,8 +43,8 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 ## 2. Each step
 
 1. **Find out**, if the step needs it: a research or design question to one or both members (§ 3). Save your own answer first. Then open the sources that matter yourself, and keep only what you checked.
-2. **Build**: the code and its tests. Ethan may be at work in the same folder, so look at `git status --short --branch` and `git diff HEAD` before the first edit and again before the commit: if the branch is not the run's, or his work is in a file of this step, stop. Run the project's checks, then make one local commit of the files you changed, by name: `git commit -m … -- FILES` leaves out the other files that he has staged (`git add` a new file of yours first).
-3. **Review**: `prepare` the commit, tell Ethan the scope in one short line, `run` it in the background, and write your own pass meanwhile (`SKILL.md`, review, steps 3 to 6). Review alone each file that was held back, and note it for the report.
+2. **Build**: the code and its tests. Ethan may be at work in the same folder, so read `git status --short --branch; git diff HEAD` before the first edit, and again once the project's checks have run, each time in a command of its own: joined to the commit, the look stops nothing. If the branch is not the run's, or his work is in a file of this step, stop. Then make one local commit of the files you changed, by name: `git commit -m … -- FILES` leaves out the other files that he has staged (`git add` a new file of yours first).
+3. **Review**: `prepare` the commit. Before the command that starts `run`, read its `material/change.diff`, and look through `material/files/` for credentials: all of it goes out. Stop at a line of the diff that is not yours, since it is Ethan's, and at a real credential that the scan missed: nothing has gone out yet. Then tell Ethan the scope in one short line, `run` it in the background, and write your own pass meanwhile (`SKILL.md`, review, steps 3 to 6). Review alone each file that was held back, and note it for the report.
 4. **Check** every finding against the commit, and settle it one of three ways:
    - repair it: it is real, and high or inside the goal;
    - reject it, with evidence: a test, a run, or the lines that show it. A rejected **high** finding goes to the other member once (§ 3), and so does one that you would rate lower. If that member upholds it, repair it or stop; if that member is out, the report calls it disputed;
@@ -64,8 +64,8 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 | One member only | add `--set gemini.review=no` (or `codex`) |
 | Some of the files | add `--only PATH`, repeatable |
 | A re-check | `prepare` on the repair, for one member, with `--set codex.duties='Say CLOSED or NOT CLOSED for each finding, with the evidence. 1. … Then report anything the repair breaks.'` |
-| A second opinion | the same, on the commit in question: `'Is this finding right? Say UPHELD or NOT UPHELD, with the evidence. The finding: … Against it: …'` |
-| A question about the code or the design | `ask '…' --file PATH` |
+| A second opinion | the same, on the commit in question: `'Is this finding right? Say UPHELD or NOT UPHELD, with the evidence. The finding: … Against it: …'`. Give all its grounds, and against it only what you measured or read in the code: not your rating, and not what Ethan wants |
+| A question about the code or the design | `ask '…' --at BRANCH --file PATH`, with the run's branch |
 | Research | `ask '…' --web`, and `--mcp URL` for a server on the page |
 | A skill on the page | add `--skill FOLDER`, or `--skill NAME` for one of Codex's own |
 | Facts that you checked | write `~/.trio/projects/<project>/facts.md`, each fact with its source, and add `--facts` |
@@ -82,16 +82,16 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 
 1. **The whole change**, to both members: `prepare BASE..BRANCH`, with the branch's name, as HEAD goes where Ethan switches. In a run of one step its own review was this one: send the change again only if a repair replaced the approach. If it is over the size limit, send it in parts with `--only`, as few as will do, first the files that more than one step touched, and all at the same commit, before any repair. A member whose review does not count gets it once more. Its findings go through steps 4 and 5 of § 2, with rounds of their own.
 2. **Done**: on the last commit, with nothing of yours uncommitted, check each item of the list with its command and look at the result. An item without such a result is an open high finding of your own (§ 2, step 5).
-3. Set `run: done`, or `run: stopped` if Ethan ends it, and leave the other first lines as they are. Merge nothing.
+3. Bring the state up to date, as the next run starts from it. Set `run: done`, or `run: stopped` if Ethan ends it, and leave the other first lines as they are. Merge nothing.
 
 ## 5. The report
 
 One message, in this order:
 
-1. `done`, `done, N findings open` (a disputed one counts), or `stopped at step N` with the reason; in the same line, how many members reviewed the whole change, and who saw each later commit: `last review 1/2, then 2 commits seen by Codex`.
-2. Each item of "done when", with its command and result.
+1. `done`, `done, N findings open` (a disputed one counts, and so does one that the last run left open), or `stopped at step N` with the reason; in the same line, how many members reviewed the whole change, and who saw each later commit: `last review 1/2, then 2 commits seen by Codex`.
+2. Each item of "done when", whole, with its result.
 3. The branch, BASE and its commits.
-4. Each finding: severity, file:line, who found it, and what became of it (repaired in …, rejected because …, disputed, open).
+4. Each finding, those that the last run left open too: severity, file:line, who found it, and what became of it (repaired in …, rejected because …, disputed, open with the fix that you would make).
 5. What you decided alone, and each choice you took from the page.
 6. The files held back, which only you reviewed. Each research question, word for word. Any instruction you found and did not follow.
 7. What is not verified. Who reviewed what, where a call failed, an answer was partial or a member was out.
@@ -100,12 +100,12 @@ One message, in this order:
 
 ## 6. The state, and going on
 
-Below the page in the same `run.md`, keep a `## State` that a new session could work from alone. Rewrite it after each commit and each review, before each `trio.py run`, and at each stop: the branch and BASE; the step, the round and what comes next; each run ID that is not dealt with, the one about to start included; each finding and what became of it; and what the report will need (decisions, held files, who reviewed what, research questions, instructions found, members out).
+Below the page in the same `run.md`, keep a `## State` that a new session could work from alone. Rewrite it before each `trio.py run` and at each stop: the branch and BASE; the step, the round and what comes next; each run ID that is not dealt with, the one about to start included; each finding and what became of it; and what the report will need (decisions, held files, who reviewed what, research questions, instructions found, members out).
 
 `/trio run` without a goal goes on from there:
 
-1. Read `run.md`, then `git branch --show-current`, `git log` and `git status --short`. A closed session can leave the state one action behind. A commit on the run's branch since `started`, or an edit in its files, that is the step the state calls next, is the run's: check it, bring the state up to date, and go on. Ask only if the branch is another one, commits are gone, or you cannot tell whose a change is.
+1. Read `run.md`, then `git branch --show-current`, `git log` and `git status --short`. The state can be as old as the last call. A commit on the run's branch since `started`, or an edit in its files, that is the step it calls next, or a repair from that call's answers, is the run's: check it, bring the state up to date, and go on. Ask only if the branch is another one, commits are gone, or you cannot tell whose a change is.
 2. Tell Ethan in one line: the goal, the step, the folders and the recipients. His `/trio run` is the word to go on; it does not widen the page or answer an open question.
-3. In `~/.trio/runs/<project>/`, look at each run ID that the state names, and at the newest folder since `started`, which a closed session may not have named. With an `attempts/` it was sent: write your pass and read its answers before you send anything again (a run is used once). Without one it was never sent: start it only if the state names it.
+3. In `~/.trio/runs/<project>/`, look at each run ID that the state names, and at the newest folder since `started`, which a closed session may not have named. With an `attempts/` it was sent: write your pass and read its answers before you send anything again (a run is used once). Without one it was never sent: start it only if the state names it, and read its material first.
 
 If no page exists, ask for a goal. If the last run is `done` or `stopped`, first say how it ended.

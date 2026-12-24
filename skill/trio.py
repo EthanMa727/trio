@@ -25,7 +25,9 @@ NEVER = [".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_*", "*secret*", "*cred
 CRED = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), ("AWS key", r"\bAKIA[0-9A-Z]{16}\b"),
         ("GitHub token", r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,})"), ("API key", r"\bsk-[\w-]{20,}"),
         ("Slack token", r"\bxox[abprs]-[\w-]{10,}"), ("Google key", r"\bAIza[\w-]{35}"),
-        ("assigned secret", r"(?i)\b(?:password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*['\"][^'\"\s]{8,}['\"]")]
+        # Behind a longer name, such as DB_PASSWORD, the value needs a digit: DEV_SECRET = "dev-only-change-me" is no secret.
+        ("assigned secret", r"(?i)(?:\bNAME\bIS|NAME(?:_?(?:access_?)?key)?IS(?=[^'\"\s]*\d))[^'\"\s]{8,}['\"]"
+         .replace("NAME", "(?:password|passwd|secret|api[_-]?key|token)").replace("IS", r"\s*(?::[\w\s.\[\]|]*=|[:=])\s*['\"]"))]
 FAILS = [("usage limit", r"usage limit|quota|rate.?limit|\b429\b|exhausted"), ("not logged in", r"not logged in|log ?in "
          r"again|unauthori[sz]ed|\b401\b"), ("bad model", r"(?:invalid|unknown|unsupported) model|model\b.{0,80}\b(?:not "
          r"supported|not recognized|not found)")]
@@ -540,9 +542,9 @@ def make_run(kind, a, pid, source, top, t, run, pats, items, held, fields, head)
     if run:
         print("calls, this one included: %s · held back by the page: %s" % (calls, ", ".join(run["hold"]) or "nothing"))
     print("material %s\nnext: %s" % (os.path.join(d, "material"), (
-          "for a step of the run, whose yes covers this scope, trio.py run %s; a /trio review or ask that Ethan types "
-          "meanwhile needs its own yes" if run else "if Ethan named this scope, repeat it to him in one short line, then "
-          "trio.py run %s; if not, end the turn with the whole scope and a question") % rid))
+          "for a step of the run, whose yes covers this scope, read its material, and only then trio.py run %s; a /trio "
+          "review or ask that Ethan types meanwhile needs its own yes" if run else "if Ethan named this scope, repeat it to "
+          "him in one short line, then trio.py run %s; if not, end the turn with the whole scope and a question") % rid))
 
 
 def rundir(rid):

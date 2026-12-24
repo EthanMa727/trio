@@ -40,7 +40,7 @@ Ethan approves one page; then you work through it to the end. Read `run.md` besi
 2. **The plan must change:** the goal, what counts as done, or a choice about the product or the architecture that neither the page nor evidence settles.
 3. **No progress:** a finding is still open after two repairs; a high finding would need a fourth round; the other member upholds a high finding that you still reject; the checks cannot be made to pass.
 4. **No way back, or outward:** deleting data, changing a database other than the run's own, merging, pushing, publishing, sending a message, spending money.
-5. **No way on:** both members are out; the branch is not the run's, or Ethan's own work is in a file that you must commit; or the app blocks a command that the step needs. Look for no way round a block: say what the command does, and what it would send.
+5. **No way on:** both members are out; the branch is not the run's, or Ethan's own work is in a file that you must commit, or in a commit of yours; or the app blocks a command that the step needs. Look for no way round a block: say what the command does, and what it would send.
 
 To stop, write the state, then end the turn with what happened and one question. The project's own rules win where they are stricter.
 

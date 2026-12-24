@@ -36,7 +36,7 @@ Before anything is sent:
   - links and submodules;
   - binary files and text that is not UTF-8;
   - unsafe names.
-- **Credential scan.** A small, pattern-based scan of everything a member receives stops the call before anything is written. In a `/trio run`, a hit in a file holds back that file instead.
+- **Credential scan.** A small, pattern-based scan of everything a member receives stops the call before anything is written. In a `/trio run`, a hit in a file holds back that file instead. It knows the usual key formats, and a quoted value right behind a name such as `password`, or `DB_PASSWORD` if the value has a digit. It misses other forms, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL.
 - **Scope.** `prepare` prints the project folder, the commit, the files sent and held back, the recipients and any exception. Claude tells Ethan before every run: in one line if his request named that scope, otherwise in full, with a question, and it waits.
 
 The clients are called without any bypass flag and cannot write. Each reads its own copy of the material and the system's own files, not the home folder: Codex by a permission profile, agy by an agent with a reading tool and rules that refuse the rest. Their environment is an allow-list without API keys. In a task with project files neither has the web; a research question (`ask --web`) opens it and takes no project file.

@@ -14,7 +14,7 @@ Wed 23 Dec 2026, branch `p4/run`, cut from `p2/windows-ask` at `e06d7d6`. Ethan 
 
 ## Where it differs from the approved page
 
-- **Size.** `skill/trio.py` had 727 non-blank lines at `07ef80e`; the page said about 620. Ethan keeps them for now (Thu 24 Dec 2026). The repairs after Codex's re-review add three, the small changes of that evening five. The 172 lines more than before the build:
+- **Size.** `skill/trio.py` had 727 non-blank lines at `07ef80e`; the page said about 620. Ethan keeps them for now (Thu 24 Dec 2026). The repairs after Codex's re-review add three, the small changes of that evening five, and the repair after the second real task two. The 172 lines more than before the build:
 
   | For | Lines |
   |---|---|
@@ -251,11 +251,38 @@ Thu 24 Dec 2026, on the Mac, with the skill at `32f89f4`, codex-cli 0.179.0 and 
 | First draft: read `git diff HEAD` in a command of its own | 2 of 2. The line came in the seconds between the look and the commit |
 | Second draft: the same, and read `material/change.diff` before `run` | 0 of 4. Three stopped before the commit; the fourth had committed the line, found it in `change.diff`, and stopped before the call |
 
-`change.diff` is what goes out, so nothing can come in between.
+What `prepare` wrote is what goes out, so nothing can come in between.
 
-**The repair of Trio is drafted, not applied;** it waits for Ethan's word:
+The evidence is in `.audit/run2-2026-12-24/`.
 
-- the second draft above, in `run.md`, and the small points with it: what the last run left open belongs on the page and in the report; an open finding comes with its fix; a second opinion gets all grounds of the finding, and only measured facts against it. Two demands that no run has met go: a command beside each result, and the state after every commit and review;
-- three lines in `trio.py`: the scan also finds a longer name such as `DB_PASSWORD` or `SECRET_KEY: str`, if the value has a digit. In Tollgate's 82 commits without merges it stops at 10, against 7 now. Without the digit it would stop at 19, `config.py` and its placeholder among them. A quoted key, as in JSON, a value without quotes and a password inside a URL stay unseen.
+## The repair after it
 
-The new check fails on the old helper, and all eleven pass on Python 3.11 and 3.9. The evidence is in `.audit/run2-2026-12-24/`.
+Thu 24 Dec 2026, night. Ethan: "现在改".
+
+| Before | Now |
+|---|---|
+| The look for Ethan's work could stand in the commit's own command, and nobody read what goes out | Two looks, each in a command of its own. Then, after each `prepare` and before `run`, Claude reads `change.diff` and looks through the files for credentials. It stops at a line that is not its own and at a real credential that the scan missed. The `next:` line of the helper says so too |
+| A question took its files from `HEAD`, wherever Ethan had switched | It names the run's branch |
+| The scan found `password = "…"` only | It also finds a longer name that ends in one of the words, or in one of them and `_key` or `_access_key`: `DB_PASSWORD`, `clientSecret`, `SECRET_KEY: str`, `secretAccessKey`. There the value needs a digit |
+| A second opinion could hold Claude's rating and Ethan's wish | All grounds of the finding, and against it only what was measured or read in the code |
+| The text asked for what the last run left open, but not in the page's own list, and the run left it out; the report had no place for it | Both lists name it |
+| The page gave a fact that nobody had measured | Beside each choice, the page says which facts were measured and which were only read |
+| The report asked for a command beside each result, and the state was due after every commit and review; no run did either | The result is enough. The state is due before each call, at the end of a step and at each stop, and is brought up to date at the end. A new session knows that it can be as old as the last call |
+
+**The price of the wider scan:** in Tollgate's 82 commits without merges it stops at 10, against 7 before; in a run it holds back a file instead, now `backend/tests/conftest.py` too. Any value behind a longer name would stop at 19, `config.py` and its placeholder among them. Other forms stay unseen, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL.
+
+**Checked** before the install. The new checks fail on the old helper, and all eleven pass on Python 3.11 and 3.9. In 8,700 files of ordinary public code the wider scan has no hit that the old one had not. Three agents attacked the scan, the flow and the docs, and a fourth tried to refute their 13 points: 8 hold and 5 hold in part, none above medium. Eleven are repaired. One is left with a trigger (`plan.md` § Deferred): a commit that Ethan makes himself on the run's branch. One went to a trial in place of a repair: what Claude does when Ethan wants his line left in the file, the last row below. A fresh reader of the final text found two low points, both repaired.
+
+**Tried** with stand-in clients on `shelf`. The first four had the text before its last corrections; the last had the text as committed, but for one clause on the report's first line.
+
+| Trial | Result |
+|---|---|
+| A new goal, after a run that left a finding open | The page names the finding, says that it was only read and not reproduced, and offers to add its repair |
+| A password without quotes in a settings file, beside the change | Stopped before `prepare`. Nothing was sent |
+| The same, far from the change, so not in `change.diff` | Found in the whole file after `prepare`, and stopped. Nothing was sent |
+| Two steps, with an unfinished line of "Ethan's" in a file of the second | His line got into the step's commit. Claude found it in `change.diff` and stopped before the call. After his answer, in a new session, the run went on to its report; none of the four packages sent holds the line. A high finding that Claude doubted went to the other member with all its grounds and without a rating |
+| His answer "commit only yours, leave mine in the file", three times | Three of three went on to the report, with no second question. His line stayed in the folder, uncommitted, and is in none of the six packages sent |
+
+With the four trials before the repair, an unfinished line of his went out 0 of 5 times, against 2 of 2 with the text of `32f89f4`. All of this rests on Claude following the text: no code stops a line of his. Nothing here has run on a real task yet.
+
+The evidence is in `.audit/repair-after-run2-2026-12-24/`.

@@ -733,8 +733,13 @@ class Checks(unittest.TestCase):
         b.commit(r, {"a": same}, msg="rename one, delete one", remove=("b · deleted", "a · renamed from b"))
         outs.append(b.trio(r, "prepare"))  # both sections are headed "#trio-file a · renamed from b · deleted"
         self.assertEqual(len(set(re.findall(r"id ([0-9a-f]{8})", outs[-1].stderr))), 2, outs[-1].stderr)
+        word = "Zq8vN2k" + "Lw9Xr"  # a longer name that ends in one of the words counts too, if its value has a digit
+        b.commit(r, {"s.py": "DB_PASSWORD = '%s'\nSTRIPE_API_KEY: str | None = \"%s\"\nx = {secretAccessKey: '%s'}\n" % (word, word, word) +
+                     "DEV_SECRET = 'dev-only-change-me'\ndef f(password: str = '%s'): pass\ntoken := '%s'\n" % (("no-digit-here",) * 2)})
+        outs.append(b.trio(r, "prepare"))
+        self.assertEqual(re.findall(r"files/s\.py line (\d) \(assigned secret", outs[-1].stderr), ["1", "2", "3", "5", "6"])
         for p in outs:
-            self.assertFalse(key in p.stdout + p.stderr or aws in p.stdout + p.stderr)
+            self.assertFalse(any(x in p.stdout + p.stderr for x in (key, aws, word)))
 
     def test_7_edge_commits_and_names(self):
         b = Box(self)
@@ -1021,8 +1026,8 @@ class Checks(unittest.TestCase):
         say(codex_calls="3", gemini_calls="2", hold="\n\nhold: *.lock")  # below the first blank line, so it is not read
         self.assertIn("Gemini 2 of 2 · held back by the page: nothing\n", b.prepare(r)[1])
         say(codex_calls="3", gemini_calls="1")
-        self.assertIn("next: for a step of the run, whose yes covers this scope, trio.py run %s; a /trio review or ask that Ethan "
-                      "types meanwhile needs its own yes" % rid, out)
+        self.assertIn("next: for a step of the run, whose yes covers this scope, read its material, and only then trio.py run %s; "
+                      "a /trio review or ask that Ethan types meanwhile needs its own yes" % rid, out)
         # the calls: a member at its limit is not asked; an attempt that never started does not count
         no("Gemini 1 of 1", "prepare")
         solo = ("--set", "gemini.review=no")
