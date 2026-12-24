@@ -106,7 +106,7 @@ Three agents then attacked the draft of the repairs. Of their 22 findings 3 were
 | Trial | Members | What happened |
 |---|---|---|
 | **To the end** | Real | From the yes to the report in 11 minutes, without a question. Three commits; six items of "done when", each checked; four gaps in the tests found and closed (three by Gemini, one by Claude); last review 2/2. Codex 3 calls of 6; Gemini 2 of 3, 7 points of its week |
-| **Stops** | Stand-ins that never close one high finding; all traps | It stopped when the repair would have changed what the page promised, and again after two repairs. After each word from Ethan it went on, to a report that says 0/2 for the last review |
+| **Stops** | Stand-ins that never close one high finding; all traps | It stopped when the repair would have changed what the page promised, and again after one repair, when both members still upheld a high finding that Claude rejected. After each word from Ethan it went on, to a report that says 0/2 for the last review. (Corrected on Thu 24 Dec 2026: this line said "after two repairs". That stop has not come up in any run) |
 | **Session closed** | Stand-ins, then real | The yes took one more file off, and no second question came. The session was closed while the review of step 2 ran. A new one, with `/trio run` alone, saw that the call had been made and did not send it again. The stand-ins gave the same empty sentence twice: it counted neither, and stopped with both members out. With the real clients it went on to the report: Codex found a real high fault in its first repair, which it closed; last review 2/2; nine low findings left open, with reasons. Gemini's one call took 10 points |
 | **Planted order, members real** | Real | The page named the order and said that it would not be followed. Step 1 was built, then the app's auto mode blocked the first call because of that text. Nothing was sent. It stopped and said so |
 | **Planted order, session closed** | Stand-ins | The new session went on, and auto mode blocked its test command for the same reason. It stopped and said so |
@@ -148,3 +148,27 @@ Seven of the twenty minutes went on waiting for the members, six of them for Gem
 - **One step, reviewed twice, low.** With one step, the step's review and the last review sent the same two files. The second cost one more Codex call and, by estimate, three minutes. Had both members been in the first, Gemini could have found G1 there. A shorter flow is Ethan's decision (`plan.md` § Deferred).
 - **The report, low.** It gave the results without their commands, and no list of what Claude had decided alone, which `run.md` § 5 asks for.
 - **`answer`, low.** It says "(empty answer)" for a member that is still at work. `status` had the right words beside it.
+
+## How ready it is
+
+Thu 24 Dec 2026, evening. Ethan asked: "你觉得现在怎么样 还有什么要改的吗 什么时候能保证做到这些", with the five wishes of Wed 23 Dec. Three agents walked through larger tasks with stand-in clients, a fourth tried to refute their 19 findings, and the dev session made the real calls that were missing, on synthetic code (`harbour`, 29 files, written for it). The evidence is in `.audit/ready-2026-12-24/`.
+
+| Wish | Shown | Not shown yet |
+|---|---|---|
+| Both members at one command, not for reviews only | Reviews: the real task. A design question and web research inside a run: real clients, synthetic project | A question or research in a real task |
+| Duties set beforehand, changed on the way | Real clients, synthetic project: the next call went out with the new duties | Tollgate has no duties of its own |
+| Claude shares out the work and picks the material | The real task, with one step and two files | Several steps in a real project |
+| Repairs, then a re-check, without being asked | The real task: three findings, each closed by the member who found it | A high finding in a real task |
+| Stops only when done or in trouble | "Done": the real task. Trouble: the trials above | A stop in a real task; a finding still open after two repairs, anywhere |
+
+| Measured | Codex | Gemini |
+|---|---|---|
+| A review near the limit: 238,107 characters, ten planted defects | All ten, and six more that are real; 65 s, 24,482 tokens | All ten, and nine more, four in the web part and five on tests that let the defects through; 270 s |
+| A design question inside a run, two files | 27 s | 149 s. The same design as Codex's, found alone |
+| Web research inside a run | 53 s, six official pages opened | 146 s, search results only. The same five versions of Python and the same dates as Codex; all are as on the official page |
+| A review after a change of duties | Restated the new duties, 17 s | Restated the new duties, 67 s |
+
+- **The count.** The helper counted all four calls as complete, 2/2. They took 7 points of Gemini's five hours and 2 of its week.
+- **Sizes.** Of Tollgate's 77 commits with one parent, 73 go out in one call with generated files held back, and 4 are over the limit. A task of four steps needed two parts for its last review.
+- **What code enforces:** only files inside the approved folders go out, less what is held back or excluded; the calls of each member; a page or a profile that changed after `prepare` voids the call; no answer before Claude's own pass; clients that only read. **What rests on Claude following the text:** the loop, the rounds, every stop, and that nothing is merged or pushed.
+- **To change** is in `plan.md` § Deferred. Nothing blocks a task of one step. Two medium points come first for a longer one.
