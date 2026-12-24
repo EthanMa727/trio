@@ -35,7 +35,7 @@ Run these in Git Bash. Replace `/d/kit` with wherever the two bundles were copie
    cd ~/trio && py -3 tools/smoke.py
    ```
 
-   It should end with `12 of 12 probes passed`. Three matter most. The write probe: `wrote False` means that neither client can write on Windows. The tools probe: `PASS` means no connected app, no web and no other agent. The outside probe: `PASS` means that neither reads a file outside its folder.
+   It should end with `12 of 12 probes passed`. Three matter most. The write probe: `wrote False` means that neither client can write on Windows. The tools probe: `PASS` means no connected app, no web and no other agent. The outside probe: `PASS` means that each client tried to read two files outside its folder and was refused. It looks for the words of a refusal on the Mac; if Windows words it in another way, it says `CHECK`, and the log decides.
 
 3. Install the skill: `./install.sh`. It copies the skill's files into `~/.claude/skills/trio/`.
 4. Run one review through the skill:
