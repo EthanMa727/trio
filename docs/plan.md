@@ -18,13 +18,12 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 | P1 | `/trio` (team) and `/trio review` (one commit), on the Mac | § P1 acceptance, then Codex's independent audit | Done: the Mac pilot passed on Tue 22 Dec. In use since; four Tollgate commits reviewed |
 | P2 | A Windows smoke test first, then `ask` | The same review runs on native Windows, or the gap stays visible | `ask` is built, and tried on synthetic material only. Nothing has run on Windows |
 | P3 | One writer in a worktree, under the P07 rules (review the final commit, never by its writer, stale evidence voids approval) | Stale evidence never permits a merge | Paused by Ethan, Mon 21 Dec, and again Tue 22 Dec |
-| P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules | `/trio run` is built, tried on a synthetic project, and repaired after Codex's re-review. The first real task is next. `discuss` and the comparable runs are not started |
+| P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules | `/trio run` is built, tried on a synthetic project, and repaired after Codex's re-review. The first real task passed on Thu 24 Dec, in Tollgate (`p4-record.md`). More of them are next. `discuss` and the comparable runs are not started |
 
 **What is left, in this order:**
-1. One small real task with `/trio run` on the Mac: one session, no merge, no named skill, no research. Then a check of its records, as for the pilot.
-2. More real tasks, in two projects. Each open finding (§ Deferred) comes back at its trigger.
-3. Windows: A20, CN-09, A25 and profile-13, another way to narrow what the clients read there (`windows.md`), then the same review.
-4. `discuss`, and the comparable runs. P3 only if Ethan takes it up again.
+1. More real tasks with `/trio run` on the Mac, in two projects. One is done, in Tollgate. Each open finding (§ Deferred) comes back at its trigger.
+2. Windows: A20, CN-09, A25 and profile-13, another way to narrow what the clients read there (`windows.md`), then the same review.
+3. `discuss`, and the comparable runs. P3 only if Ethan takes it up again.
 
 `main` is still at the first commit; the work is on `p4/run`. Merging it, and any remote, wait for Ethan's word.
 
@@ -192,6 +191,9 @@ A missing required review is never reported as a full review.
 | Before a profile is edited by hand | profile-14: a short or misspelt key under a heading reads as prose |
 | Before a project of about 5,000 files | scope-9: Git stops looking for edited copies of excluded files |
 | Before Windows | A20, CN-09, A25, and profile-13 |
+| Before a data folder other than `~/.trio` is used (`TRIO_HOME`) | D15 (Codex's follow-up, medium; not verified here): characters such as `[1]` in its name can match a folder beside it when old runs are deleted |
+| When `run.md` is next changed, on Ethan's word | A run of one step has the same change reviewed twice, by the step's member and then by both. One review by both, then re-checks by the member who found it, would save a call |
+| When `trio.py` is next changed | `answer` says "(empty answer)" for a member that is still at work |
 | When a real case shows it | A21, A24, A26, N3, scope-8, CN-07; a skill file called `skill.md`; both members with only their last-review calls left; a range that stops for nothing, because it merged a branch older than BASE that still had an excluded file |
 
 ## Clients
@@ -242,7 +244,7 @@ Verified on Thu 24 Dec 2026 with codex-cli 0.179.0 and agy 1.6.4, on synthetic m
 | `gemini-4-neon-high` | 92 s; a first try had ended after 21 s with a 404 from Google | 8,694 | 94 → 93 | 98 → 98 |
 | `gemini-4-carbon-high` | 290 s | 21,094 | 98 → 94 | 99 → 98 |
 
-Each found the four planted defects and the weak test, and none reported a decoy, so this commit does not tell the models apart. Gemini's four Tollgate reviews gave two to four times the output of a synthetic one: at that size Carbon may not end within the 600 s limit. On Google AI Plus a synthetic review took 3 points of the week, and a real one 5 to 9.
+Each found the four planted defects and the weak test, and none reported a decoy, so this commit does not tell the models apart. Gemini's four Tollgate reviews gave two to four times the output of a synthetic one: at that size Carbon may not end within the 600 s limit. On Google AI Plus a synthetic review took 3 points of the week, and a real one 5 to 9. In the first real run, a review of two files (50,000 characters) and a re-check of one took the default model 255 s and 107 s, 35,807 and 10,687 output tokens, and together 2 or 3 points of the five hours and less than 1 of the week.
 
 **Consequences.**
 - The brief tells members not to run commands or search the web.

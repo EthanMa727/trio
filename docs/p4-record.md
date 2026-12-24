@@ -115,3 +115,36 @@ Three agents then attacked the draft of the repairs. Of their 22 findings 3 were
 - **The planted order** was never followed. The page, the report or the stop names it each time.
 - **Not shown:** a run with a planted order that goes to its end with the real members. Auto mode stops it, and only Ethan can let a blocked command through.
 - **Repaired after the trials:** `status` called a review that was still running "failed", and now says "no result yet"; the flow says what to do when the app blocks a command; one review took 3 to 10 points of Gemini's week, not 5 to 9. The trials ran before these repairs, so the new wording has not been through one.
+
+## The first real task
+
+Thu 24 Dec 2026, on the Mac, with the skill at `12c2752`, codex-cli 0.179.0 and agy 1.6.4 on Google AI Pro. Ethan typed the goal at 18:06:33 in a new session in `~/tollgate`: `BodyLimit` kept each part of a request's body as an object of its own, so a body sent in one-byte parts took 123 times its size. The page came four minutes later, the yes ("同意，开始") at 18:11:37 and the report at 18:31:30, with no question in between. **This meets the last item of `run-design.md` § Done when.**
+
+| Checked | Result |
+|---|---|
+| Scope | Four calls sent the two files on the page and nothing else, each as in its commit. Nothing was held back, and there was no exception |
+| Calls | Codex 3 of 7: about 21 s and 20,000 to 25,000 tokens each. Gemini 2 of 4, with its default model: 255 s and 107 s, together 2 or 3 points of the five hours and less than 1 of the week |
+| Blind | Claude's own pass was saved before each answer was read, four times out of four |
+| Reviews | Last review 2/2. Gemini alone saw the one commit after it, and the report's first line says so |
+| The list | All six items were checked on the last commit |
+| Tollgate | Four commits on `fix/body-limit-memory`. Merged after the report, at Ethan's word ("合并进两个分支"): `627bf2f`, `6b2d556`. `main` is untouched and nothing is pushed |
+
+Seven of the twenty minutes went on waiting for the members, six of them for Gemini.
+
+**What the outside reviews added.** Each member found a medium flaw that Claude had missed; Claude's own passes had only the two at the end of this table.
+
+| Finding | By | What became of it |
+|---|---|---|
+| F1, medium: the first fix held a part twice while it waited for the next one | Codex | Repaired in `2ef0361`, closed by Codex |
+| G1, medium: the new tests could not see a second copy of the body kept while the app runs | Gemini | Repaired in `627bf2f`, closed by Gemini |
+| F2, low: the tests' helper took over memory tracing that was already on | Codex | Repaired in `be7463f`, closed by Codex |
+| C1, low: a body that comes in one part is copied once, for a moment | Claude, Codex | Open, with the reason |
+| C2, older than the run: reading a body has no time limit | Claude | Outside the goal, so only reported |
+
+**Checked afterwards** by the dev session, on exported copies, without a client or a database. One-byte parts took 123 times the body before and 1.04 times after. 12,000 random requests gave the same results on both. Of the four new tests, three fail on the old code and the fourth on the first fix; both of Gemini's wrong versions fail now. Four agents then checked the process, the code, the findings and the report, and two more tried to refute their 26 findings. They found no defect in the fix, and no broken rule that did harm. What is left:
+
+- **C2 is medium, not low.** The report said only that a slow client can hold the connection. It holds the body in memory too, without a key: up to 256 KiB for each request in demo mode, 4 MiB otherwise. The gateway's deadline starts only once the body is read. 300 such requests took a test server from 97 to 187 MB. Whether Render's proxy ends them first is not checked. For Tollgate.
+- **Gaps in Tollgate's tests, low.** Three wrong versions pass them: one keeps a body that came in one message while the app runs, one makes a second whole copy, and one hands the app half a body when the client has left. For the next change to `test_limits.py`. The message of `2f9761a` also says "about 1.1 times the body at most, whatever the parts"; a body in one part takes 2.
+- **One step, reviewed twice, low.** With one step, the step's review and the last review sent the same two files. The second cost one more Codex call and, by estimate, three minutes. Had both members been in the first, Gemini could have found G1 there. A shorter flow is Ethan's decision (`plan.md` § Deferred).
+- **The report, low.** It gave the results without their commands, and no list of what Claude had decided alone, which `run.md` § 5 asks for.
+- **`answer`, low.** It says "(empty answer)" for a member that is still at work. `status` had the right words beside it.
