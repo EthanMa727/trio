@@ -10,7 +10,7 @@ Look first, and change nothing:
 - The project's own rules (`CLAUDE.md` and what it names), and enough of the code to plan.
 - `git status --short`. Uncommitted work is Ethan's: the page asks him to commit or move it first.
 - The project's checks, once, to know what fails already.
-- `agy usage`, for what is left of Gemini's week. One review of a small change has taken 3 to 10 points of it.
+- `agy usage`, for what is left of Gemini's week and of its five hours. On Google AI Pro, one review of a small change took about 1 point of the week or less, and up to 4 of the five hours.
 
 Then end the turn with the whole page in the message, and one question: may it start?
 

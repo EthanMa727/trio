@@ -42,7 +42,7 @@ Wed 23 Dec 2026, branch `p4/run`, cut from `p2/windows-ask` at `e06d7d6`. Ethan 
   | 80 with a merge | 3 before, none now | 31 before, 18 now |
 
   Edited copies that Git does not pair are not counted: Trio does not promise them.
-- **Real clients** (`tools/smoke.py`, synthetic material, records in `.audit/smoke-2026-12-23/`): a review had no web tool, and Codex's shell did not have the API key. Codex tried to read two files planted outside its folder and was refused both. Gemini's own probe passed without an attempt (D12); for Gemini the evidence is `open/agy-reader.out`, where the same rules refused both files.
+- **Real clients** (`tools/smoke.py`, synthetic material, records in `.audit/smoke-2026-12-23/`): a review had no web tool, and Codex's shell did not have the API key. Codex tried to read two files planted outside its folder and was refused both. Gemini's own probe passed without an attempt (D12); for Gemini the evidence is `open/agy-reader.out`, where the same rules refused both files. Since Thu 24 Dec the probe asks Gemini directly, and with agy 1.6.4 it tried both files and was refused both (`.audit/smoke-2026-12-24/`).
 
 ## The first check
 

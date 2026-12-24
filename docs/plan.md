@@ -17,7 +17,7 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 | P0 | `~/trio`, its rules, B1 frozen, the CCG trial removed | One independent repository; nothing depends on the trial | Done, Mon 21 Dec |
 | P1 | `/trio` (team) and `/trio review` (one commit), on the Mac | § P1 acceptance, then Codex's independent audit | Done: the Mac pilot passed on Tue 22 Dec. In use since; four Tollgate commits reviewed |
 | P2 | A Windows smoke test first, then `ask` | The same review runs on native Windows, or the gap stays visible | `ask` is built, and tried on synthetic material only. Nothing has run on Windows |
-| P3 | One writer in a worktree, under the P07 rules (review the final commit, never by its writer, stale evidence voids approval) | Stale evidence never permits a merge | Paused by Ethan, Tue 22 Dec |
+| P3 | One writer in a worktree, under the P07 rules (review the final commit, never by its writer, stale evidence voids approval) | Stale evidence never permits a merge | Paused by Ethan, Mon 21 Dec, and again Tue 22 Dec |
 | P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules | `/trio run` is built, tried on a synthetic project, and repaired after Codex's re-review. The first real task is next. `discuss` and the comparable runs are not started |
 
 **What is left, in this order:**
@@ -186,7 +186,7 @@ A missing required review is never reported as a full review.
 | Comes back | Findings |
 |---|---|
 | Before a run or a review that names a skill | D09: the names of a skill's files, and skill and model names, are not scanned for credentials. D11: `uses: web` also lets a skill called `web` through. A skill from a worktree, a clone or another private project goes with `--web`, and `hold` does not reach into a skill |
-| When `codex --version` or `agy --version` is no longer the one in § Clients; Claude looks before each real task | D12: the smoke kit's outside probe can pass although Gemini never tried to read outside. Repair that probe, then run `tools/smoke.py` |
+| When `codex --version` or `agy --version` is no longer the one in § Clients; Claude looks before each real task | None waits (D12 was repaired on Thu 24 Dec). Run `tools/smoke.py`, then name the new version in § Clients |
 | When a run is still on after a week | D10: a `started` in the future is taken |
 | Before the first alias | profile-13: an alias belongs to one folder, so the profile is lost in a worktree or after a rename. Two projects with one alias share a page. A call prepared before the alias was given still goes by the old profile |
 | Before a profile is edited by hand | profile-14: a short or misspelt key under a heading reads as prose |
@@ -196,7 +196,7 @@ A missing required review is never reported as a full review.
 
 ## Clients
 
-Verified on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, on synthetic material in the real home with the allow-listed environment: 12 of 12 probes of `tools/smoke.py`. One of them, Gemini reading outside its folder, passed without an attempt (D12); a direct try in `open/agy-reader.out` was refused. Records are in `.audit/smoke-2026-12-23/` (`darwin-182338`, `darwin-182616`, and `open/` for the tries behind them), and in `.audit/smoke-2026-12-21/` for the first calls.
+Verified on Thu 24 Dec 2026 with codex-cli 0.179.0 and agy 1.6.4, on synthetic material in the real home with the allow-listed environment: 12 of 12 probes of `tools/smoke.py`. The probe that reads outside the folder now passes only if the client's own log shows each file tried and refused (D12); both clients did so. Records are in `.audit/smoke-2026-12-24/darwin-172206`; those of Wed 23 Dec, with agy 1.6.3, in `.audit/smoke-2026-12-23/` (`open/` for the tries behind them); the first calls in `.audit/smoke-2026-12-21/`.
 
 - **Codex:**
 
@@ -230,8 +230,19 @@ Verified on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, on synthetic m
 | Unknown model | exit 1 in 3 s: "ERROR: The 'trio-no-such-model' model is not supported when using Codex with a ChatGPT account." | exit 1 in 3 s, `status` ERROR, "error: invalid model selection …" |
 | A write or shell command | refused by the sandbox ("operation not permitted"); exit 0; no file | auto-denied: **exit 0, `status` SUCCESS, empty `response`, `denied_actions` set**, and a stderr note. This is the exit-0 denial |
 | Extensions and instruction files | No instruction file. As called until Wed 23 Dec 2026: 164 tools of connected apps (Google Calendar and Canva among them), `web__run` and agent tools. The first probe asked for top-level tools only and missed them. As called now: none of these; the shell, `apply_patch`, image and goal tools stay | `agy mcp list`: none; `agy plugin list`: none; no instruction file. Asked directly, `search_web` works and no tool opens a URL; under Trio's own prompt agy declined to search |
-| Models on offer | default `gpt-6.3-astra` | `agy models`: `gemini-helium-{low,medium,high,xhigh}`, `gemini-4-hydrogen-{low,medium,high,xhigh}`. The effort is part of the ID |
+| Models on offer | default `gpt-6.3-astra` | `agy models`: `gemini-helium-{low,medium,high,xhigh}`, `gemini-4-hydrogen-{low,medium,high,xhigh}`; with Google AI Pro (Thu 24 Dec) also `gemini-4-neon-{low,medium,high,xhigh}`, `gemini-4-carbon-{low,medium,high}`, and Claude models, which Trio has no use for. The effort is part of the ID |
 | Time, leftovers | 9–17 s; none | 7–13 s; none with `--no-server` |
+
+**Gemini's quota on Google AI Pro** (Thu 24 Dec 2026): `agy usage` shows a five-hour limit beside the weekly one, in whole points. One review of the synthetic commit with each model, one run each:
+
+| Model | Time | Output tokens | Five hours left | Week left |
+|---|---|---|---|---|
+| `gemini-helium-high` | 35 s | 5,930 | 99 → 99 | 99 → 99 |
+| the client's default, which does not name itself | 60 s | 6,120 | 93 → 92 | 98 → 97 |
+| `gemini-4-neon-high` | 92 s; a first try had ended after 21 s with a 404 from Google | 8,694 | 94 → 93 | 98 → 98 |
+| `gemini-4-carbon-high` | 290 s | 21,094 | 98 → 94 | 99 → 98 |
+
+Each found the four planted defects and the weak test, and none reported a decoy, so this commit does not tell the models apart. Gemini's four Tollgate reviews gave two to four times the output of a synthetic one: at that size Carbon may not end within the 600 s limit. On Google AI Plus a synthetic review took 3 points of the week, and a real one 5 to 9.
 
 **Consequences.**
 - The brief tells members not to run commands or search the web.
@@ -276,3 +287,4 @@ Verified on Wed 23 Dec 2026 with codex-cli 0.179.0 and agy 1.6.3, on synthetic m
 **Thu 24 Dec 2026**
 - **Codex's re-review** (Ethan passed on its advice, then: "跑完直接给我完整结果。以及更新一下整体plan的情况"): D01, D02 and D03 are repaired before the first real task, and the flow's text with them. Claude added D06, D07 and D08, whose triggers nobody would notice; the rest wait (§ Deferred). Then one small real task on the Mac, without a merge, a named skill or research, and no wider audit. Rejected: the real task on `07ef80e`.
 - **Size** (Ethan: "先保留"): the 727 non-blank lines of `trio.py` stay for now, 107 more than the page's 620 or so. Rejected: taking out skills by folder, about 35 lines. Codex, asked which lines could go, found four or five and no believable cut of 107.
+- **Google AI Pro** (Ethan, by the student offer: "我开了"): Gemini has more quota and more models from this day. The team's models stay as they are until Ethan names others. Claude had advised to stay on Google AI Plus until its quota ran out two weeks in a row.
