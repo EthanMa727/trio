@@ -155,8 +155,8 @@ Thu 24 Dec 2026, evening. Ethan asked: "你觉得现在怎么样 还有什么要
 
 | Wish | Shown | Not shown yet |
 |---|---|---|
-| Both members at one command, not for reviews only | Reviews: the real task. A design question and web research inside a run: real clients, synthetic project | A question or research in a real task |
-| Duties set beforehand, changed on the way | Real clients, synthetic project: the next call went out with the new duties | Tollgate has no duties of its own |
+| Both members at one command, not for reviews only | Reviews: the real task. A design question and web research inside a run: real clients, synthetic project, as single calls of the dev session | A question or research in a real task |
+| Duties set beforehand, changed on the way | Real clients, synthetic project, as a single call: it went out with the new duties | Tollgate has no duties of its own |
 | Claude shares out the work and picks the material | The real task, with one step and two files | Several steps in a real project |
 | Repairs, then a re-check, without being asked | The real task: three findings, each closed by the member who found it | A high finding in a real task |
 | Stops only when done or in trouble | "Done": the real task. Trouble: the trials above | A stop in a real task; a finding still open after two repairs, anywhere |
