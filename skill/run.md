@@ -6,7 +6,7 @@
 
 Look first, and change nothing:
 
-- `trio.py project`. If it says that a run is on, go to § 6. If Ethan gave a new goal, first ask whether to go on with that run or to end it (`run: stopped`).
+- `trio.py project`. If it says that a run is on, go to § 6. If Ethan gave a new goal, first ask whether to go on with that run or to end it (`run: stopped`). The new page will replace the last run's `run.md`, so read that first: what is still open there, and what Ethan decided, goes onto the new page.
 - The project's own rules (`CLAUDE.md` and what it names), and enough of the code to plan.
 - `git status --short`. Uncommitted work is Ethan's: the page asks him to commit or move it first.
 - The project's checks, once, to know what fails already.
@@ -15,7 +15,7 @@ Look first, and change nothing:
 Then end the turn with the whole page in the message, and one question: may it start?
 
 1. **Goal**, in a sentence. **Done when**: a numbered list, each item checked by a command or by looking at one named thing.
-2. **Steps**, in order, each small enough for one review. For each: what you build, and what each member does, by its duties in the profile. Both members get the risky steps and the last review.
+2. **Steps**, in order, each small enough for one review. For each: what you build, and what each member does, by its duties in the profile. Both members get the risky steps and the last review. In a run of one step, both get its review, and that is the last review too.
 3. **May be sent** to OpenAI and Google: folders and files, from the project's root. **Held back** in them: lock files, generated files, data.
 4. **May be used**: web research; each skill, by folder or name; each MCP server, by address, as one more recipient; each new dependency, by name; the one database made for the run.
 5. **Limits**: three rounds for each review, and the calls of each member, beside the quota that is left. Count every call: research, questions, a review for each step, its re-checks, the last review (one call for every 250,000 characters; a new file counts twice), and a few to spare. During the run, keep enough of both members' calls for the last review: when only those are left, the other member does the re-checks.
@@ -30,7 +30,7 @@ folders: app/, tests/, README.md
 hold: *.lock, dist/
 uses: web, ~/.claude/skills/house/, openai-docs, https://docs.example.com/mcp
 codex calls: 12
-gemini calls: 4
+gemini calls: 8
 
 (the page as he approved it, then the state: § 6)
 ```
@@ -43,13 +43,13 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 ## 2. Each step
 
 1. **Find out**, if the step needs it: a research or design question to one or both members (§ 3). Save your own answer first. Then open the sources that matter yourself, and keep only what you checked.
-2. **Build**: the code and its tests. Run the project's checks. Make one local commit of the files you changed, by name.
+2. **Build**: the code and its tests. Ethan may be at work in the same folder, so look at `git status --short --branch` and `git diff HEAD` before the first edit and again before the commit: if the branch is not the run's, or his work is in a file of this step, stop. Run the project's checks, then make one local commit of the files you changed, by name: `git commit -m … -- FILES` leaves out the other files that he has staged (`git add` a new file of yours first).
 3. **Review**: `prepare` the commit, tell Ethan the scope in one short line, `run` it in the background, and write your own pass meanwhile (`SKILL.md`, review, steps 3 to 6). Review alone each file that was held back, and note it for the report.
 4. **Check** every finding against the commit, and settle it one of three ways:
    - repair it: it is real, and high or inside the goal;
    - reject it, with evidence: a test, a run, or the lines that show it. A rejected **high** finding goes to the other member once (§ 3), and so does one that you would rate lower. If that member upholds it, repair it or stop; if that member is out, the report calls it disputed;
    - leave it open for the report: it is real, not high, and outside the goal or not worth its risk.
-5. **Repair** what you accepted, with a check that fails without the repair. Run the checks, commit, and send the repair to the member who found it: CLOSED or NOT CLOSED (§ 3). For a finding of your own, or of a member that is out, either one will do.
+5. **Repair** what you accepted, with a check that fails without the repair. Run the checks, commit as in 2, and send the repair to the member who found it: CLOSED or NOT CLOSED (§ 3). For a finding of your own, or of a member that is out, either one will do.
 6. **Write the state** (§ 6), then take the next step.
 
 **Rounds.** The review is round 1. Each repair with its re-check, by one member or both, is one more. A finding that is NOT CLOSED after its second repair stops the run, and so does a high finding that would need a fourth round. Lower findings that are left go into the report as open.
@@ -80,7 +80,7 @@ Once `git status --short` shows none of Ethan's work, make a branch for the run,
 
 ## 4. The end
 
-1. **The whole change**: `prepare BASE..HEAD`, to both members. If it is over the size limit, send it in parts with `--only`, first the files that more than one step touched. If neither review counts, send it once more. Its findings go through steps 4 and 5 of § 2, with rounds of their own.
+1. **The whole change**, to both members: `prepare BASE..BRANCH`, with the branch's name, as HEAD goes where Ethan switches. In a run of one step its own review was this one: send the change again only if a repair replaced the approach. If it is over the size limit, send it in parts with `--only`, as few as will do, first the files that more than one step touched, and all at the same commit, before any repair. A member whose review does not count gets it once more. Its findings go through steps 4 and 5 of § 2, with rounds of their own.
 2. **Done**: on the last commit, with nothing of yours uncommitted, check each item of the list with its command and look at the result. An item without such a result is an open high finding of your own (§ 2, step 5).
 3. Set `run: done`, or `run: stopped` if Ethan ends it, and leave the other first lines as they are. Merge nothing.
 

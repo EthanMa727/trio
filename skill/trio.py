@@ -269,7 +269,8 @@ def page(pid):
                    "'folders: a/, b/c.py', 'codex calls: N', 'gemini calls: N' and, if needed, 'hold: ' and 'uses: ', each once. "
                    "Look at: %s" % (path, ", ".join(bad) or "a line given twice"))
     if run["started"] < cutoff():
-        raise Stop("the run began over %d days ago, so its calls can no longer be counted: ask Ethan for a new yes" % KEEP_DAYS)
+        raise Stop("the run began over %d days ago, so its calls can no longer be counted: ask Ethan for a new yes, "
+                   "or end it with 'run: stopped'" % KEEP_DAYS)
     for k in ("folders", "hold", "uses"):
         run[k] = [x for x in re.split(r"\s*[,;，、；]\s*", run[k]) if x]
     run["folders"] = [re.sub(r"^(?:\.?/)+(?=.)", "", x) for x in run["folders"]]
@@ -392,7 +393,7 @@ def cmd_prepare(a):
         items.append((new, " (%s)" % label, token, [("change.diff, section %s," % new, body)] + [
             ("files/" + new, tagged(b_text, token))] * bool(b_sha)))
     make_run("review", a, pid, source, top, t, run, pats, items, held, {"commit": commit, "base": base, "subject": subject,
-             "profile": seen}, "commit %s %r against %s" % (commit, subject, base[:12]))
+             "profile": seen, "rest": len(entries) - len(todo)}, "commit %s %r against %s" % (commit, subject, base[:12]))
 
 
 def cmd_ask(a):
@@ -490,11 +491,14 @@ def make_run(kind, a, pid, source, top, t, run, pats, items, held, fields, head)
         material["change.diff"] = "\n".join(x for k, x in parts if k.startswith("change.diff, "))
     if len({k.lower() for k in material}) < len(material):
         raise Stop("two files differ only in letter case, which macOS and Windows cannot keep apart: send one of them")
-    notes = "- %d file(s) held back; Claude has the list.\n" % len(held) if held else "- none\n"
+    notes = "- %d file(s) held back; Claude has the list.\n" % len(held) if held else ""
+    if fields.get("rest"):  # --only: a member that does not know this reports the rest as missing
+        notes += ('- %d more file(s) of this change. You have a part of it: call what you do not find "not in this part", '
+                  'never "missing".\n' % fields["rest"])
     template = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), {"review": "brief.md"}.get(kind, kind + ".md")))
     servers = ["- The MCP server `m%d` is %s. Use its tools where they help." % x for x in enumerate(mcp)]
     briefs = {s: template.format(seat=SEATS[s], duties=t[s]["duties"], tools=(SEARCH if kind == "research" else TOOLS)[s],
-                                 project=pid, notes=notes, files=listing or "- none", extra="".join(
+                                 project=pid, notes=notes or "- none\n", files=listing or "- none", extra="".join(
                                      x + "\n" for x in extra + (servers if s == "codex" else [])), **fields) for s in asked}
     hits += scan(fields["commit"], [*more.items()] + [("the brief for " + SEATS[s], x) for s, x in briefs.items()], a.allow)
     if hits:
@@ -783,7 +787,8 @@ def cmd_answer(a):
     d, r = rundir(a.run)
     passed(d, r)
     text = reply(os.path.join(d, "attempts", a.seat), a.seat)[0]
-    print(text if text.strip() else "(empty answer)")
+    why = judge(d, r, a.seat)[:2] if r["team"][a.seat]["review"] == "yes" else ["not asked"]
+    print(text if text.strip() else "(%s)" % ", ".join(why))
 
 
 def main():

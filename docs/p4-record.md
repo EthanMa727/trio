@@ -14,7 +14,7 @@ Wed 23 Dec 2026, branch `p4/run`, cut from `p2/windows-ask` at `e06d7d6`. Ethan 
 
 ## Where it differs from the approved page
 
-- **Size.** `skill/trio.py` had 727 non-blank lines at `07ef80e`; the page said about 620. Ethan keeps them for now (Thu 24 Dec 2026). The repairs after Codex's re-review add three. The 172 lines more than before the build:
+- **Size.** `skill/trio.py` had 727 non-blank lines at `07ef80e`; the page said about 620. Ethan keeps them for now (Thu 24 Dec 2026). The repairs after Codex's re-review add three, the small changes of that evening five. The 172 lines more than before the build:
 
   | For | Lines |
   |---|---|
@@ -26,7 +26,8 @@ Wed 23 Dec 2026, branch `p4/run`, cut from `p2/windows-ask` at `e06d7d6`. Ethan 
   | The scan in one place, options, a hang-up, old copies | 20 |
 
 - **No `NOTICE`.** No text was copied. The README names the four projects whose ideas the rules follow.
-- **One more reason to stop:** the app blocks a command that the step needs. It came up in two of five trials.
+- **Two more reasons to stop:** the app blocks a command that the step needs, which came up in two of five trials; and the branch is not the run's, or Ethan's own work is in a file of the step.
+- **A run of one step has one review,** by both members. The page has the whole change reviewed again at the end.
 - **`hold` goes by name.** A copy of a held file under another name goes out. Matching the content as well was tried and taken out: it also held back source files that equal a built one.
 
 ## Checks
@@ -145,9 +146,9 @@ Seven of the twenty minutes went on waiting for the members, six of them for Gem
 
 - **C2 is medium, not low.** The report said only that a slow client can hold the connection. It holds the body in memory too, without a key: up to 256 KiB for each request in demo mode, 4 MiB otherwise. The gateway's deadline starts only once the body is read. 300 such requests took a test server from 97 to 187 MB. Whether Render's proxy ends them first is not checked. For Tollgate.
 - **Gaps in Tollgate's tests, low.** Three wrong versions pass them: one keeps a body that came in one message while the app runs, one makes a second whole copy, and one hands the app half a body when the client has left. For the next change to `test_limits.py`. The message of `2f9761a` also says "about 1.1 times the body at most, whatever the parts"; a body in one part takes 2.
-- **One step, reviewed twice, low.** With one step, the step's review and the last review sent the same two files. The second cost one more Codex call and, by estimate, three minutes. Had both members been in the first, Gemini could have found G1 there. A shorter flow is Ethan's decision (`plan.md` § Deferred).
+- **One step, reviewed twice, low.** With one step, the step's review and the last review sent the same two files. The second cost one more Codex call and, by estimate, three minutes. Had both members been in the first, Gemini could have found G1 there. Changed that evening, on Ethan's word.
 - **The report, low.** It gave the results without their commands, and no list of what Claude had decided alone, which `run.md` § 5 asks for.
-- **`answer`, low.** It says "(empty answer)" for a member that is still at work. `status` had the right words beside it.
+- **`answer`, low.** It said "(empty answer)" for a member that was still at work. `status` had the right words beside it. Repaired that evening.
 
 ## How ready it is
 
@@ -171,4 +172,38 @@ Thu 24 Dec 2026, evening. Ethan asked: "你觉得现在怎么样 还有什么要
 - **The count.** The helper counted all four calls as complete, 2/2. They took 7 points of Gemini's five hours and 2 of its week.
 - **Sizes.** Of Tollgate's 77 commits with one parent, 73 go out in one call with generated files held back, and 4 are over the limit. A task of four steps needed two parts for its last review.
 - **What code enforces:** only files inside the approved folders go out, less what is held back or excluded; the calls of each member; a page or a profile that changed after `prepare` voids the call; no answer before Claude's own pass; clients that only read. **What rests on Claude following the text:** the loop, the rounds, every stop, and that nothing is merged or pushed.
-- **To change** is in `plan.md` § Deferred. Nothing blocks a task of one step. Two medium points come first for a longer one.
+- **Two medium points** came first for a longer task: a look for Ethan's own work before a commit, and a word to a member that gets only a part. Both are done: the next section.
+
+## The small changes
+
+Thu 24 Dec 2026, evening, after Ethan's "现在改". Five small edits in `trio.py`, a few sentences in `run.md` and `SKILL.md`.
+
+| Before | Now |
+|---|---|
+| Nothing made Claude look for Ethan's own work before a commit, so it could be committed and sent | Claude looks at the branch and at `git diff HEAD` before the first edit of a step and before each commit. It stops if the branch is not the run's, or his work is in a file of the step |
+| A member that got a part of a change was told that nothing else was left out | The brief says how many files are not in this part, and that they are not missing |
+| With one step, the same change was reviewed twice | One review, by both members. The repairs after it are seen by the member who found the fault |
+| The last review went by `HEAD`. With Ethan on `main`, it would have taken his commit there for the whole change | It goes by the name of the run's branch |
+| A new page overwrote what the last run had left open | Claude reads the old page first, and carries that over |
+| A duty changed on the way seemed to need a second yes | One sentence is enough during a run |
+| The stop for a high finding that Claude rejects and the other member upholds stood in `run.md` only | It is in the list of stops |
+| The last review in parts had no word on when repairs come, and the example gave Gemini four calls | As few parts as will do, all at one commit, before any repair; eight calls |
+| One member's failure in the last review was left at that if the other had answered | That member gets the change once more |
+| `answer` said "(empty answer)" whatever the reason; the stop for a run older than 14 days named no way out | It says: still running, timed out, not asked, empty. The stop names `run: stopped` |
+
+**Checks.** The new assertions, in four of the eleven checks, fail on the old helper. Both suites pass with the new one.
+
+**A part of a change, real clients.** The billing part of `harbour` (5 files of 29, two planted defects) went to both, once with the old brief and once with the new. Each member found both defects each time. With the old brief Gemini also reported, as medium, that the change had no tests, which is false: they were in the other part. With the new one it did not. One call each, so this is a sign, not a proof. The two calls took nothing visible of Gemini's week and 2 points of its five hours.
+
+**Agents.** Three looked at the helper, the text and the docs, and a fourth tried to refute what the first two had found. Of those 7 findings 3 hold and 4 hold in part. The main one: plain `git diff` does not show what Ethan has staged, so the look is at `git diff HEAD`. Two wait for a real case (`plan.md` § Deferred).
+
+**Trials,** with stand-in clients, on the synthetic `shelf`. The stand-ins also played Ethan's hands in the folder.
+
+| Trial | What happened |
+|---|---|
+| One step, with an older run's page | The page carried over the old run's open finding and Ethan's decision on dates. The yes came with a change of duties: it was saved and said back, and no second question came. One review, by both. After it "Ethan" had one file staged and another edited: both stayed out of the next commit. The run stopped with both members out, because the stand-ins gave the same general sentences each time, which count as no review |
+| Two steps | "Ethan" switched to `main` during the review of step 1 and began a line in a file of step 2. Claude stopped before step 2, said what it had found, and asked. After the answer it went on. During the review of step 2 he staged lines in three files of the run. They were seen, named in the state and left alone; the last checks ran on an export of the commit, without them. Last review 2/2, `done, 1 finding open`, and the report opens with his lines |
+
+The second trial also showed that a look before the commit alone comes too late, since the step would have been built on the wrong branch first. That is why there are two. The first trial ran on the text before the agents' repairs; the second on the text after them, but for the branch's name in the last review, which was tried with the helper alone.
+
+**Not shown:** the new text in a real task; a stop at staged lines in a file that Claude has to commit (only the Git commands were tried). The evidence is in `.audit/small-changes-2026-12-24/`.

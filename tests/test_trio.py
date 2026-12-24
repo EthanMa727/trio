@@ -323,11 +323,15 @@ class Checks(unittest.TestCase):
         self.assertNotIn("RAW-", st)
         self.assertIn("plausible but unchecked", b.trio(r, "answer", rid, "gemini").stdout)
         b.fakes("empty", "notokens")
-        _, _, st = b.review(r)
+        rid, _, st = b.review(r)
+        self.assertEqual(b.trio(r, "answer", rid, "codex").stdout, "(no review, empty answer)\n")
         self.assertIn("Codex no review (empty answer) · Gemini no review (read none of the files) · external reviews 0/2", st)
         b.fakes("nofind", "partial")
         _, _, st = b.review(r)
         self.assertIn("Codex complete (no findings) · Gemini partial (covered 1 of 2 files) · external reviews 1/2", st)
+        rid, _, _ = b.review(r, "--set", "codex.review=no")
+        self.assertEqual(b.trio(r, "answer", rid, "codex").stdout, "(not asked)\n")
+        self.assertIn("\nNot sent to you:\n- none\n\n", b.capture("gemini")["brief"])
 
     def test_3_judge_counts_only_valid_answers(self):
         b = Box(self)
@@ -453,6 +457,8 @@ class Checks(unittest.TestCase):
             self.assertIn("no record from Codex and Gemini", out.getvalue())
             self.assertEqual(m.judge(b.run_dir(rid), b.run(rid), "codex"),
                              ("no result yet", "still running, or stopped", "Codex: no attempt record · cleanup unconfirmed"))
+            b.blind_pass(rid)
+            self.assertEqual(b.trio(r, "answer", rid, "codex").stdout, "(no result yet, still running, or stopped)\n")
             m, out = module(b.trio_home), io.StringIO()  # a stopped run stops its clients
             b.fakes("hang", "good")
             rid, _ = b.prepare(r)
@@ -542,6 +548,14 @@ class Checks(unittest.TestCase):
             self.assertEqual((p.returncode, "name both with --only, or neither" in p.stderr), (3, True))
         rid, _ = b.prepare(r, "--only", "docs/from.md", "--only", "docs/to.md")
         self.assertEqual(list(b.run(rid)["tokens"]), ["docs/to.md"])
+        # a member that gets a part of a change is told so, or it reports the rest as missing
+        total = len(b.git(r, "diff", "--name-status", "-M", "-C", "--find-copies-harder", "HEAD^", "HEAD").splitlines())
+        notes = lambda *a: slurp(os.path.join(b.run_dir(b.prepare(r, *a)[0]), "briefs", "codex.md")).split(  # noqa: E731
+            "\nNot sent to you:\n")[1].split("\n\n")[0].splitlines()
+        rest = '- %d more file(s) of this change. You have a part of it: call what you do not find "not in this part", never "missing".'
+        back = "- %d file(s) held back; Claude has the list."
+        self.assertEqual(notes("--only", "guide/index.md"), [rest % (total - 1)])
+        self.assertEqual(notes("--only", "guide/"), [back % 1, rest % (total - 2)])
         for only in (["app/main.py", "nope.md"], ["app"], [""], ["/"]):  # each --only path must name a changed file
             p = b.trio(r, "prepare", *sum([["--only", o] for o in only], []))
             self.assertEqual((p.returncode, "names no file that" in p.stderr), (3, True), only)
@@ -550,6 +564,7 @@ class Checks(unittest.TestCase):
             self.assertEqual(list(b.run(b.prepare(r, "--only", only)[0])["tokens"]), want, only)
         rid, out, st = b.review(r)
         self.assertIn("external reviews 2/2", st)
+        self.assertEqual(notes(), [back % len(b.run(rid)["held"])])  # the whole change: nothing else is left out
         self.assertIn("\n- `docs/to.md` (renamed from docs/from.md)\n", out)
         self.assertFalse(any("book/ch1.md" in x for x in b.sent()))  # a copy is sent as an addition
         self.assertEqual(sorted(map(tuple, b.run(rid)["held"])), [
@@ -982,7 +997,7 @@ class Checks(unittest.TestCase):
             say(**bad)
             no("run.md", "prepare")
         say(started="20260101-0900")
-        no("14 days", "prepare")
+        no("14 days ago, so its calls can no longer be counted: ask Ethan for a new yes, or end it with 'run: stopped'", "prepare")
         say(codex_calls="3", gemini_calls="1")
         no("prepare again", "run", early)  # prepared before the yes, so its scope was never checked
         # one commit: the folders count from the root, a hit holds back its file only, and the page's own list too

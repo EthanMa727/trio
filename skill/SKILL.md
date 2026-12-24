@@ -25,10 +25,11 @@ Run the helper from the project's checkout as `python3 -I ~/.claude/skills/trio/
 
 Ethan approves one page; then you work through it to the end. Read `run.md` beside this file before you start, and again after a compaction or in a new session. `/trio run` without a goal goes on with the run in `~/.trio/projects/<project>/run.md`.
 
-**Before his yes** to the page, build nothing and send nothing. The helper reads that file's first lines at each call: the folders, what is held back, what may be used, the calls. Change them only on Ethan's word; one sentence is enough, at any time.
+**Before his yes** to the page, build nothing and send nothing. The helper reads that file's first lines at each call: the folders, what is held back, what may be used, the calls.
 
 **Different inside a run,** and only there:
 - The yes covers every `prepare` and `ask` for a step of the run whose `next:` line begins `for a step of the run`: give the scope in one short line, and go on. On any other line start nothing, and check the page. A `/trio review` or `/trio ask` that Ethan types meanwhile keeps its own approval, within the page's folders and calls.
+- Change those lines of the page, or a duty in the profile, only on Ethan's word. One sentence is enough, at any time: make the change, say it back in one line, and go on.
 - You choose the files inside the approved folders, and write the questions.
 - You repair, test and commit without being asked, on the run's own branch.
 - One finding, in your words with its evidence, or a fact that you checked, may go to the other member. Never quote or describe a file that is held back or outside the folders, nor in a commit's subject, which goes out too.
@@ -37,9 +38,9 @@ Ethan approves one page; then you work through it to the end. Read `run.md` besi
 **Stop and ask only for these.** You decide everything else, and list it in the report.
 1. **Outside the yes:** a real credential in the code (look at each `possible credential` that `prepare` names before you go on); an excluded file removed; a dependency or any other download (`npx`, `pip`, `brew`), an account, a key or a paid service that the page does not name.
 2. **The plan must change:** the goal, what counts as done, or a choice about the product or the architecture that neither the page nor evidence settles.
-3. **No progress:** a finding is still open after two repairs; a high finding would need a fourth round; the checks cannot be made to pass.
+3. **No progress:** a finding is still open after two repairs; a high finding would need a fourth round; the other member upholds a high finding that you still reject; the checks cannot be made to pass.
 4. **No way back, or outward:** deleting data, changing a database other than the run's own, merging, pushing, publishing, sending a message, spending money.
-5. **No way on:** both members are out, or the app blocks a command that the step needs. Look for no way round a block: say what the command does, and what it would send.
+5. **No way on:** both members are out; the branch is not the run's, or Ethan's own work is in a file that you must commit; or the app blocks a command that the step needs. Look for no way round a block: say what the command does, and what it would send.
 
 To stop, write the state, then end the turn with what happened and one question. The project's own rules win where they are stricter.
 
