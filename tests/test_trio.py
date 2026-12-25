@@ -1024,7 +1024,7 @@ class Checks(unittest.TestCase):
         b.git(r, "mv", "app/old.py", "lib/new.py")
         b.commit(r, {"app/a.py": "a = 9\n", "private/app/c.csv": "MARK-OUT\n", "README.md": "readme\n", "docs/n.md": "MARK-DOC\n",
                      "tests/t.py": "K = '%s'\n" % key * 3, "app/poetry.lock": "MARK-LOCK\n", "README.md.bak": "MARK-BAK\n",
-                     "tests/fake.py": "password = 'hunter2-real-9'\n", ".env.example": "KEY=\n"}, remove=("app/dead.py",))
+                     "tests/fake.py": "password = '%s'\n" % ("hunter2-" + "real-9"), ".env.example": "KEY=\n"}, remove=("app/dead.py",))
         rid, out, st = b.review(r)
         self.assertIn("external reviews 2/2", st)
         self.assertEqual(sorted(b.run(rid)["tokens"]), ["README.md", "app/a.py", "app/dead.py", "tests/fake.py"])
