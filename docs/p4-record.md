@@ -286,3 +286,41 @@ Thu 24 Dec 2026, night. Ethan: "现在改".
 With the four trials before the repair, an unfinished line of his went out 0 of 5 times, against 2 of 2 with the text of `32f89f4`. All of this rests on Claude following the text: no code stops a line of his. Nothing here has run on a real task yet.
 
 The evidence is in `.audit/repair-after-run2-2026-12-24/`.
+
+## The third real task
+
+Thu 24 and Fri 25 Dec 2026, on the Mac, with the skill at `f154282`, codex-cli 0.179.0 and agy 1.6.4. The first real run of several steps, and the first with a question for the web. The development session had worded the goal, its three steps included; Ethan typed it at 23:23:59 in a new session in `~/tollgate`: a client that is answered before its body is in is let go in time; the OpenAI SDKs do not send a request again after the 408; two kinds of wrong code make a test fail. The page came at 23:31:49, the yes ("同意，开始") at 23:38:45 and the report at 00:18:45, with no question in between. The session's context was compacted at 00:08, and no call was lost or sent twice.
+
+| Checked | Result |
+|---|---|
+| Scope | Eight review calls sent 22 files, all on the page and each as in its commit; the question for the web held no file. `test_openai_sdk.py` was held back by the scan (a made-up key), so Claude alone reviewed it, though the page had said that nothing would be held back |
+| Calls | Codex 7 of 12: 22 to 30 s and 28,000 to 40,000 tokens for a review, 151 s for the question. Gemini 5 of 6: 73 to 448 s |
+| Blind | Claude's own pass was saved before each answer was read, nine times out of nine |
+| Reviews | Both saw the first two commits, and the whole change at `0bf6a66`. Of the four commits after it Gemini saw all, Codex two; the last two are tests only. The report says so, but not in its first line |
+| The list | All seven items were checked on the last commit |
+| Tollgate | Nine commits on `fix/early-answer-close`, merged at Ethan's word ("合并进两个分支"). Nothing is pushed |
+
+**What the outside reviews added.** 17 findings, 9 by Codex and 8 by Gemini. Twelve are repaired: three small faults in the code and nine gaps in the tests. **None of the twelve stood in Claude's own passes.** Four are rejected, each with a measurement or the reason. One is open and older than the change: a client that does not read its answer holds its connection.
+
+**Checked afterwards** by the dev session and an agent, on exported copies, with a real uvicorn and without calling a member:
+
+- A client that goes on sending after a 413, the demo's 429 or a preflight is cut 20 s after the answer on the demo and 30 s elsewhere, and after 5 s if it falls silent, on both HTTP parsers and both event loops. The old code still had it connected when the test ended.
+- 200 such clients: the old code held all 200 connections and 45 to 52 MB after 10 to 15 s; the new one holds none. This closes X1 of the second task.
+- 16 kinds of ordinary requests on one connection get the same answers before, after, and on the merge. After the 408 the real OpenAI SDK for Python sends one request, not three.
+- Left, low, and named on the page: on a slow line, a body over the limit that takes longer than those 20 or 30 s ends in "Connection error" after three tries with the async OpenAI SDK, and not in the 413. The plain SDK reads the 413.
+- **Found on the way, medium, for Tollgate, and older than all three tasks:** uvicorn's default parser, httptools, keeps request headers and the trailer lines of a chunked body without a limit. No key is needed. 17 MB of trailer lines, sent in 0.4 s, made the server grow by 318 MB. The test stopped it there. The other parser, h11, refuses at once. A bare app does the same (`code/hdr.py`). Not tried behind Render's proxy, which may stop it first.
+
+An agent then went through the session's own record against the flow's text, and Claude checked its main points there:
+
+- **What goes out was read before none of the eight review calls, high.** The repair of the night before asks Claude to print `change.diff` before each `run`. It was printed once, in the same message as the `run`; otherwise it was only compared by a script with Git's own diff of the same commit, where a line of Ethan's would stand on both sides. Nothing of Ethan's was there.
+- **The look before a commit, medium.** In four of nine commits it stood in the commit's own command, or was missing.
+- **Two commands could have thrown away uncommitted work, medium:** a `git checkout -- backend` and a copy over five files, each with the look in the same command. Only the run's own changes were there.
+- **Thin passes, medium.** Four of Claude's nine passes were three or four lines, written as the call was prepared. One said "closed" of a finding that was still open.
+- **`run.md` was not read again after the compaction, medium,** though `SKILL.md` asks for it: the app puts back `SKILL.md`, not `run.md`.
+- **Low:** the report's first line leaves out who reviewed what, and counts one open point where there were two.
+
+So a rule in the text did not hold for the look, in two versions. A run in a Git worktree of its own does not need it: tried on a scratch clone of Tollgate, a line of Ethan's in the main folder reached neither the commit nor `change.diff` (`.audit/vision-2026-12-24/own-copy.md`). It is part of the plan put to Ethan on Fri 25 Dec 2026.
+
+Still to be shown in a real task: a need in Ethan's own words, a stop, a session cut off in the middle of an edit, a second project.
+
+The evidence is in `.audit/run3-2026-12-25/`.

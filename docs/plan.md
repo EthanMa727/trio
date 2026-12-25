@@ -12,16 +12,16 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 
 ## Phases
 
-| Phase | Content | Acceptance | State, Thu 24 Dec 2026 |
+| Phase | Content | Acceptance | State, Fri 25 Dec 2026 |
 |---|---|---|---|
 | P0 | `~/trio`, its rules, B1 frozen, the CCG trial removed | One independent repository; nothing depends on the trial | Done, Mon 21 Dec |
 | P1 | `/trio` (team) and `/trio review` (one commit), on the Mac | § P1 acceptance, then Codex's independent audit | Done: the Mac pilot passed on Tue 22 Dec. In use since; four Tollgate commits reviewed |
 | P2 | A Windows smoke test first, then `ask` | The same review runs on native Windows, or the gap stays visible | `ask` is built, and tried on synthetic material only. Nothing has run on Windows |
 | P3 | One writer in a worktree, under the P07 rules (review the final commit, never by its writer, stale evidence voids approval) | Stale evidence never permits a merge | Paused by Ethan, Mon 21 Dec, and again Tue 22 Dec |
-| P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules | `/trio run` is built, tried on a synthetic project, and repaired after Codex's re-review. Two real tasks passed on Thu 24 Dec, both in Tollgate and of one step (`p4-record.md`). More of them are next. `discuss` and the comparable runs are not started |
+| P4 | The full flow, `/trio run` (`run-design.md`), on the Mac first and before Windows; then `discuss`; Mac and Windows, two projects each | `run-design.md` § Done when; then comparable runs with the same duties, inputs and rules | `/trio run` is built, tried on a synthetic project, and repaired after Codex's re-review. Three real tasks passed on Thu 24 and Fri 25 Dec, all in Tollgate: two of one step, and one of three steps with a question for the web (`p4-record.md`). `discuss` and the comparable runs are not started |
 
 **What is left, in this order:**
-1. More real tasks with `/trio run` on the Mac, in two projects. Two are done, in Tollgate, each of one step; what they and the synthetic project have shown, wish by wish, is in `p4-record.md` § How ready it is. The second showed four medium points (`p4-record.md` § The second real task): the three of Trio are repaired (§ The repair after it), and one is Tollgate's. Next, a task of several steps, with a question for the web. Each open finding (§ Deferred) comes back at its trigger.
+1. More real tasks with `/trio run` on the Mac, in two projects. Three are done, in Tollgate, the third of three steps with a question for the web; what they and the synthetic project have shown, wish by wish, is in `p4-record.md` § How ready it is. The second showed four medium points (`p4-record.md` § The second real task): the three of Trio are repaired (§ The repair after it), and one is Tollgate's. The third showed that the look before each call, one of those repairs, was not kept (§ The third real task). Next, a need in Ethan's own words, and a second project. Each open finding (§ Deferred) comes back at its trigger.
 2. Windows: A20, CN-09, A25 and profile-13, another way to narrow what the clients read there (`windows.md`), then the same review.
 3. `discuss`, and the comparable runs. P3 only if Ethan takes it up again.
 
