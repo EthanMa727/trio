@@ -30,7 +30,7 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
 - **Source.** Git objects only, never the working tree:
   - `change.diff`: one section per file, headed `#trio-file <path> · <what changed>`. Each section comes from that file's own two blobs, so no path can widen it;
   - `files/`: the post-change text of each file.
-  - Each file under `files/`, and the section of a deleted file, ends with a line `trio-file-token: <token>`.
+  - Each file under `files/`, and the section of a file that is not there, ends with a line `trio-file-token: <token>`. Not there are a deleted file, and a changed one of more than 90,000 characters, as a rule a generated file or a lock file: the members get what changed in it, not the rest.
 - **Beside them** (P4), scanned, counted and listed like the rest:
   - `--skill FOLDER`: a skill that Ethan names, copied to `.agents/skills/<name>/` less its links, `.git/`, excluded, unsafe and binary files. The defaults hold in every skill, and the profile's `never send` only in one inside the project. Both go by path here, so a copy of an excluded file inside the skill is sent. `--skill NAME` calls one of Codex's own, and sends nothing;
   - `--facts`: what Claude checked itself, from the project's own `~/.trio/projects/<id>/facts.md` and from no other file (D08).

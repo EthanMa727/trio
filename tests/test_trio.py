@@ -770,6 +770,16 @@ class Checks(unittest.TestCase):
         size = int(re.search(r"(\d+) characters", b.trio(r, "prepare").stdout).group(1))
         self.assertIn("over the limit", b.trio(r, "prepare", "--max-chars", str(size - 1)).stderr)
         self.assertEqual(b.trio(r, "prepare", "--max-chars", str(size)).returncode, 0)
+        lines = ["y = %d\n" % i for i in range(30000)]  # a generated file, too long for one call: new it goes whole, or not at all
+        b.commit(r, {"gen.json": "".join(lines)})
+        self.assertIn("over the limit", b.trio(r, "prepare").stderr)
+        lines[15000] = "y = CHANGED\n"  # later what changed in it is enough
+        b.commit(r, {"gen.json": "".join(lines), "short.py": "s = 1\n"})
+        rid, out, st = b.review(r)
+        self.assertIn("- `gen.json` (modified, long: only what changed, in change.diff)\n- `short.py` (added)\n", out)
+        self.assertIn("external reviews 2/2", st)  # its token stands at the end of its section
+        sent = b.capture("codex")
+        self.assertEqual((list(sent["files"]), "+y = CHANGED\n" in sent["diff"], len(sent["diff"]) < 2000), (["files/short.py"], True, True))
         b.commit(r, {"lnk": "plain\n"})
         os.remove(os.path.join(r, "lnk"))
         os.symlink("a.py", os.path.join(r, "lnk"))

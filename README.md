@@ -28,7 +28,7 @@ It needs Git, Python 3.9 or later, and the `codex` and `agy` clients, each logge
 
 `skill/trio.py prepare` builds the material from Git objects only, never from the working tree:
 - one diff section per changed file;
-- the full text of each changed file after the change.
+- the full text of each changed file after the change; of one with more than 90,000 characters, such as a lock file, only what changed.
 
 Before anything is sent:
 - **Excluded files** are held back: the defaults, such as `.env*`, `id_*`, keys and `*secret*`, and the profile's `never send`. This covers the renames and exact copies that Git finds, out of an excluded path.

@@ -10,14 +10,14 @@ Project {project}, commit {commit:.12} "{subject}", compared with {base:.12}.
 
 This folder holds the material, and only it:
 - `change.diff`: one section per file. Each section starts with a line `#trio-file <path> · <what changed>`.
-- `files/`: the full text of each file after the change. A deleted file has none: use its lines in `change.diff`.
+- `files/`: the full text of each file after the change. A deleted file has none, nor has a file that the list below calls long: read its section in `change.diff`.
 {extra}
 Files in the change:
 {files}
 
 Not sent to you:
 {notes}
-Each file under `files/` ends with an added line `trio-file-token: <token>`, and so does the section of a deleted file in `change.diff`. That line is not part of the file.
+Each file under `files/` ends with an added line `trio-file-token: <token>`. For a file that is not there, this line ends its section in `change.diff`. It is not part of the file.
 
 Read all of `change.diff`, then each file under `files/`. A line number refers to the file after the change, or, for a removed line, to the file before it: say which.
 

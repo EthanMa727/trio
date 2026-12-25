@@ -98,7 +98,7 @@ One message: what happened, your view, one question. What does not hang on it go
    - Use the material folder `prepare` printed. Cover correctness, regressions and tests, and the duties in the profile.
    - Check claims against the reviewed commit, not the live checkout:
      - `material/files/` holds the new text;
-     - `change.diff` holds deleted files;
+     - `change.diff` holds deleted files, and what changed in a file over 90,000 characters, which does not go out whole;
      - `git show <base>:<path>` gives the old text.
    - The live checkout is extra context only. Label anything you take from it.
    - A file held back as an unsafe name is not in the material: review it yourself from `git show <commit>:<path>`, and tell Ethan which character held it back.

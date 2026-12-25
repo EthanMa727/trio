@@ -85,7 +85,7 @@ RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask fir
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
          "GEMINI*.md"]  # what the AIs or the CI may do: for Ethan first, in every project
 TAME, UMASK = set(), []  # exact paths from the profile's "no secret in"
-GRACE, LIVE, STOP = 5, set(), threading.Event()
+GRACE, LONG, LIVE, STOP = 5, 90000, set(), threading.Event()
 
 
 class Stop(Exception):
@@ -415,13 +415,14 @@ def cmd_prepare(a):
         if why or a_why or b_why:
             held.append([new, why or a_why or b_why])
             continue
-        label = {"A": "added", "D": "deleted", "R": "renamed from %s" % old, "C": "added"}.get(
-            st, "modified") + (", mode %s to %s" % (om, nm) if om != nm and "000000" not in (om, nm) else "")
+        part = bool(a_sha and b_sha) and len(b_text) > LONG  # generated, as a rule, or a lock file: what changed in it is enough
+        label = {"A": "added", "D": "deleted", "R": "renamed from %s" % old, "C": "added"}.get(st, "modified") + (", mode %s to %s" % (
+            om, nm) if om != nm and "000000" not in (om, nm) else "") + ", long: only what changed, in change.diff" * part
         token = secrets.token_hex(4).upper()
         body = hunks(top, a_sha, b_sha, a_text, b_text) if a_sha else "The file is new: files/%s has all of it.\n" % new
-        body = "#trio-file %s · %s\n%s" % (new, label, body if b_sha else tagged(body, token))
+        body = "#trio-file %s · %s\n%s" % (new, label, tagged(body, token) if part or not b_sha else body)
         items.append((new, " (%s)" % label, token, [("change.diff, section %s," % new, body)] + [
-            ("files/" + new, tagged(b_text, token))] * bool(b_sha)))
+            ("files/" + new, tagged(b_text, token))] * bool(b_sha and not part)))
     into = first.removeprefix(rules["push to"] + "/") if span else ""  # by its name: two branches may stand at one commit
     into = into if into in rules["merge into"] and base in [at(top, "refs/heads/" + into), at(top, "refs/remotes/%s/%s" % (
         rules["push to"], into))] and not only else ""  # both are asked if it may go in; of a part nobody is asked that
@@ -900,8 +901,7 @@ def cmd_status(a):
         done += state == "complete"
         head.append("%s %s%s" % (SEATS[s], state, " (%s)" % why if why else ""))
         lines.append(info)
-    print(" · ".join(head + ["external %s %d/%d" % ("reviews" if r.get("kind", "review") == "review" else "answers",
-                                                      done, len(seats))]))
+    print(" · ".join(head + ["external %s %d/%d" % ("reviews" if r.get("kind", "review") == "review" else "answers", done, len(seats))]))
     print("\n".join(x for x in lines if x))
 
 
