@@ -48,8 +48,7 @@ ASK_WEB = ("Read brief.md in the current folder, and every file that it lists, w
 READS = {"review": "change.diff, then each listed file under files/ by its exact path. For a deleted file, use its lines "
                    "in the diff.",
          "ask": "each listed file under files/ by its exact path, if there are any."}
-# What each client may reach. Codex: its folder and the system's own files, by a permission profile, which --sandbox would drop
-# without a word. Gemini: a reading tool, rules that refuse Ethan's folders, and a run folder outside those.
+# What each may reach: Codex by a permission profile, which --sandbox would drop without a word; Gemini by its one tool and by rules.
 READS_CX = '{":minimal"="read", ":slash_tmp"="deny", "/private/var/tmp"="deny", ":workspace_roots"={"."="read"}%s}'
 NODE = ["/opt/homebrew/" + x for x in ("bin", "opt", "Cellar", "etc/openssl@3")] + ["/System/Library/OpenSSL"]
 MCP = 'mcp_servers.m%d={url="%s", required=true, default_tools_approval_mode="writes"}'  # tools marked as read-only, no others
@@ -102,8 +101,7 @@ def git(args, cwd, data=None, raw=False, hooks=False):
     return r.stdout if raw else r.stdout.decode("utf-8", "replace")
 
 
-def at(top, ref):
-    return git(["for-each-ref", "--format=%(objectname)", ref], top).strip()
+at = lambda top, ref: git(["for-each-ref", "--format=%(objectname)", ref], top).strip()  # noqa: E731
 
 
 def write(path, text):
@@ -149,7 +147,7 @@ def team(pid, sets=()):
     text = read(path)  # a byte that is not UTF-8 reads as U+FFFD
     for line in text.lstrip("\ufeff").splitlines():
         if re.match(r"\W*STOP\s*[:：]", line) and not line.startswith("#"):
-            raise Stop("Ethan has said stop. Only Ethan's word lifts it: then put a # before the line. %s: %s" % (path, line[:300]))
+            raise Stop("Ethan has said stop. Only Ethan's word lifts it: then put '# ' before the line. %s: %s" % (path, line[:300]))
         head = re.match(r"\s*##(?!#)\s*(\w*)", line)
         m = re.fullmatch(r"([\W\d_]*)(?:(codex|gemini)[.。](model|effort|review)|never send|%s)([\W_]*)([:=：＝])\s*(.*?)\s*"
                          % "|".join(RULES), line, re.I)
@@ -337,8 +335,7 @@ def scan(commit, parts, allow):
             for h in [digest("\0".join(map(str, (commit, where, n, x.start(), name, line))))[:8]] if h not in allow]
 
 
-def few(hits):
-    return "; ".join(hits[:10]) + (" and %d more" % (len(hits) - 10) if hits[10:] else "")
+few = lambda hits: "; ".join(hits[:10]) + (" and %d more" % (len(hits) - 10) if hits[10:] else "")  # noqa: E731
 
 
 def cmd_project(a):
@@ -349,11 +346,12 @@ def cmd_project(a):
     for s, c in t.items():
         print("%s: review %s · model %s · effort %s · duties: %s" % (SEATS[s], c["review"], c["model"] or "default",
               c["effort"] or "default", " ".join(c["duties"].split())[:200]))
-    files = git(["ls-files", "-z"], top).split("\0")
-    for k, v in {"never send (besides the defaults)": never, **goes(pid)}.items():
-        if isinstance(v, list) and k not in ("merge into", "may send"):  # a line with a slip in it guards nothing, without a word
-            v = ["%s (%s)" % (x, sum(p == x if k == "no secret in" else excluded(p, [x]) for p in files) or "names no file today")
-                 for x in v]
+    files, rules = git(["ls-files", "-z"], top).split("\0")[:-1], goes(pid)
+    rules["push to"] = ", ".join(x for x in (rules["push to"], rules.pop("address")) if x)
+    for k, v in {"never send (besides the defaults)": never, **rules}.items():
+        if isinstance(v, list) and k != "merge into":  # a line with a slip in it guards nothing, without a word
+            v = ["%s (%s)" % (x, sum(p == x if k == "no secret in" else not barred([x], p) if k == "may send" else excluded(p, [x])
+                                     for p in files) or "names no file today") for x in v]
         print("%s: %s" % (k, (v if isinstance(v, str) else ", ".join(v)) or "nothing"))
 
 
@@ -380,10 +378,11 @@ def cmd_prepare(a):
         if git(["merge-base", base, commit], top).strip() != base:
             raise Stop("%s is not an ancestor of %s" % (base[:12], commit[:12]))
         way = git(["rev-list", "--reverse", "--topo-order", "%s..%s" % (base, commit)], top).split()
-        subject = "%d commits, the last: %s" % (len(way), subject)
+        subject = "%d commits, the last: %s" % (len(way), subject) if len(way) > 1 else subject
     elif len(parents.split()) > 1:
         raise Stop("%s is a merge commit; Trio reviews commits with one parent" % commit[:12])
     void, entries = hashlib.new(fmt, b"blob 0\0").hexdigest(), pairs(top, "diff", base, commit)
+    TAME.difference_update([x[6] for x in entries if x[0] in "RC" and x[5] not in TAME])  # the old text was never named as harmless
     ex, out, gone = exblobs(top, [base] + way, pats, void), set(), set()  # with every commit on the way
     steps = entries if not span else pairs(top, "diff-tree", "--stdin", "-r", "-m", "--no-commit-id", data=b"".join(
         x.encode() + b"\n" for x in way))  # a merge against each parent; Git passes over a line without its end
@@ -456,7 +455,7 @@ def answers(rid, pid):
     if r.get("look") != 1:  # nor does research from before S1, when Claude's own answer was not written to go out
         raise Stop("--after takes research that each answered alone: a review never gets a second look, and research gets one")
     if r["project"] != pid:
-        raise Stop("%s belongs to the project %s, whose team and page count for it: ask from there" % (rid, r["project"]))
+        raise Stop("%s belongs to the project %s, whose team and settings count for it: ask from there" % (rid, r["project"]))
     passed(d, r)
     got = {"claude": read(os.path.join(d, "claude-pass.md")).strip().partition("\n")[2]}  # less the line that names Claude
     for s in [s for s in SEATS if r["team"][s]["review"] == "yes"]:
@@ -527,7 +526,8 @@ def extras(a, pid, held, top, pats, web):
         root = pathlib.Path(os.path.realpath(os.path.expanduser(x)))
         if not re.fullmatch(r"[A-Za-z0-9][\w.-]{0,63}", root.name) or not (root / "SKILL.md").is_file():
             raise Stop("%r is not a skill: give a folder with a SKILL.md, or the plain name of one of Codex's own" % x)
-        at = [q for q in (root, *root.parents) if os.path.samefile(q, top)]  # this project, if the skill lies in it
+        both = [top] if web else [top, os.path.dirname(git(["rev-parse", "--path-format=absolute", "--git-common-dir"], top).strip())]
+        at = [q for q in (root, *root.parents) if any(os.path.samefile(q, x) for x in both)]  # this project, or the folder it is a copy of
         if web and (any(root.rglob(".git")) or any((q / ".git").exists() for q in root.parents)):  # this project, or another one
             raise Stop("skill %r is in a Git project, or holds one: with --web, name one outside any" % x)
         if any(os.path.samefile(root, q) for q in pathlib.Path(top).parents):
@@ -571,7 +571,7 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
             continue
         tokens[path], parts, hits = token, parts + texts, hits + found
         lines.append("- `%s`%s" % (path, label))
-    if not tokens and (kind == "review" or held):
+    if not tokens and (kind == "review" or held) and not (held and fields.get("into")):  # a picture alone: a vote for Ethan to lift
         raise Stop("nothing to send from %s: %s" % (fields["commit"][:12], "every file was held back: " + ", ".join(
             "%r (%s)" % tuple(x) for x in held) if held else "it changes no file"))
     (more, extra), listing = extras(a, pid, held, top, pats, kind == "research"), "\n".join(lines)
@@ -636,8 +636,8 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
                                 "; exceptions: " + ", ".join(exceptions) if exceptions else ""))
     print("material %s\nnext: %s" % (os.path.join(d, "material"), (
           "the profile's 'may send' covers this scope: trio.py run %s (the flow stands in work.md beside this helper: read it again "
-          "if it is no longer in view)" if may else "if Ethan named this scope, repeat it to him in one short line, then trio.py "
-          "run %s; if not, end the turn with the whole scope and a question") % rid))
+          "if it is no longer in view)" if may and not (a.skill or mcp or exceptions) else "if Ethan named this scope, repeat it in "
+          "one short line, then trio.py run %s; if not, end the turn with the whole scope and a question") % rid))
 
 
 def rundir(rid):
@@ -913,19 +913,19 @@ def cmd_answer(a):
     print(text if text.strip() else "(%s)" % ", ".join(why))
 
 
-def cmd_note(a):
-    log(project()[0], "note: " + a.text)
+cmd_note = lambda a: log(project()[0], "note: " + a.text) or print("noted in log.md")  # noqa: E731
 
 
 def lets(d, s):
     """'yes' or 'no' from the last line of an answer, or of Claude's verdicts; '' if that is not plain. A yes stands alone on its line."""
     text = read(os.path.join(d, "verdicts.md")) if s == "claude" else reply(os.path.join(d, "attempts", s), s)[0]
-    said = [re.match(r"(?i)[^\w\n]*MERGE[^\w\n]*[:：][^\w\n]*(yes|no)\b(.*)", x) for x in text.splitlines() if re.search(r"\w", x)]
-    words = [m[1].lower() for m in said if m]
+    lines = [x for x in text.splitlines() if re.search(r"\w", x)]
+    words = [m[1].lower() for m in (re.match(r"(?i)[^\w\n]*MERGE[^\w\n]*[:：][^\w\n]*(yes|no)\b", x) for x in lines) if m]
     if "no" in words:
         return "no"
     above = s in SEATS and re.search(r"(?i)\[\W*(high|medium)\W*\]", text[max(text.rfind("\nFINDINGS"), 0):])
-    return "yes" if words == ["yes"] and said[-1] and not above and not re.search(r"\w", said[-1][2]) else ""
+    alone = lines and re.fullmatch(r"(?i)[\s*_`#>-]*MERGE[\s*_`]*[:：][\s*_`]*yes[\s*_`.。]*", lines[-1])  # neither "yes?" nor "yes, if"
+    return "yes" if words == ["yes"] and alone and not above else ""
 
 
 few5 = lambda x, n=5: ", ".join(p if p.isprintable() else ascii(p) for p in sorted(x)[:n]) + " …" * (len(x) > n)  # noqa: E731
@@ -946,7 +946,6 @@ def away(top, rules, ref):
         to = git(["remote", "get-url", "--push", "--all", rules["push to"]], top).split("\n")[:-1]
         if [re.sub(r"^(https?://)[^/@]*@", r"\1", x) for x in to] == [rules["address"]]:  # a password in it stays out of the profile
             return " ".join(git(["ls-remote", to[0], ref], top).split()[::2])
-    return None
 
 
 def deliver(pid, top, into, new, base, far, rules, line):
@@ -956,9 +955,10 @@ def deliver(pid, top, into, new, base, far, rules, line):
     loose = git(["rev-list", "--ignore-missing", base, "--not", *there.split()], top).split()
     stay = "the profile names no remote" if not remote else "" if not loose else (
         few5([x[:12] for x in loose]) + " would go with it, and this vote is not on that")
+    rx = r"(?m)^worktree (.*)\n(?:(?!worktree ).*\n)*?branch %s$" % re.escape(ref)
+    where = lambda: [x for x in re.findall(rx, git(["worktree", "list", "--porcelain"], top)) if os.path.isdir(x)]  # noqa: E731
     try:  # Git itself refuses where a file that Git ignores or a rebase of Ethan's is in the way
-        home = [x for x in re.findall(r"(?m)^worktree (.*)\n(?:(?!worktree ).*\n)*?branch %s$" % re.escape(ref), git(
-            ["worktree", "list", "--porcelain"], top)) if os.path.isdir(x)]
+        home = where()
         paths = {p for x in pairs(top, "diff", at(top, ref), new) for p in x[5:]}
         busy = home and paths and git(["status", "--porcelain", "-uall", "--ignored", "--", *paths], home[0])
         if busy:
@@ -973,11 +973,15 @@ def deliver(pid, top, into, new, base, far, rules, line):
                 if away(top, rules, ref) != new:  # it may have arrived, and only the answer was lost
                     raise
             far = new
+        home = where()  # a push takes seconds: Ethan may have changed to another branch, which must not take this in
         git(["merge", "-q", "--ff-only", "--no-overwrite-ignore", "--no-autostash", new] if home else
             ["fetch", "-q", ".", "%s:%s" % (new, ref)], home[0] if home else top, hooks=True)
+        if at(top, ref) != new:
+            raise Stop("the folder is on another branch now")
     except Stop as e:
-        log(pid, "%s is %snot on %s here: %s" % (new[:12], "at %s, but " % remote if far == new else "", into, e))
-        raise
+        why = "%s is %snot on %s here: %s" % (new[:12], "at %s, but " % remote if far == new else "", into, e)
+        log(pid, why)
+        raise Stop(why)
     sent = "not pushed: " + stay if stay else "pushed to " + remote
     log(pid, "%s is on %s; %s" % (new[:12], into, sent))
     print("merged %s; %s" % (line, sent))
@@ -990,15 +994,15 @@ def cmd_land(a):
     rules = goes(pid)
     ask, remote, checks = RULED + rules["ask first"], rules["push to"], rules["checks"]
     into, base, tip = one.get("into"), one.get("base"), one["commit"]
-    if into not in rules["merge into"] or one["project"] != pid:
-        raise Stop("name the review of one whole change, made in a copy of its own as BRANCH..COMMIT, with a branch under 'merge into'")
+    on = git(["rev-parse", "--abbrev-ref", "HEAD"], top).strip()  # never from Ethan's folder: HEAD moves for the checks
+    if [one["project"], one.get("branch")] != [pid, on] or into not in rules["merge into"]:
+        raise Stop("name the vote on a whole change, BRANCH..COMMIT with a branch under 'merge into', and do it in that change's own copy")
     passed(d, one)
     ref, moved = "refs/heads/" + into, pairs(top, "diff", base, tip)
-    held = dict(one["held"])
     first = {p for x in moved for p in names(x) if excluded(p, ask)}
     says = lambda x, r, s: lets(x, s) if s == "claude" or judge(x, r, s)[0] == "complete" else ""  # noqa: E731 · a part says nothing
-    no |= {"no yes from " + ALL[s] for s in ALL if says(d, one, s) != "yes"}
-    lack = {"%s (%s)" % (x[6], str(held.get(x[6])).split(":")[0]) for x in moved if x[6] not in one["tokens"]}
+    no |= {("a no from " if says(d, one, s) == "no" else "no yes from ") + ALL[s] for s in ALL if says(d, one, s) != "yes"}
+    lack = {"%s (%s)" % (x[6], str(dict(one["held"]).get(x[6])).split(":")[0]) for x in moved if x[6] not in one["tokens"]}
     no |= {why + few5(x, len(x)) for why, x in (("for Ethan first: ", first), ("not shown to them: ", lack)) if x}
     no |= {"for Ethan first, as it went out with " + x for x in one["exceptions"]}
     if scan(tip, [("the message", a.message)], ()):  # it goes to the remote, and nobody has seen it
@@ -1007,7 +1011,8 @@ def cmd_land(a):
     for x in glob.glob(os.path.join(HOME, "runs", glob.escape(pid), "*")):
         r = load(os.path.join(x, "run.json"), {})
         if x != d and r.get("request") and (r["request"] == one["request"] or r["branch"] == one["branch"]):
-            before.append((r, [s for s in ALL if says(x, r, s) == "no"]))
+            whole = all(judge(x, r, s)[0] == "complete" for s in SEATS)  # else Claude's no may only mean that a member was out
+            before.append((r, [s for s in ALL if says(x, r, s) == "no" and (whole or s in SEATS)]))
     no |= {"%s has said no to exactly this before" % ALL[s] for r, who in before for s in who  # asking until a yes comes is no check
            if [r["request"], r["change"]] == [one["request"], one["change"]]}
     done = git(["log", "--format=%P %T", base], top).split("\n")  # what went in, by Git: the log also has what was refused at the remote
@@ -1018,8 +1023,9 @@ def cmd_land(a):
     now = lambda: (team(pid)[3], request(pid, one["branch"]), at(top, ref), away(top, rules, ref) if remote else "")  # noqa: E731
     line, (seen, asked, here, far) = "%s..%s into %s" % (base[:7], tip[:7], into), now()  # stops at a line that cannot be read
     # One commit without the steps, as nobody voted on them. Its Record line leads from any line of code to the run folder.
-    new = next((c for c in (here, far, git(["rev-parse", "HEAD"], top).strip()) if c not in (None, "", tip) and older(top, c, c) and git(
-        ["log", "-1", "--format=%P %T", c], top).split() == [base, one["tree"]]), "") or git(  # left by a call that was cut off
+    mine = lambda c: c not in (None, "", tip) and older(top, c, c) and [base, one["tree"], one["id"]] == git(  # noqa: E731
+        ["log", "-1", "--format=%P %T %(trailers:key=Record,valueonly)", c], top).split()  # left by a call that was cut off
+    new = next(filter(mine, (here, far, git(["rev-parse", "HEAD"], top).strip())), "") or git(
         ["commit-tree", tip + "^{tree}", "-p", base, "-m", "%s\n\nRecord: %s" % (a.message.strip(), one["id"])], top).strip()
     ids = {digest("\0".join((one["id"], x)))[:6]: x for x in no}  # an ID for each point, good for exactly these votes
     for i, words in a.ethan:
@@ -1035,9 +1041,10 @@ def cmd_land(a):
     if far is None:
         bad.add("%s is out of reach, or does not go to the address in the profile" % remote)
     elif far not in ("", new) and not older(top, far, base):
-        bad.add("%s has commits on %s that are not in this change: %s" % (remote, into, "merge %s/%s into it, and ask again from there" % (
-            remote, into) if older(top, here, far) or not older(top, far, far) else "%s has some of its own too, so it first takes in those, at "
-            "Ethan's word" % into))
+        more = "%s/%s" % (remote, into)
+        bad.add("%s has commits on %s that are not in this change: %s" % (remote, into, "merge %s into it, after a git fetch, and vote "
+                "again from there: prepare %s..HEAD" % (more, more) if older(top, here, far) or not older(top, far, far) else
+                "%s has some of its own too, so it first takes in those, at Ethan's word" % into))
     clean = lambda: git(["rev-parse", "HEAD"], top).strip() in (tip, new) and not git(  # noqa: E731
         ["status", "--porcelain", "-uall", "--ignore-submodules=none"], top)
     if not no | bad and not clean():
@@ -1051,8 +1058,8 @@ def cmd_land(a):
             code = subprocess.run(["bash", "-eo", "pipefail", "-c", checks] if os.name == "posix" else checks, cwd=top,
                                   shell=os.name != "posix", stdin=subprocess.DEVNULL, stdout=f, stderr=f).returncode
         extra = [x[3:] for x in git(["status", "--porcelain", "--ignored"], top).splitlines()]
-        log(pid, "checks on %s: exit %s: %s; output in %s/checks.txt; there beside the commit: %s" % (
-            new[:12], code, checks, d, few5(extra) or "nothing"))
+        log(pid, "checks on %s: exit %s: %s; output in %s/checks.txt; files there that are not in the commit: %s" % (
+            new[:12], code, checks, d, few5(extra) or "none"))
         bad |= {"the project's checks fail (exit %s): %s/checks.txt" % (code, d)} if code else set() if clean() else {
             "the checks changed what they checked"}
         with contextlib.suppress(Stop):  # a commit that somebody has made here meanwhile stays
@@ -1096,8 +1103,7 @@ def main():
     p = sub.add_parser("land")
     p.add_argument("run")
     p.add_argument("--message", required=True, help="the message of the one commit that goes in")
-    p.add_argument("--ethan", nargs=2, action="append", default=[], metavar=("ID", "WORDS"),
-                   help="Ethan's own words on one point that stands against it")
+    p.add_argument("--ethan", nargs=2, action="append", default=[], metavar=("ID", "WORDS"), help="Ethan's words on one point against it")
     for name in ("run", "status", "answer"):
         sub.add_parser(name).add_argument("run")
     sub.choices["run"].add_argument("--timeout", type=float, default=600)

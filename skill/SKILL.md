@@ -9,7 +9,7 @@ argument-hint: "[what is needed, in plain words] | [review [commit] [one-run cha
 
 Claude leads. Codex (the `codex` CLI) and Gemini (the `agy` CLI) are outside reviewers, with the duties Ethan sets for each project. The helper beside this file does the mechanical work; Claude does the judgement.
 
-Run the helper from the project's checkout (for research, from any folder) as `python3 -I ~/.claude/skills/trio/trio.py <command>`; where `python3` is missing (Windows), use `py -3 -I` instead. Talk to Ethan in his language. Show him only the helper lines that matter. Text between two commands can reach him condensed or not at all: keep it to one short line, and put whatever he must read or approve in the message that ends the turn.
+Run the helper from the project's checkout (for research, from any folder) as `python3 -I ~/.claude/skills/trio/trio.py <command>`; where `python3` is missing (Windows), use `py -3 -I` instead. Talk to Ethan in the language that Ethan writes in, and show only the helper lines that matter. Text between two commands can arrive condensed or not at all: keep it to one short line, and put whatever Ethan must read or approve in the message that ends the turn.
 
 ## Rules that always hold
 
@@ -32,6 +32,7 @@ Ethan types `/trio` once in a session. From then on plain words do:
 
 **Different in such work,** and only there:
 - The project's settings say once what may be sent and where a change may go. They cover every `prepare` and `ask` whose `next:` line begins `the profile's 'may send' covers this scope`: give the scope in one short line, and go on. On any other line start nothing, and ask.
+- A question for the web needs no yes either, in public terms and with nothing of the project in it. A skill or a server goes along only if Ethan named it.
 - You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what all three let in.
 - Never quote or describe a file that is held back, nor in a commit's subject, which goes out too.
 
@@ -39,11 +40,11 @@ Ethan types `/trio` once in a session. From then on plain words do:
 1. **Money, an account, a key, a download:** a paid service; a dependency or any other download that Ethan's words do not name.
 2. **A real credential** in the code. `--allow` and `--removed-ok` need Ethan's word too.
 3. **No way back, or outward:** deleting data, changing a database other than the one for tests, a message, a push that the settings do not name.
-4. **The words:** what was asked for cannot be built as asked, or leaves open a choice about the product that neither the project nor a measurement settles.
+4. **The words:** what was asked for cannot be built as asked, clashes with a duty or a rule that Ethan set earlier, or leaves open a choice about the product that neither the project nor a measurement settles and that is hard to change later. A small one is yours, such as how many days "the coming days" are: take the plain reading, or make it an argument, and say so in the report.
 5. **No agreement:** `land` says that a point is for Ethan (`work.md`, § 3).
-6. **No way on:** both members are out, the checks cannot be made to pass, or the app blocks a command that the work needs. Look for no way round a block: say what the command does, and what it would send.
+6. **No way on:** nothing is left to do but what waits for a member that is out or has failed twice in a row, the checks cannot be made to pass, or the app blocks a command that the work needs. Look for no way round a block: say what the command does, and what it would send.
 
-One message: what happened, your view, one question. What does not hang on it goes on. The project's own rules win where they are stricter. When Ethan says stop, put `STOP:` and his words at the top of the profile: the helper then sends and merges nothing in this project until he lifts it.
+One message: what happened, your view, one question. What does not hang on it goes on. The project's own rules win where they are stricter. When Ethan says stop, put `STOP:` and the words at the top of the profile: the helper then sends and merges nothing in this project until Ethan lifts it.
 
 ## The team and the settings
 
@@ -51,7 +52,7 @@ One message: what happened, your view, one question. What does not hang on it go
    - the project ID and its source (an alias, or the root commit);
    - the profile path;
    - the effective team: each member's duties, model and effort, and whether it reviews.
-2. If Ethan describes a team, draft the profile in this shape. Show it, and save it to the profile path only on his yes:
+2. If Ethan describes a team, draft the profile in this shape. Show it, and save it to the profile path only on Ethan's yes:
 
    ```
    codex.model:
@@ -73,7 +74,7 @@ One message: what happened, your view, one question. What does not hang on it go
    - Codex takes the model Ethan names (default `gpt-6.3-astra`) and the effort low, medium, high or xhigh.
    - Gemini's models come from `agy models`. The effort is part of the ID, as in `gemini-helium-high`.
    - The lines on what may be sent and where a change may go (`may send`, `merge into` and the rest) are in `work.md`, § 1. No member ever gets a write mode. The helper reads only these keys and the two duty sections. Keep the keys above the first `##` heading, one per line and each once, as shown. The helper stops on any other line there, on a key under a heading, and on a heading other than `## Codex` and `## Gemini`. In `never send`, put commas between patterns. A name (`*.sqlite`) or a folder (`private/`) counts at any depth. A path with a slash inside (`config/local.json`, `private/data/`) counts from the project's root, or in every folder after `**/`. Write brackets as they are (`app/[id]/`), and `?` for a space, `#`, comma or Chinese mark in a name. Braces, backslashes and `[^` stop the helper; an absolute path holds nothing.
-3. A later change ("Gemini checks accessibility too", "Codex at high effort") is an edit to that file. His sentence is the yes, also in the middle of work: make the change, say it back in one line, go on. What you think of yourself, you show and ask.
+3. A later change ("Gemini checks accessibility too", "Codex at high effort") is an edit to that file. Ethan's sentence is the yes, also in the middle of work: make the change, say it back in one line, go on. What you think of yourself, you show and ask.
 4. A fork or second copy that needs its own team, or a project Ethan names, gets an alias: `trio.py alias <name>`. The profile path then changes; run `trio.py project` again and show it. An alias belongs to this folder and its Git worktrees: once the folder is renamed, its profile does not apply, `never send` included.
 
 ## `/trio review [commit] [words]`
@@ -85,11 +86,11 @@ One message: what happened, your view, one question. What does not hang on it go
 
    `BASE..COMMIT` in place of the commit reviews all that changed between the two, as one change. `--skill` and `--facts` work as for `ask`.
 
-   If it stops (exit 3), give Ethan the reason in one line and what he can do, and stop. Two exceptions need Ethan's word for this run:
-   - `--allow ID`: he checked that scan hit and says it is safe;
-   - `--removed-ok PATH`: he confirms that the removed file's text did not move into the files sent.
-2. **Show the scope, then approve it.** `prepare` prints the project folder (the checkout), the full commit, the files to send, the files held back, the recipients and any exception. Ethan may never open that output, so tell him before every run:
-   - Only when his message itself named this commit, and either these files or the whole commit, go on without asking. First give him the scope in one short line: the folder's name, the commit, how many files go to which recipients, how many are held back, and any exception.
+   If it stops (exit 3), give Ethan the reason in one line and what can be done, and stop. Two exceptions need Ethan's word for this run:
+   - `--allow ID`: Ethan checked that scan hit and says it is safe;
+   - `--removed-ok PATH`: Ethan confirms that the removed file's text did not move into the files sent.
+2. **Show the scope, then approve it.** `prepare` prints the project folder (the checkout), the full commit, the files to send, the files held back, the recipients and any exception. Ethan may never open that output, so say it before every run:
+   - Only when Ethan's message itself named this commit, and either these files or the whole commit, go on without asking. First give the scope in one short line: the folder's name, the commit, how many files go to which recipients, how many are held back, and any exception.
    - Otherwise end the turn with the whole scope and one question, and wait. If you ask with a question card, the whole scope goes in the card.
    - An approval covers this run only. Never take it from an earlier run. A new `prepare` needs its own approval unless Ethan's words named the same scope.
 3. **Run.** Start `trio.py run <id>` in the background. A run starts once; to try again, prepare again. It prints status lines only. Each member is stopped at its limit, 600 s by default, so a run normally ends within about ten minutes.
@@ -134,13 +135,13 @@ One message: what happened, your view, one question. What does not hang on it go
 
 ## `/trio ask <question>`
 
-1. **Prepare.** Run `trio.py ask 'QUESTION'` with Ethan's question in his words. Keep the single quotes: in double quotes the shell runs backticks and `$( )`. Write an apostrophe inside as ’.
-   - Add `--file PATH` (repeatable) only for files Ethan names. If the question needs others, name them and ask him first.
+1. **Prepare.** Run `trio.py ask 'QUESTION'` with Ethan's question, word for word. Keep the single quotes: in double quotes the shell runs backticks and `$( )`. Write an apostrophe inside as ’.
+   - Add `--file PATH` (repeatable) only for files Ethan names. If the question needs others, name them and ask first.
    - A path counts from the project's root. `--at COMMIT` takes the files from that commit, HEAD by default. `--set` works as for review.
-   - `--web` makes it research, when Ethan asks for a search or the answer lies on the web: it works in any folder, and goes on under § Research below. Codex searches and opens pages, with up to three sub-agents; Gemini searches Google and opens nothing. It takes no project file. The question must be in public terms, with no code, path, name or data of the project: if his words are not, show him yours and ask. `--mcp URL` adds an MCP server that he names, for Codex.
-   - `--skill FOLDER` sends a skill that he names, all its files as they are on disk, to both members; one inside a Git project, this or another, cannot go with `--web`. `--skill NAME` calls one of Codex's own. `--facts` sends what you checked yourself, each fact with its source: `~/.trio/projects/<project>/facts.md`.
+   - `--web` makes it research, when Ethan asks for a search or the answer lies on the web: it works in any folder, and goes on under § Research below. Codex searches and opens pages, with up to three sub-agents; Gemini searches Google and opens nothing. It takes no project file. The question must be in public terms, with no code, path, name or data of the project: if Ethan's words are not, show yours and ask. `--mcp URL` adds an MCP server that Ethan names, for Codex.
+   - `--skill FOLDER` sends a skill that Ethan names, all its files as they are on disk, to both members; one inside a Git project, this or another, cannot go with `--web`. `--skill NAME` calls one of Codex's own. `--facts` sends what you checked yourself, each fact with its source: `~/.trio/projects/<project>/facts.md`.
    - A question that needs the web and the code takes two calls: research first, then the question with its files and your facts.
-   - Stops, approval and running are as for review (steps 1 to 3 there). Ethan's question, with the files he named, approves exactly that scope.
+   - Stops, approval and running are as for review (steps 1 to 3 there). Ethan's question, with the files named in it, approves exactly that scope.
 2. **Your own answer, blind.** While it runs, answer the question yourself, with reasons and file:line where it helps. Save it as `claude-pass.md` in the run folder, starting with a line with the commit's short hash, before you open any member's answer.
 3. **Status, then read.** Run `trio.py status <id>`, then `trio.py answer <id> <seat>` for each member that answered. An answer that ignores the question or the files counts as none: lower the count and say why. Check the claims that matter for the decision.
 4. **Report** to Ethan, in this order:

@@ -4,7 +4,7 @@
 
 ## 1. The settings, once for a project
 
-`trio.py project` prints them. If no `merge into` line is there, read the project's own rules and enough of the code, draft the lines, and end the turn with them and one question. Until Ethan's yes build nothing and send nothing.
+`trio.py project` prints them. If it says `merge into: nothing`, read the project's own rules and enough of the code, draft the lines, and end the turn with them and one question. If the request clashes with a duty or a rule that Ethan set earlier, ask that in the same message. Until Ethan's yes build nothing and send nothing.
 
 ```
 may send: backend/, frontend/, docs/
@@ -19,28 +19,29 @@ push to: origin, https://github.com/OWNER/REPO.git
 - **`may send`**: folders and files, from the project's root; `/` is all of it. What it does not name is held back, and then the change waits for Ethan.
 - **`no secret in`**: exact files that only look secret, such as tests with made-up passwords. A key in a known form is still held back.
 - **`merge into`**: one branch whose push changes nothing live, no site and no database. A live branch stays with Ethan.
-- **`checks`**: one command that covers what the project's CI covers, on a database of its own. Join with `&&` or with `;`, not both. Try it once in a fresh copy (§ 2) before you show it.
+- **`checks`**: one command that covers what the project's CI covers, on a database of its own. Join with `&&` or with `;`, not both. It must leave nothing behind that Git does not ignore (for Python, `-B`), or `land` says that it changed what it checked. Try it once before you show it, in a throw-away copy: `git worktree add --detach FOLDER`, then `git worktree remove FOLDER`.
 - **`ask first`**: whatever else says what the AIs or the CI may do, the script of the checks included. `.github/`, `.claude/`, `CLAUDE.md`, `AGENTS.md` and their like are always for Ethan first.
-- **`push to`**: the remote's name and its address, as `git remote get-url --push NAME` prints it, without a password. **Leave it out at first:** in a real project the first piece of work goes in on this Mac only. When Ethan has read its report and says "push", tell him how many commits the remote lacks, push the branch by its name once, never with force, and add the line. From then on `land` pushes.
+- **`push to`**: the remote's name and its address, as `git remote get-url --push NAME` prints it, without a password. **Leave it out at first:** in a real project the first piece of work goes in on this Mac only. When Ethan has read its report and says "push", push the branch by its name once, never with force, and add the line. From then on `land` pushes.
 - **`calls a day: 60`** is the limit for each member without a line. It stops a loop.
-- **The duties** under `## Codex` and `## Gemini` begin with who uses the project, where, and what it need not withstand. Without these words both vote no on finished work, over cases that nobody meets.
+- **The duties** under `## Codex` and `## Gemini` begin with who uses the project, where, and what it need not withstand. Without these words both vote no on finished work, over cases that nobody meets. Where the project does not say, guess, and tell Ethan that it is a guess. Neither has `review: no`: a merge needs the yes of both.
 
-`trio.py project` shows how many files each pattern names today. One that names none is a slip.
+A pattern that names no file is a slip: count with `git ls-files` before you ask, and with `trio.py project` once the lines are saved.
 
 ## 2. The work
 
 1. **The words.** Pick a short name. Write what Ethan asked for into `~/.trio/projects/<project>/requests/trio/<name>.md`, word for word, and nothing of yours. Both members get it with the vote, and judge the change by it.
-   - His later words on this work go below, with the time.
-   - Where his words answer something that you wrote ("yes, the second one"), add the sentences that he answered, under the line `Claude wrote, and Ethan answered:`.
-   - `[secret]` stands in for a secret. What he did not ask for, such as the repair of a merge of yours, begins with `Not asked for by Ethan:` and the reason.
-2. **More than one change?** If the need takes several that each stand alone, end the turn with the list, each item as the text that it will be judged by, and one question. After his yes each is a piece of work of its own. Its file holds that item and his yes, not the whole need, or both would miss the rest.
+   - Ethan's later words on this work go below, with the time. Words that only let a change in as it is do not: they go with `--ethan` (§ 3), as another request needs another vote.
+   - Where they answer something that you wrote ("yes, the second one"), add the sentences that they answer, under the line `Claude wrote, and Ethan answered:`.
+   - `[secret]` stands in for a secret. What Ethan did not ask for, such as the repair of a merge of yours, begins with `Not asked for by Ethan:` and the reason.
+2. **More than one change?** If the need takes several that each stand alone, end the turn with the list, each item as the text that it will be judged by, and one question. After Ethan's yes each is a piece of work of its own. Its file holds that item and the yes, not the whole need, or both would miss the rest.
 3. **A copy of its own:** `git worktree add -b trio/<name> ~/.trio/work/<project>/<name> BRANCH`, with the branch under `merge into`. Work, test and run `trio.py` in there: `EnterWorktree` with its `path` makes it the session's folder, and `ExitWorktree` with `keep` goes back; without them begin each command with `cd`. Ethan's folder stays as it is until the merge. Install what the checks need from the project's lock files.
-4. **Build** it with its tests, one commit for each step. A step that is risky, or that others build on, goes to one member or both on its own (`prepare COMMIT`). A change of one step skips that: its vote is its review.
+4. **Build** it with its tests, one commit for each step; no commit names an AI. A step that is risky, or that others build on, goes to one member or both on its own (`prepare COMMIT`), and what became of the findings goes into that run's `verdicts.md`, or the vote does not start. A change of one step skips that: its vote is its review.
 5. **The vote.** Run the project's checks, then `trio.py prepare BRANCH..HEAD`, with the branch by its name. It must print `for a vote on merging it into BRANCH`.
    - Before you start it, read `material/change.diff`, and look through `material/files/` for a credential that the scan missed: all of it goes out. A file that was held back makes the change wait for Ethan.
    - `run` it in the background and write your own pass meanwhile (`SKILL.md`, review, steps 3 to 6).
 6. **Your verdicts,** in `verdicts.md` in the run folder: each finding, yours too, with who found it, whether it is true and on which evidence, and what became of it. The last line is your own vote, and nothing else stands on it: `MERGE: yes` or `MERGE: no`. You wrote the change, so be the hardest of the three.
-   - Before you vote yes, once for each piece of work: repair what both members name, and what one of them shows to break a promise in the project's own files, even where they rate it low. If you leave it, write why.
+   - If all that is left is a member's point that only Ethan can lift, vote on the rest. Repair first what can be repaired, so that Ethan's word lets in the last commit.
+   - Before you vote yes, once for each piece of work: repair what both members name, and what one of them shows to break a promise in the project's own files, even where they rate it low. If you leave it, because nobody meets the case for instance, write why.
 7. **In it goes:** `trio.py land <run> --message '…'`, in the background, as the checks run inside it. The message says what changed and why, in plain words, and names no AI; the helper adds the `Record:` line. `land` counts the votes, sees that nothing has moved, runs the checks on the very commit that goes in, pushes it, and then moves the branch here. Nothing else merges or pushes.
 
 ## 3. When it does not go in
@@ -49,39 +50,42 @@ push to: origin, https://github.com/OWNER/REPO.git
 
 | It says | Do |
 |---|---|
-| `no yes from …`, after a no or a finding rated high or medium | **The point is right:** repair it, with a test that fails without the repair, commit, and vote again on the whole change. **It is wrong, or a matter of choice:** show it in the change, by a test or by a line in the project's own files, and vote again. **It cannot be shown that way:** one message to Ethan |
-| `no yes from …`, and the member failed or read only a part | Look at `status` for the reason, and prepare once more. A member at its limit is not a yes: this merge waits for it, and other work goes on |
+| `a no from …`, or `no yes from …` beside a finding rated high or medium | **The point is right:** repair it, with a test that fails without the repair, commit, and vote again on the whole change. **It is wrong, or a matter of choice:** show it in the change, by a test or by a line in the project's own files, and vote again. **It cannot be shown that way:** one message to Ethan |
+| `no yes from …`, and the member failed or read only a part | Look at `status` for the reason, write it into that run's `verdicts.md` without a vote of yours, and prepare once more. After a second failure in a row, or with a member at its limit, this merge waits, and other work goes on |
 | `has said no to exactly this before` | Nobody is asked again until a yes comes. It takes a new commit, or Ethan |
 | `three votes … have ended without agreement`, `for Ethan first`, `not shown to them` | One message to Ethan |
 | `the project's checks fail` | The output is in `checks.txt` in the run folder. Repair, and vote again. If they fail without your change too, that is a piece of work of its own, or Ethan's |
-| `has moved since`, `has commits on …` | Merge that branch into yours, run the checks, and vote again from there |
-| `unfinished work of Ethan's` | Tell him in one line which file. The same `land` goes on afterwards |
-| the remote refused, or is out of reach | Nothing went in, here either. The same `land` later. Never force, and never push by hand |
+| `this folder is not a clean copy of …`, or `the checks changed what they checked` | See `git status` there. Commit what belongs to the change and vote again; take away what a try or the checks left, and give the same `land` again. If the checks leave it each time, the line in the settings needs a change, with Ethan's yes, and then a new vote |
+| `has moved since` | Merge BRANCH into yours, run the checks, and vote again: `prepare BRANCH..HEAD` |
+| `… has commits on BRANCH that are not in this change` | `git fetch`, merge `origin/BRANCH` into yours, run the checks, and vote again **from the remote's branch**: `prepare origin/BRANCH..HEAD`. From the old one here, other people's commits would count as yours |
+| `BRANCH has some of its own too` | Here and the remote have each gone their own way. One message to Ethan: BRANCH here first has to take in the remote's commits |
+| `unfinished work of Ethan's` | Tell Ethan in one line which file. The same `land` goes on afterwards |
+| `… is not on BRANCH here`: the remote refused, or is out of reach | Nothing went in, here either. The same `land` later. Never force, and never push by hand |
+| `… is at origin, but not on BRANCH here` | It is pushed. See what holds Ethan's folder, and give the same `land` again: it finishes with the same commit |
 
 **One message to Ethan:** what was asked for; each point against it in a line, with who said it and on which evidence; your view; one question. Work that does not hang on it goes on. Then:
-- His answer changes what is asked: it goes into the request file, and all three vote again.
-- It lets this change in as it is: `trio.py land <run> --message '…' --ethan ID 'his words'`, once for each point that he lifts, with the ID that `land` printed for it. Only words that he wrote, about that point.
+- The answer changes what is asked: it goes into the request file, and all three vote again.
+- It lets this change in as it is: `trio.py land <run> --message '…' --ethan ID 'the words'`, once for each point that it lifts, with the ID that `land` printed for it. Only words that Ethan wrote after seeing that point; for an `--allow` or a `--removed-ok`, the words that allowed it: do not ask twice.
 
-**The way back** is a piece of work like any other: `git revert <commit>` in a new copy, with its own words, its vote and its checks. Ethan's word alone is enough too, through `--ethan`.
+**The way back** is a piece of work like any other: `git revert <commit>` in a new copy, by the project's rules (its list of changes, say), with its own words, its vote and its checks. Here Ethan's word alone is enough: "take it back" already lets in a change that a member votes against or cannot vote on. Give those words with `--ethan` for each such point, and do not ask again.
 
 ## 4. The report
 
-One message, when all that was asked for is in or nothing can go on:
+Clear up first, once `land` has said `merged`: `git worktree remove <copy>`, never with force, and `git branch -D trio/<name>`. The steps stay in the repository, under `refs/trio/<run>`. Put what you decided alone, and whether it was measured, into the log: `trio.py note '…'`.
+
+Then one message, when all that was asked for is in or nothing can go on. For one small change a few lines do. Leave out what is empty:
 
 1. What is done, in a sentence: in which branch, pushed or not. Then what is different for whoever uses it.
-2. For each piece of work: the commit, the rounds, who said no and what answered it, the checks.
-3. The true findings that you left, and why.
-4. What you decided alone, and which of it you measured. Each change of the settings.
-5. What is not verified, and what waits, and for whom.
-6. What was used of each quota, where the client shows it.
-7. The way back: `git revert <commit>`, or "take it back" in plain words.
-
-Then take the copy away with `git worktree remove`, never with force, once its work is in. Its steps stay in the repository, under `refs/trio/<run>`.
+2. For each piece of work: the commit, the rounds, who said no and what answered it, the checks, and what went to whom.
+3. The true findings that you left, and why. What is not verified.
+4. What you decided alone. Each change of the settings.
+5. What waits, and for whom. A member that is out, or close to its limit.
+6. The way back: `git revert <commit>`, or "take it back" in plain words.
+7. After the first piece of work in a project: how many commits the remote lacks, and one question, whether to push. Say that the yes adds `push to`, so that later merges go out without a question.
 
 ## 5. The trace
 
 - **From a line of code back:** `git blame` gives the commit, and its `Record:` line is the run. `~/.trio/runs/<project>/<run>/` holds the request and the question (`briefs/`), what was sent (`material/`), both raw answers (`attempts/`), your pass, your verdicts, the settings as they stood (`profile.md`) and the output of the checks.
-- **`~/.trio/projects/<project>/log.md`** has a line for each call, vote, check, merge and refusal, with its time, and says how to undo a merge.
-- **`trio.py note '…'`** adds a line of yours: what you decided alone and whether it was measured, and what the project's CI said about the pushed commit.
+- **`~/.trio/projects/<project>/log.md`** has a line for each call, vote, check, merge, refusal and note, with its time, and says how to undo a merge. What the project's CI says about a pushed commit goes in with `note`, too.
 
 **In a new session,** `git worktree list` names the copies that are still there. The request file and the last lines of `log.md` say where each one stands: go on from there, and ask nothing that they answer.

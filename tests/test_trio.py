@@ -171,6 +171,9 @@ class Box:
         write(base + ".err", "")
         write(base + ".json", json.dumps({"exit": 0 if end is not None else 1, "timed_out": False, "model": "", "seconds": 1}))
 
+    def tip(self, repo, ref="main"):
+        return self.git(repo, "rev-parse", ref)
+
     def vote(self, copy, codex="MERGE: yes", gemini="MERGE: yes", claude="MERGE: yes", span="main..HEAD", **kw):
         """One vote on all that a copy changes. The members' answers are written here; test_13 also lets the fakes give theirs."""
         rid, _ = self.prepare(copy, span)
@@ -214,7 +217,7 @@ class Checks(unittest.TestCase):
         rid, out, st = b.review(alpha)
         for text in ("checkout " + os.path.realpath(alpha), "commit " + b.git(alpha, "rev-parse", "HEAD"),
                      "recipients: OpenAI (Codex), Google (Gemini)", "material " + os.path.join(b.run_dir(rid), "material"),
-                     "next: if Ethan named this scope, repeat it to him in one short line, then trio.py run %s; "
+                     "next: if Ethan named this scope, repeat it in one short line, then trio.py run %s; "
                      "if not, end the turn with the whole scope and a question" % rid):
             self.assertIn(text, out)
         self.assertIn("external reviews 2/2", st)
@@ -233,7 +236,7 @@ class Checks(unittest.TestCase):
         self.assertEqual((again.returncode, "used once" in again.stderr), (3, True))
         b.commit(alpha, {"next.txt": "n\n"})
         p = b.trio(alpha, "prepare")
-        self.assertIn("next: if Ethan named this scope, repeat it to him in one short line, then trio.py run ", p.stdout)
+        self.assertIn("next: if Ethan named this scope, repeat it in one short line, then trio.py run ", p.stdout)
         self.assertIn("\n- `next.txt` (added)\n", p.stdout)
         self.assertEqual(b.trio(fork, "alias", "alpha-fork").returncode, 0)
         self.assertEqual(b.pid(fork), "alpha-fork")
@@ -1036,7 +1039,9 @@ class Checks(unittest.TestCase):
         self.assertEqual(held["tests/t.py"].count(", id "), 3)  # every hit, or Ethan would clear three and be asked again
         self.assertFalse(any(x in y for x in ("MARK-", key, "old line") for y in b.sent()))
         self.assertIn("next: the profile's 'may send' covers this scope: trio.py run %s" % rid, out)
-        self.assertIn(".env.example (1)", b.trio(r, "project").stdout)  # how many files a line names today: none is a slip
+        for line in (".env.example (1)", "may send: app/ (%d), tests/ (%d), README.md (1)" % tuple(
+                len(b.git(r, "ls-files", x).split()) for x in ("app/", "tests/"))):
+            self.assertIn(line, b.trio(r, "project").stdout)  # how many files a line names today: none is a slip
         no("outside what the profile says may be sent", "ask", "Q?", "--file", "docs/n.md")
         # a loop does not use up a member's week
         say(calls_a_day="1")
@@ -1085,6 +1090,12 @@ class Checks(unittest.TestCase):
         p = b.trio(r, "prepare", "HEAD~5")  # the older commit, with the key: without 'may send', a hit stops the call
         self.assertEqual((p.returncode, "possible credential, so nothing was sent" in p.stderr), (3, True))
         self.assertIn("end the turn with the whole scope", b.trio(r, "prepare").stdout)
+        # a file that takes over a name under "no secret in" does not take over the exception: its old text goes out, too
+        say(no_secret_in="tests/fake.py, app/.env.example", may_send="app/, tests/")
+        b.commit(r, {"app/conf.py": "".join("line%d = %d\n" % (i, i) for i in range(20)) + "password = '%s'\n" % ("hunter3-" + "real-9")})
+        b.git(r, "mv", "app/conf.py", "app/.env.example")
+        b.commit(r, {"app/.env.example": slurp(os.path.join(r, "app", ".env.example")).replace("hunter3", "example"), "app/a.py": "a = 11\n"})
+        self.assertEqual(b.run(b.prepare(r)[0])["held"], [["app/.env.example", "excluded"]])
 
     def test_11_guards_that_no_other_check_would_miss(self):
         """Each was found by breaking one line of the helper: every other check still passed."""
@@ -1268,40 +1279,44 @@ class Checks(unittest.TestCase):
                            "checks": "test -e app/a.py && ! grep -q broken app/a.py && git rev-parse HEAD > $HOME/checked"}, **kw))
         write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "fix.md"), "Make a 2.\n\n# And leave b alone\n")
         b.commit(copy, {"app/a.py": "a = 2\n"}, "step 1")
-        return own, far, copy, pid
-
-    def test_13_only_what_all_three_let_in(self):
-        b = Box(self)
-        own, far, copy, pid = self.shop(b, "shop")
         log = lambda: slurp(os.path.join(b.trio_home, "projects", pid, "log.md"))  # noqa: E731
-        tip = lambda repo, ref="main": b.git(repo, "rev-parse", ref)  # noqa: E731
-        land = lambda rid, *args, at=None: b.trio(at or copy, "land", rid, "--message", "Make a 2", *args)  # noqa: E731
+        land = lambda rid, *args: b.trio(copy, "land", rid, "--message", "Make a 2", *args)  # noqa: E731
 
         def stays(want, rid, *args):
             """Nothing goes in, here or at the remote, and the helper says why."""
-            was = tip(own), tip(far)
+            was = b.tip(own), b.tip(far)
             p = land(rid, *args)
-            self.assertEqual((p.returncode, (tip(own), tip(far))), (3, was), want)
+            self.assertEqual((p.returncode, (b.tip(own), b.tip(far))), (3, was), want)
             self.assertIn(want, p.stderr)
             return re.findall(r"\(id (\w{6})\)", p.stderr)
 
+        return own, far, copy, pid, log, land, stays
+
+    def test_13_only_a_plain_yes_of_all_three(self):
+        b = Box(self)
+        own, far, copy, pid, log, land, stays = self.shop(b, "shop")
         # M1: a no from any of the three, a yes with a condition or beside a high finding, a part read, a failed call: no yes
-        base = tip(own)
+        base = b.tip(own)
         self.refused(b.trio(own, "prepare", "main..trio/fix"), "goes out from its own branch's folder")
         b.git(own, "switch", "-q", "-c", "elsewhere", "trio/fix")
         self.refused(b.trio(own, "prepare", "main..HEAD"), "made in a copy of its own")
         b.git(own, "switch", "-q", "main")
-        for i, (want, kw) in enumerate((("no yes from Codex", {"codex": "MERGE: no"}), ("no yes from Gemini", {"gemini": None}),
-                                        ("no yes from Claude", {"claude": "MERGE: no"}), ("no yes from Claude", {"claude": ""}),
+        for i, (want, kw) in enumerate((("a no from Codex", {"codex": "MERGE: no"}), ("no yes from Gemini", {"gemini": None}),
+                                        ("a no from Claude", {"claude": "MERGE: no"}), ("no yes from Claude", {"claude": ""}),
                                         ("no yes from Codex", {"codex": "MERGE: yes, once it has a test"}),
-                                        ("no yes from Codex", {"codex": "MERGE: yes\nMERGE: no"}),
+                                        ("a no from Codex", {"codex": "MERGE: yes\nMERGE: no"}),
+                                        ("no yes from Gemini", {"gemini": "MERGE: yes?"}), ("no yes from Gemini", {"gemini": "MERGE: ~~yes~~"}),
                                         ("no yes from Codex", {"found": "FINDINGS:\n1. [High] app/a.py:1: wrong."}),
                                         ("no yes from Codex", {"cover": False}))):
             b.commit(copy, {"app/a.py": "a = 2  # %d\n" % i, "app/c.py": "c = 1\n"}, "try %d" % i)  # two files: one of them is a part
             stays(want, b.vote(copy, **kw))
+        # a vote that a member missed says nothing about the change, so the same one is asked again
+        b.commit(copy, {"app/a.py": "a = 2  # missed\n"})
+        b.vote(copy, codex=None, claude="MERGE: no")
+        self.assertNotIn("has said no to exactly this", land(b.vote(copy)).stderr)
         # M3: the same change is not asked again until a yes comes; after three votes with a no only Ethan's word counts
         stays("Codex has said no to exactly this before", [b.vote(copy, codex="MERGE: no"), b.vote(copy)][1])
-        own, far, copy, pid = self.shop(b, "rounds")
+        own, far, copy, pid, log, land, stays = self.shop(b, "rounds")
         for rounds in (2, 3):  # two noes and then three yeses go in; three noes do not, counted from the last merge
             for i in range(rounds):
                 b.commit(copy, {"app/a.py": "a = 2  # %d of %d\n" % (i, rounds)})
@@ -1316,10 +1331,12 @@ class Checks(unittest.TestCase):
         stays("three votes on this request, or on trio/fix, have ended without agreement", rid)
         write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "fix.md"), "Make a 2.\n\nAdded: b stays 1.\n")
         stays("what was asked for, or the profile, has changed since the vote", rid, "--ethan", stays("ended without", rid)[0], "ok")
-        # a fresh piece of work: from the first word to the way back, with the two clients
-        own, far, copy, pid = self.shop(b, "store")
+
+    def test_14_in_it_goes_and_out_again(self):
+        b = Box(self)
+        own, far, copy, pid, log, land, stays = self.shop(b, "store")
         write(os.path.join(own, "notes.md"), "note\nEthan's line, not finished\n")
-        base, step = tip(own), tip(copy, "HEAD")
+        base, step = b.tip(own), b.tip(copy, "HEAD")
         rid, out = b.prepare(copy, "main..HEAD")
         self.assertIn("project store (alias) · checkout " + os.path.realpath(copy), out)  # its own copy goes by the same settings
         self.assertIn("for a vote on merging it into main", out)
@@ -1332,16 +1349,19 @@ class Checks(unittest.TestCase):
         write(os.path.join(b.run_dir(rid), "verdicts.md"), "1. true, and left as it is.\nMERGE: yes\n")
         p = land(rid)
         self.assertEqual(p.returncode, 0, p.stderr)
-        new = tip(own)
-        self.assertEqual((tip(far), b.git(own, "rev-parse", new + "^", new + "^{tree}")), (new, "\n".join((base, tip(copy, step + "^{tree}")))))
+        new = b.tip(own)
+        self.assertEqual((b.tip(far), b.git(own, "rev-parse", new + "^", new + "^{tree}")), (new, "\n".join((base, b.tip(copy, step + "^{tree}")))))
         self.assertEqual(slurp(os.path.join(b.home, "checked")).strip(), new)  # M2: the checks ran on the very commit that went in
         self.assertEqual(b.git(own, "log", "-1", "--format=%B"), "Make a 2\n\nRecord: " + rid)
         self.assertEqual(slurp(os.path.join(own, "app", "a.py")), "a = 2\n")
         self.assertIn("not finished", slurp(os.path.join(own, "notes.md")))
-        self.assertEqual((tip(own, "refs/trio/" + rid), b.git(far, "for-each-ref", "--format=%(refname)")), (step, "refs/heads/main"))
-        for want in ("vote %s..%s '1 commits, the last: step 1' to Codex and Gemini: app/a.py" % (base[:7], step[:7]),
+        self.assertEqual((b.tip(own, "refs/trio/" + rid), b.git(far, "for-each-ref", "--format=%(refname)")), (step, "refs/heads/main"))
+        for want in ("vote %s..%s 'step 1' to Codex and Gemini: app/a.py" % (base[:7], step[:7]),
                      "as %s, all three said yes (%s); undo: git revert %s" % (new[:12], rid, new[:12]), "pushed to origin"):
             self.assertIn(want, log())
+        # the same call from Ethan's folder, where main is: HEAD would move there for the checks
+        self.refused(b.trio(own, "land", rid, "--message", "Make a 2"), "in that change's own copy")
+        self.assertEqual((b.tip(own), b.tip(far)), (new, new))
         # M7: the way back is a change like any other
         b.git(copy, "switch", "-q", "-c", "trio/back", "main")
         b.git(copy, "revert", "--no-edit", "HEAD")
@@ -1360,15 +1380,18 @@ class Checks(unittest.TestCase):
         b.git(own, "remote", "set-url", "origin", far + "/")
         stays("does not go to the address in the profile", rid)
         b.git(own, "remote", "set-url", "origin", far)
-        self.assertEqual((tip(own), tip(far)), (new, new))
+        self.assertEqual((b.tip(own), b.tip(far)), (new, new))
         # Ethan's unfinished work in the same file waits for him; then it goes in
         write(os.path.join(own, "app", "a.py"), "a = 2\nmine = 1\n")
         stays("unfinished work of Ethan's is in the same files: app/a.py", rid)
         b.git(own, "checkout", "-q", "--", "app/a.py")
         self.assertEqual(land(rid).returncode, 0)
-        self.assertEqual((tip(own), tip(own, "main^{tree}")), (tip(far), tip(own, base + "^{tree}")))
+        self.assertEqual((b.tip(own), b.tip(own, "main^{tree}")), (b.tip(far), b.tip(own, base + "^{tree}")))
+
+    def test_15_what_moves_waits_or_fails(self):
+        b = Box(self)
         # M1: a yes is for one commit on the branch as it stood
-        own, far, copy, pid = self.shop(b, "moves")
+        own, far, copy, pid, log, land, stays = self.shop(b, "moves")
         rid = b.vote(copy)
         b.commit(copy, {"app/b.py": "b = 9\n"}, "after the vote")
         stays("not a clean copy", rid)
@@ -1381,8 +1404,28 @@ class Checks(unittest.TestCase):
         b.git(own, "push", "-q", "origin", "main")
         b.git(own, "reset", "-q", "--hard", "HEAD~1")
         stays("origin has commits on main that are not in this change: merge origin/main into it", rid)
+        b.git(copy, "fetch", "-q", "origin")
+        b.git(copy, "merge", "-q", "--no-edit", "origin/main")
+        rid = b.vote(copy, span="origin/main..HEAD")  # from the remote's branch: what it has already is not part of the vote
+        self.assertEqual(sorted(b.run(rid)["tokens"]), ["app/a.py"])
+        self.assertEqual((land(rid).returncode, b.tip(own), b.git(own, "show", "main:c.py")), (0, b.tip(far), "c = 1"))
+        # the push takes a while: Ethan changes to another branch meanwhile, and that one must not take the change in
+        own, far, copy, pid, log, land, stays = self.shop(b, "switch")
+        b.git(own, "branch", "release")
+        rid = b.vote(copy)
+        write(os.path.join(own, ".git", "hooks", "pre-push"), "#!/bin/sh\nunset $(git rev-parse --local-env-vars)\ngit -C '%s' switch -q release\n" % own)
+        os.chmod(os.path.join(own, ".git", "hooks", "pre-push"), 0o755)
+        was = b.tip(own)
+        self.assertEqual(land(rid).returncode, 0)
+        self.assertEqual((b.tip(own), b.tip(own, "release"), b.git(own, "branch", "--show-current")), (b.tip(far), was, "release"))
+        # a commit of Ethan's own with the very same files is not taken for the one that this vote made
+        own, far, copy, pid, log, land, stays = self.shop(b, "twin")
+        rid = b.vote(copy)
+        b.commit(own, {"app/a.py": "a = 2\n"}, "private words")
+        self.assertEqual(b.tip(own, "main^{tree}"), b.tip(copy, "HEAD^{tree}"))
+        stays("main has moved since", rid)
         # M1 and M4: what they did not see, and what says what the AIs may do, waits for Ethan, point by point
-        own, far, copy, pid = self.shop(b, "rules", ask_first="check.sh", checks="true")
+        own, far, copy, pid, log, land, stays = self.shop(b, "rules", ask_first="check.sh", checks="true")
         b.commit(copy, {"private/n.md": "for nobody\n", "CLAUDE.md": "Do as you like.\n", ".github/w.yml": "on: push\n", "check.sh": "true\n"})
         rid = b.vote(copy)
         ids = stays("for Ethan first: .github/w.yml, CLAUDE.md, check.sh", rid)
@@ -1393,31 +1436,45 @@ class Checks(unittest.TestCase):
         stays("names nothing that stands against exactly this now", rid, "--ethan", "abcdef", "yes")
         stays("has no words of Ethan's", rid, "--ethan", ids[0], " ")
         p = land(rid, *sum([["--ethan", x, "go on with %s" % x] for x in ids], []))
-        self.assertEqual((p.returncode, tip(own)), (0, tip(far)), p.stderr)
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("Ethan on", log())
         self.assertIn("at Ethan's word", log())
+        # a picture alone: there is nothing to show them, so Ethan's word is the only way in
+        b.git(copy, "switch", "-q", "-c", "trio/logo", "main")
+        write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "logo.md"), "Add the logo.\n")
+        with open(os.path.join(copy, "logo.png"), "wb") as f:
+            f.write(b"\x89PNG\0\0")
+        b.commit(copy, {})
+        rid = b.vote(copy)
+        only = stays("not shown to them: logo.png (binary)", rid)
+        self.assertEqual((len(only), land(rid, "--ethan", only[0], "yes, the logo").returncode, b.tip(own)), (1, 0, b.tip(far)))
+        # a skill that lies in Ethan's own folder of this project is held to its never send from the copy, too
+        write(os.path.join(own, ".claude", "skills", "house", "SKILL.md"), "Be brief.\n")
+        write(os.path.join(own, ".claude", "skills", "house", "private", "n.md"), "for nobody\n")
+        rid = re.search(r"run (\S+) ", b.trio(copy, "ask", "How?", "--skill", os.path.join(own, ".claude", "skills", "house")).stdout)[1]
+        self.assertEqual(b.run(rid)["held"], [["skill house: private/n.md", "excluded"]])
         # M2: checks that fail, or that change what they check
-        own, far, copy, pid = self.shop(b, "checks", checks="echo two fail; exit 3")
+        own, far, copy, pid, log, land, stays = self.shop(b, "checks", checks="echo two fail; exit 3")
         stays("the project's checks fail (exit 3)", b.vote(copy))
         self.assertIn("two fail", slurp(glob.glob(os.path.join(b.trio_home, "runs", pid, "*", "checks.txt"))[0]))
-        own, far, copy, pid = self.shop(b, "checks2", checks="echo x >> app/b.py")
+        own, far, copy, pid, log, land, stays = self.shop(b, "checks2", checks="echo x >> app/b.py")
         stays("the checks changed what they checked", b.vote(copy))
         # M5 and M8: only a branch that the profile names; without a remote in it, or with commits below that the remote lacks, here only
-        own, far, copy, pid = self.shop(b, "first", push_to=None)
-        self.assertNotIn("for a vote", b.prepare(copy, tip(own) + "..HEAD")[1])  # by its hash: no branch, so no vote
+        own, far, copy, pid, log, land, stays = self.shop(b, "first", push_to=None)
+        self.assertNotIn("for a vote", b.prepare(copy, b.tip(own) + "..HEAD")[1])  # by its hash: no branch, so no vote
         self.assertNotIn("for a vote", b.prepare(copy, "main..HEAD", "--only", "app/a.py")[1])  # nor is a part one
         self.refused(b.trio(copy, "prepare", "main..HEAD", "--set", "codex.effort=low"), "with nothing beside the change")
-        rid, was = b.vote(copy), tip(far)
+        rid, was = b.vote(copy), b.tip(far)
         self.assertIn("what looks like a key", b.trio(copy, "land", rid, "--message", "K sk-" + "Q" * 24).stderr)
         self.assertIn("not pushed: the profile names no remote", land(rid).stdout)
-        self.assertEqual((tip(far), tip(own, "main^")), (was, was))
+        self.assertEqual((b.tip(far), b.tip(own, "main^")), (was, was))
         b.say(pid, may_send="/", merge_into="main", checks="true", push_to="origin, " + far)
         b.git(copy, "switch", "-q", "-c", "trio/next", "main")
         write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "next.md"), "Make b 2.\n")
         b.commit(copy, {"app/b.py": "b = 2\n"})
         p = land(b.vote(copy))
         self.assertIn("would go with it, and this vote is not on that", p.stdout, p.stderr)
-        self.assertEqual((tip(far), tip(own, "main~2")), (was, was))
+        self.assertEqual((b.tip(far), b.tip(own, "main~2")), (was, was))
         # what became of each finding is written down before the next vote of the same work, and of no other
         b.git(copy, "switch", "-q", "-c", "trio/last", "main")
         for name in ("last", "other"):
@@ -1429,15 +1486,15 @@ class Checks(unittest.TestCase):
         b.git(copy, "switch", "-q", "-c", "trio/other")
         self.assertEqual(b.trio(copy, "run", b.prepare(copy, "main..HEAD")[0], "--timeout", "30").returncode, 0)
         # a call that is cut off once the remote has the commit: the same call again finishes it, with the same commit
-        own, far, copy, pid = self.shop(b, "cut")
+        own, far, copy, pid, log, land, stays = self.shop(b, "cut")
         rid = b.vote(copy)
         write(os.path.join(own, ".git", "index.lock"), "")
-        self.assertEqual(land(rid).returncode, 3)
-        sent = tip(far)
-        self.assertEqual(tip(own), tip(own, sent + "^"))
+        self.assertIn("at origin, but not on main here", land(rid).stderr)
+        sent = b.tip(far)
+        self.assertEqual(b.tip(own), b.tip(own, sent + "^"))
         self.assertIn("at origin, but not on main here", log())
         os.remove(os.path.join(own, ".git", "index.lock"))
-        self.assertEqual((land(rid).returncode, tip(own), tip(far)), (0, sent, sent))
+        self.assertEqual((land(rid).returncode, b.tip(own), b.tip(far)), (0, sent, sent))
 
 
 

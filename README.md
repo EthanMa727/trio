@@ -4,9 +4,9 @@ A Claude Code skill for one person's three-member AI team.
 - **Claude leads.** It plans, writes code, verifies and decides.
 - **Codex and Gemini** take the duties set for each project. They work through their own command-line clients (`codex`, `agy`) and use only the owner's existing subscriptions.
 
-It offers four commands. They run on the Mac. What Trio is to become, and the next steps, are in `docs/plan.md`.
-- **`/trio run <goal>`** works through a whole task. Ethan approves one page: the goal, what counts as done, the steps, the folders that may be sent, what may be used, and the number of calls. Claude then builds, has each step reviewed, checks and repairs, and stops only for the reasons listed in `skill/SKILL.md`. It ends with a report on a branch of its own; nothing is merged or pushed.
-- **`/trio`** shows or sets the team for the current Git project. Each member has duties, a model and an effort.
+It runs on the Mac. What Trio is to become, and the next steps, are in `docs/plan.md`.
+- **Plain words.** After one `/trio` in a session Ethan says what is needed, such as "fix this". Claude builds it in a copy of its own. Codex and Gemini see the whole change and Ethan's words, and all three vote. If all say yes and the project's own checks pass, it is merged and pushed, and Ethan gets one report. If they do not agree, Ethan gets one message with one question. "Take it back" undoes it.
+- **`/trio`** alone shows or sets the team and the settings of the current Git project: each member's duties, model and effort, the folders that may be sent, the branch that changes go into, and the checks that must pass. Ethan approves them once.
 - **`/trio review [commit]`** reviews one commit, by default the latest. A merge commit is refused: name one of the commits it brought in. The steps:
   1. Claude writes its own pass first.
   2. Codex and Gemini review the same material, each in its own temporary copy, with their clients' read-only modes.
@@ -36,8 +36,8 @@ Before anything is sent:
   - links and submodules;
   - binary files and text that is not UTF-8;
   - unsafe names.
-- **Credential scan.** A small, pattern-based scan of everything a member receives stops the call before anything is written. In a `/trio run`, a hit in a file holds back that file instead. It knows the usual key formats, and a quoted value right behind a name such as `password`, or `DB_PASSWORD` if the value has a digit. It misses other forms, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL.
-- **Scope.** `prepare` prints the project folder, the commit, the files sent and held back, the recipients and any exception. Claude tells Ethan before every run: in one line if his request named that scope, otherwise in full, with a question, and it waits.
+- **Credential scan.** A small, pattern-based scan of everything a member receives stops the call before anything is written. Where the project's settings say what may be sent, a hit in a file holds back that file instead. It knows the usual key formats, and a quoted value right behind a name such as `password`, or `DB_PASSWORD` if the value has a digit. It misses other forms, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL.
+- **Scope.** `prepare` prints the project folder, the commit, the files sent and held back, the recipients and any exception. Inside the folders that Ethan approved in the project's settings, Claude goes on. Anywhere else it tells Ethan first: in one line if the request named that scope, otherwise in full, with a question, and it waits.
 
 The clients are called without any bypass flag and cannot write. Each reads its own copy of the material and the system's own files, not the home folder: Codex by a permission profile, agy by an agent with a reading tool and rules that refuse the rest. Their environment is an allow-list without API keys. In a task with project files neither has the web; a research question (`ask --web`) opens it and takes no project file.
 
@@ -45,8 +45,8 @@ The clients are called without any bypass flag and cannot write. Each reads its 
 
 | Path | What |
 |---|---|
-| `skill/SKILL.md`, `skill/run.md` | The flows Claude follows; the second is for `/trio run` |
-| `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer` |
+| `skill/SKILL.md`, `skill/work.md` | The flows Claude follows; the second goes from a request to the merge |
+| `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer`, `land`, `note` |
 | `skill/brief.md`, `skill/ask.md`, `skill/research.md`, `skill/second.md` | The briefs each member receives, for a review, a question, research on the web and the second look at it |
 | `tests/test_trio.py` | The offline checks, with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
@@ -56,4 +56,4 @@ The clients are called without any bypass flag and cannot write. Each reads its 
 
 Run the checks with `python3 -I -B -m unittest discover -s tests -q`.
 
-The rules of the full flow (approve once, three rounds, two repairs, CLOSED or NOT CLOSED, what "done" means) follow ideas from [skyhook-skills](https://github.com/skyhook-io/skyhook-skills), [superpowers](https://github.com/obra/superpowers), [adversarial-fix-loop-skill](https://github.com/cambium-earth/adversarial-fix-loop-skill) and [model-crosscheck](https://github.com/SameerKhan/model-crosscheck), all under the MIT licence. No text or code was copied.
+The rules follow ideas from others, all under the MIT licence; no text or code was copied. Approving once, three rounds and what "done" means: [skyhook-skills](https://github.com/skyhook-io/skyhook-skills), [superpowers](https://github.com/obra/superpowers) and [adversarial-fix-loop-skill](https://github.com/cambium-earth/adversarial-fix-loop-skill). Research in two looks: [model-crosscheck](https://github.com/SameerKhan/model-crosscheck), [agent-council](https://github.com/yogirk/agent-council) and [council-skill](https://github.com/tsenart/council-skill). Checks on the very commit that goes in: [gastown](https://github.com/gastownhall/gastown). The `Record:` line: [Entire](https://github.com/entireio/cli).

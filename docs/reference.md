@@ -5,16 +5,22 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
 ## Project identity
 
 - There is one profile location, outside every project: `~/.trio/projects/<id>/team.md`.
-- `<id>` is an alias that Ethan sets for a checkout. `trio.py alias <name>` stores it in `~/.trio/aliases.json`, keyed by the checkout's path.
+- `<id>` is an alias that Ethan sets for a checkout. `trio.py alias <name>` stores it in `~/.trio/aliases.json`, keyed by the checkout's path. It holds in that checkout's worktrees too.
 - Without an alias, `<id>` is the first 12 hex digits of the lowest root commit.
 - Forks share their root commit, so an alias keeps their teams apart. Every run shows the effective project and team.
-- The profile is a few `key: value` lines read by the helper (`codex.model`, `codex.effort`, `codex.review`, the same for `gemini`, and `never send`), then a `## Codex` and a `## Gemini` section with the duties in prose. Above the first heading only these settings, blank lines and a `# ` title may stand. These stop the run: any other line there; a setting under a heading, or a line shaped like one (with a list mark or number, bold, `=`, or a full-width `：`, `＝` or `。`) anywhere; a heading other than Codex or Gemini; a byte that is not UTF-8. Only the first word of a heading counts. A leading BOM and indentation are ignored. A key given twice keeps its last value, which `project` shows; `never send` lines add up.
+- The profile is a few `key: value` lines read by the helper (`codex.model`, `codex.effort`, `codex.review`, the same for `gemini`, `never send`, and the settings below), then a `## Codex` and a `## Gemini` section with the duties in prose. Above the first heading only these settings, blank lines and a `# ` title may stand. These stop the run: any other line there; a setting under a heading, or a line shaped like one (with a list mark or number, bold, `=`, or a full-width `：`, `＝` or `。`) anywhere; a heading other than Codex or Gemini; a byte that is not UTF-8. Only the first word of a heading counts. A leading BOM and indentation are ignored. A key given twice keeps its last value, which `project` shows; `never send` lines add up.
   - `never send` takes names or globs separated by commas (`，`, `、`, `;` and `；` also work). Quotes around a pattern are not part of it.
     - A name (`*.sqlite`) or a folder (`private/`, `*.egg-info/`) counts at any depth. A pattern with a slash inside (`config/local.json`, `private/data/`) counts from the project's root. After `**/` it counts at the root and in every folder.
     - A pattern that names a folder holds back everything in it, with or without the trailing `/`. `/a/`, `./a/` and `a/**` mean `a/`.
     - `a/**/b` holds `a/b` as well as `b` further down. In a pattern with a slash inside, `*` also crosses `/`.
     - Each pair of brackets counts both as a set of letters and as itself, so `app/[id]/*.[jt]sx` holds the `.tsx` files in the folder `[id]`. In a set, a backward range such as `r-i` in `[user-id]` counts for nothing.
     - Forms that Trio does not read stop the run: a space, `#`, `{`, `}`, `\`, `[^` (write `[!a]`), `[[:digit:]]`, a `[` still open at a comma or slash, and the marks a Chinese keyboard gives instead: `？`, `。`, `＊`, `／`, `．`, `【】`, `「」` and `·`. If a name really has one of these, or a comma, write `?` in its place.
+- **The settings** (S2), in the same place, all optional: `may send`, `no secret in`, `merge into`, `push to`, `checks`, `ask first`, `calls a day`. `work.md` § 1 says what each is for.
+  - With `may send`, a changed file that it does not name is held back, and a scan hit holds back its file instead of stopping the call.
+  - `no secret in` takes exact paths. It lifts the default names and the scan's rule on assigned values for them, not the rules on known forms of keys, and not for a file that was renamed onto such a name in the change.
+  - `merge into` needs `may send` and `checks`, and `push to` needs the remote's address beside its name.
+  - A line that begins with `STOP:` stops every `prepare`, `ask`, `run` and `land` in the project.
+  - The profile is stored with each call (`profile.md`), and a change of it is written into `log.md`.
 - One-run overrides (`--set`, duties included as `SEAT.duties=TEXT`) never change the profile.
 - Research (`ask --web`) also works outside Git and before a first commit. There `<id>` is `_none`, which no alias can be. A project that exists but cannot be named, such as a shallow clone, still stops it.
 
@@ -50,14 +56,17 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
   - Ethan can clear one match with `--allow ID`. The ID binds to that one match: the commit, the file or the section's path, the line within it, the position, the rule and the line's text. It still holds when `--only` narrows the scope, except for a match in a file name: its line in the brief's file list moves when an earlier file is dropped. It clears nothing in another commit.
 - **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. It also stops, with "nothing to send", when a commit changes no file or when every file in scope is held back (A19 for a question).
 - **Commit message.** The subject line is sent; the body is not.
-- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch fails that member's attempt, and that member is sent nothing; a member whose copy matches still runs. If the profile changed since `prepare`, or in a run its page, nothing starts: prepare again (D02).
-- **Approval** (A01). Every `prepare` prints the checkout, the full commit, one line for each file sent with what changed, the files held back, the recipients and any exception. Claude goes on only if Ethan's request named that scope, and first repeats it to him in one short line. Otherwise it ends the turn with the whole scope and a question. Longer text between two commands does not count as showing it: the app condenses it and its normal view hides the result (U1). Nothing stores an approval, with one exception: in a `/trio run`, the yes to the run's page, kept in `run.md`, covers every `prepare` inside its folders until the run ends.
+- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch fails that member's attempt, and that member is sent nothing; a member whose copy matches still runs. If the profile changed since `prepare`, nothing starts: prepare again (D02).
+- **Approval** (A01). Every `prepare` prints the checkout, the full commit, one line for each file sent with what changed, the files held back, the recipients and any exception. Claude goes on if the profile's `may send` covers the call, or if Ethan's request named that scope, and then first repeats it in one short line. Otherwise it ends the turn with the whole scope and a question. Longer text between two commands does not count as showing it: the app condenses it and its normal view hides the result (U1). A skill, an MCP server, `--allow` and `--removed-ok` always need Ethan's word. The only approval that is stored is Ethan's yes to the profile.
 
 ## Running
 
 - The calls are in § Clients. They use no bypass flag and no write mode.
 - **Environment.** Children get an allow-list only: home, path, user, shell, locale, temp, `CODEX_HOME`, and on Windows the system variables. API keys, `AGY_ADC_AUTH`, cloud credentials and endpoint overrides are not on it. Codex starts each command as `zsh -lc`, which reads `~/.zshenv`; until P4 a key exported there was in that command's environment (U3). The permission profile keeps that file shut, and `tools/smoke.py` checks it: set or not set, never the value.
 - **Single use.** A run starts once. To try again, prepare again.
+- **A day's calls.** `calls a day`, 60 for each member by default, counts over all projects and the last 24 hours, so that a loop cannot use up a week's quota.
+- **Verdicts first.** Before a vote starts, each earlier call of the same branch must have its `verdicts.md`.
+- **The log.** `~/.trio/projects/<id>/log.md` gets a line for each call, its end, each check, merge and refusal, each word of Ethan's that lets something in, each change of the profile, and each `trio.py note`.
 - **Time limit.** Each member has a wall limit, 600 s by default.
   - On expiry, Trio stops the process group, then kills it. Each step has a bounded wait.
   - The record says "group empty", "stopped the rest of its group" or "cleanup unconfirmed". Only the original group is checked. On Windows it says "not checked on Windows".
@@ -84,20 +93,36 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
 - A member's "tests pass" is a claim, not evidence.
 - Raw logs stay private in `~/.trio/runs/`. The report gives only the short reason.
 
+## Voting and merging
+
+- **A vote** is a review of `BRANCH..COMMIT`, with BRANCH under `merge into` and by its name, or `REMOTE/BRANCH` where the remote is ahead. It is prepared in a worktree of its own, from the branch that is checked out there. The brief carries Ethan's words from `requests/<branch>.md` and asks for a last line, `MERGE: yes` or `MERGE: no`.
+- **A yes** is that line and nothing else on it, once, as the last words of a complete review in which no finding is rated high or medium. Claude's is the last line of `verdicts.md`. Everything else is not a yes.
+- **`land` goes in this order:**
+  1. It runs only in the change's own copy, on the branch of the vote. HEAD moves there for the checks.
+  2. **The votes.** Three yeses. No file that is for Ethan first: `.github/`, `.gitlab-ci.yml`, `.claude/`, `.codex/`, `.gemini/`, `.agents/`, `.agent/`, `.mcp.json`, `CLAUDE*.md`, `AGENTS*.md`, `GEMINI*.md` and `ask first`. No changed file that they did not see. No `--allow` or `--removed-ok`. No earlier no to the very same change and request, wherever the branch stood. Fewer than three votes with a no since the last merge. Each such point gets an ID. `--ethan ID 'words'` lifts that one, for that one vote, and is logged.
+  3. **Nothing has moved:** the request, the profile, BRANCH here and at the remote, and the remote's address. Nothing lifts these.
+  4. **The checks,** in `bash -eo pipefail`, on a new commit: the voted tree, BRANCH as its only parent, the message with `Record: <run>`. The copy must be clean before and after. They run as Ethan's user, with the whole environment and without a time limit.
+  5. Step 3 once more.
+  6. **The remote,** with that one commit, no force, no tags, no submodules. Then BRANCH here, by fast-forward only, in the folder that has it checked out at that moment. If the remote refuses, BRANCH here stays as it was.
+- **Unfinished work** of Ethan's in the same files, ignored files included, stops it before the push. In other files it stays as it is.
+- **Not pushed although there is a remote:** when commits below this one are not there yet. The vote was not on those.
+- **Cut off on the way:** the same call finds its commit again by parent, tree and `Record:` line, and finishes.
+- **Kept:** the steps under `refs/trio/<run>`, here only.
+
 ## Open findings
 
 Each with what brings it back:
 
 | Comes back | Findings |
 |---|---|
-| Before a run or a review that names a skill | D09: the names of a skill's files, and skill and model names, are not scanned for credentials. D11: `uses: web` also lets a skill called `web` through. `hold` does not reach into a skill |
+| Before a call that names a skill | D09: the names of a skill's files, and skill and model names, are not scanned for credentials. `may send` does not reach into a skill |
 | When `codex --version` or `agy --version` is no longer the one in § Clients; Claude looks before each real task | None waits (D12 was repaired on Thu 24 Dec). Run `tools/smoke.py`, then name the new version in § Clients |
-| When a run is still on after a week | D10: a `started` in the future is taken |
-| Before the first alias | profile-13: an alias belongs to one folder, so the profile is lost in a worktree or after a rename. Two projects with one alias share a page. A call prepared before the alias was given still goes by the old profile |
+| Before the first alias | profile-13: an alias belongs to one folder, so the profile is lost when that is renamed. Two projects with one alias share the settings. A call prepared before the alias was given still goes by the old profile |
+| Before a project with slow or unsteady checks | `land` gives them no time limit; Claude stops the background task. It knows nothing of the CI at the remote |
 | Before a profile is edited by hand | profile-14: a short or misspelt key under a heading reads as prose |
 | Before a project of about 5,000 files | scope-9: Git stops looking for edited copies of excluded files |
 | Before Windows | A20, CN-09, A25, and profile-13 |
-| When a real case shows it | A21, A24, A26, N3, scope-8, CN-07; a skill file called `skill.md`; both members with only their last-review calls left; a pre-commit hook that reformats, after which `git commit -- FILES` leaves the old text staged; a commit that Ethan makes himself on the run's branch: a later call that sends the same file takes it along unremarked, and in a run of one step no member reviews it; a range that stops for nothing, because it merged a branch older than BASE that still had an excluded file; a credential that the scan does not see, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL |
+| When a real case shows it | A21, A24, A26, N3, scope-8, CN-07; a skill file called `skill.md`; a range that stops for nothing, because it merged a branch older than BASE that still had an excluded file; a credential that the scan does not see, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL |
 
 ## Clients
 
@@ -112,7 +137,7 @@ Verified on Thu 24 Dec 2026 with codex-cli 0.179.0 and agy 1.6.4, on synthetic m
   It starts by its real path. A short instruction goes on stdin; the final answer comes on stdout.
   - **Reading.** The profile `trio` grants its own folder, the system's minimum (`:minimal`), Codex's own program and Homebrew's Node; `/private/tmp` and `/private/var/tmp` are denied. Writes and the shell's network stay shut. `--sandbox` must not come back: it drops the profile without a word.
   - **Research** (`ask --web`) differs in three switches: `web_search="live"`, `--subagents`, and for each server that Ethan names `mcp_servers.mN={url="…", required=true, default_tools_approval_mode="writes"}`, which runs only the tools that the server marks as read-only.
-  - The profile governs files and shell commands only, and `--ignore-user-config` closes none of the other routes. The other switches close them: the apps connected to Ethan's ChatGPT account, plugins, hooks, saved command rules, pictures (written outside the sandbox), the web and other agents. The skills that Codex brings itself stay on offer in every call; `uses` on a page gates only the name that Trio adds.
+  - The profile governs files and shell commands only, and `--ignore-user-config` closes none of the other routes. The other switches close them: the apps connected to Ethan's ChatGPT account, plugins, hooks, saved command rules, pictures (written outside the sandbox), the web and other agents. The skills that Codex brings itself stay on offer in every call; `--skill NAME` only names one.
   - A switch that a later Codex does not know ends the call with an error, so a new name cannot open a route in silence. A new feature can: run `tools/smoke.py` after an update.
 - **agy:**
 
