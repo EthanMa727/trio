@@ -1,8 +1,8 @@
 ---
 name: trio
-description: Ethan's three-member team. Claude leads; Codex and Gemini review a commit, answer or research a question, or help through a whole task, with the duties set for this project; Claude verifies their claims and reports once. Runs only when Ethan types /trio.
+description: Ethan's three-member team. Claude leads; Codex and Gemini review, answer and research, with the duties set for this project. A change that Ethan asks for in plain words is built, voted on by all three, merged and pushed, with one report. Runs only when Ethan types /trio, once in a session.
 disable-model-invocation: true
-argument-hint: "[run <goal>] | [review [commit] [one-run changes]] | [ask <question>] | [team words]"
+argument-hint: "[what is needed, in plain words] | [review [commit] [one-run changes]] | [ask <question>] | [team words]"
 ---
 
 # Trio
@@ -21,30 +21,31 @@ Run the helper from the project's checkout (for research, from any folder) as `p
 - Report honestly. A missing or partial review is never presented as a full one.
 - If a client is missing or not logged in, report the reason and how to fix it (for example `codex login`). Never switch to another route.
 
-## `/trio run <goal>`
+## `/trio` and plain words
 
-Ethan approves one page; then you work through it to the end. Read `run.md` beside this file before you start, and again after a compaction or in a new session. `/trio run` without a goal goes on with the run in `~/.trio/projects/<project>/run.md`.
+Ethan types `/trio` once in a session. From then on plain words do:
 
-**Before his yes** to the page, build nothing and send nothing. The helper reads that file's first lines at each call: the folders, what is held back, what may be used, the calls.
+- **Something to change in the project** ("fix this", "add …", "take the last merge back"): build it, have it voted on, merge and push it, as `work.md` beside this file says. Read that file before the first one, and again after a compaction or in a new session. `/trio run …` means the same.
+- **A search on the web, or the others' view:** § `/trio ask`.
+- **A question, a doubt or a thought:** an answer, and no change.
+- **Words about the team or the settings:** the next section.
 
-**Different inside a run,** and only there:
-- The yes covers every `prepare` and `ask` for a step of the run whose `next:` line begins `for a step of the run`: give the scope in one short line, and go on. On any other line start nothing, and check the page. A `/trio review` or `/trio ask` that Ethan types meanwhile keeps its own approval, within the page's folders and calls.
-- Change those lines of the page, or a duty in the profile, only on Ethan's word. One sentence is enough, at any time: make the change, say it back in one line, and go on.
-- You choose the files inside the approved folders, and write the questions.
-- You repair, test and commit without being asked, on the run's own branch.
-- One finding, in your words with its evidence, or a fact that you checked, may go to the other member. Never quote or describe a file that is held back or outside the folders, nor in a commit's subject, which goes out too.
-- `--allow` and `--removed-ok` still need Ethan's word. For the same removal, once in a run is enough; a file that was made again and removed again needs a new one.
+**Different in such work,** and only there:
+- The project's settings say once what may be sent and where a change may go. They cover every `prepare` and `ask` whose `next:` line begins `the profile's 'may send' covers this scope`: give the scope in one short line, and go on. On any other line start nothing, and ask.
+- You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what all three let in.
+- Never quote or describe a file that is held back, nor in a commit's subject, which goes out too.
 
 **Stop and ask only for these.** You decide everything else, and list it in the report.
-1. **Outside the yes:** a real credential in the code (look at each `possible credential` that `prepare` names before you go on); an excluded file removed; a dependency or any other download (`npx`, `pip`, `brew`), an account, a key or a paid service that the page does not name.
-2. **The plan must change:** the goal, what counts as done, or a choice about the product or the architecture that neither the page nor evidence settles.
-3. **No progress:** a finding is still open after two repairs; a high finding would need a fourth round; the other member upholds a high finding that you still reject; the checks cannot be made to pass.
-4. **No way back, or outward:** deleting data, changing a database other than the run's own, merging, pushing, publishing, sending a message, spending money.
-5. **No way on:** both members are out; the branch is not the run's, or Ethan's own work is in a file that you must commit, or in a commit of yours; or the app blocks a command that the step needs. Look for no way round a block: say what the command does, and what it would send.
+1. **Money, an account, a key, a download:** a paid service; a dependency or any other download that Ethan's words do not name.
+2. **A real credential** in the code. `--allow` and `--removed-ok` need Ethan's word too.
+3. **No way back, or outward:** deleting data, changing a database other than the one for tests, a message, a push that the settings do not name.
+4. **The words:** what was asked for cannot be built as asked, or leaves open a choice about the product that neither the project nor a measurement settles.
+5. **No agreement:** `land` says that a point is for Ethan (`work.md`, § 3).
+6. **No way on:** both members are out, the checks cannot be made to pass, or the app blocks a command that the work needs. Look for no way round a block: say what the command does, and what it would send.
 
-To stop, write the state, then end the turn with what happened and one question. The project's own rules win where they are stricter.
+One message: what happened, your view, one question. What does not hang on it goes on. The project's own rules win where they are stricter. When Ethan says stop, put `STOP:` and his words at the top of the profile: the helper then sends and merges nothing in this project until he lifts it.
 
-## `/trio`: the team
+## The team and the settings
 
 1. Run `trio.py project`. Show Ethan:
    - the project ID and its source (an alias, or the root commit);
@@ -71,9 +72,9 @@ To stop, write the state, then end the turn with what happened and one question.
    - Leave a model or effort blank for the client's default.
    - Codex takes the model Ethan names (default `gpt-6.3-astra`) and the effort low, medium, high or xhigh.
    - Gemini's models come from `agy models`. The effort is part of the ID, as in `gemini-helium-high`.
-   - The profile cannot grant writes or widen what is sent. The helper reads only these keys and the two duty sections. Keep the keys above the first `##` heading, one per line and each once, as shown. The helper stops on any other line there, on a key under a heading, and on a heading other than `## Codex` and `## Gemini`. In `never send`, put commas between patterns. A name (`*.sqlite`) or a folder (`private/`) counts at any depth. A path with a slash inside (`config/local.json`, `private/data/`) counts from the project's root, or in every folder after `**/`. Write brackets as they are (`app/[id]/`), and `?` for a space, `#`, comma or Chinese mark in a name. Braces, backslashes and `[^` stop the helper; an absolute path holds nothing.
-3. A later change ("Gemini checks accessibility too", "Codex at high effort") is an edit to that file. Show the change; save it on his yes.
-4. A fork or second copy that needs its own team, or a project Ethan names, gets an alias: `trio.py alias <name>`. The profile path then changes; run `trio.py project` again and show it. An alias belongs to this folder: in a Git worktree, or once the folder is renamed, its profile does not apply, `never send` included.
+   - The lines on what may be sent and where a change may go (`may send`, `merge into` and the rest) are in `work.md`, § 1. No member ever gets a write mode. The helper reads only these keys and the two duty sections. Keep the keys above the first `##` heading, one per line and each once, as shown. The helper stops on any other line there, on a key under a heading, and on a heading other than `## Codex` and `## Gemini`. In `never send`, put commas between patterns. A name (`*.sqlite`) or a folder (`private/`) counts at any depth. A path with a slash inside (`config/local.json`, `private/data/`) counts from the project's root, or in every folder after `**/`. Write brackets as they are (`app/[id]/`), and `?` for a space, `#`, comma or Chinese mark in a name. Braces, backslashes and `[^` stop the helper; an absolute path holds nothing.
+3. A later change ("Gemini checks accessibility too", "Codex at high effort") is an edit to that file. His sentence is the yes, also in the middle of work: make the change, say it back in one line, go on. What you think of yourself, you show and ask.
+4. A fork or second copy that needs its own team, or a project Ethan names, gets an alias: `trio.py alias <name>`. The profile path then changes; run `trio.py project` again and show it. An alias belongs to this folder and its Git worktrees: once the folder is renamed, its profile does not apply, `never send` included.
 
 ## `/trio review [commit] [words]`
 
@@ -129,6 +130,8 @@ To stop, write the state, then end the turn with what happened and one question.
    6. The models, requested and reported, and the time taken.
    7. One question: which findings to fix.
 
+   Save the table as `verdicts.md` in the run folder: it is the record of what became of each finding.
+
 ## `/trio ask <question>`
 
 1. **Prepare.** Run `trio.py ask 'QUESTION'` with Ethan's question in his words. Keep the single quotes: in double quotes the shell runs backticks and `$( )`. Write an apostrophe inside as ’.
@@ -170,5 +173,5 @@ Outside a Git project the helper calls the project `_none`. `trio.py project` do
 ## Records
 
 - `~/.trio/runs/<project>/<id>/` holds `run.json`, `material/`, `briefs/`, `attempts/` and `claude-pass.md`, for reviews and questions alike. `~/.trio` is private (mode 700). Nothing in it is deleted by itself: it is the trace of who said what.
-- `~/.trio/projects/<project>/` holds the profile `team.md`, and for a run its page and state, `run.md`. The aliases are in `~/.trio/aliases.json`.
+- `~/.trio/projects/<project>/` holds the profile `team.md`, the requests, and `log.md`, a line for each call and each merge. The copies for work in hand are in `~/.trio/work/`, the aliases in `~/.trio/aliases.json`.
 - One-run settings never change the profile.

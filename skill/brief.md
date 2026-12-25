@@ -39,3 +39,4 @@ FINDINGS:
 
 If you found nothing to report, write this instead of FINDINGS:
 NO FINDINGS: two or three sentences on what you checked.
+{vote}

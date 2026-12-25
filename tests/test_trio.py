@@ -37,6 +37,8 @@ text = {{"good": head + "FINDINGS:\n1. [low] a.py:1 (after the change): x.\n", "
 if not diff:
     text = {{"good": head + "__ANSWER__: yes, for reason %d.\n" % len(SEAT),
             "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: none\nANSWER: looks fine to me.\n"}}.get(MODE, "")
+if "## Whether it may go in" in cap["brief"]:
+    text += "MERGE: yes\n"
 model = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--model=")), None)
 if SEAT == "codex":
     sys.stderr.write("workdir: %s\nmodel: %s\n" % (os.getcwd(), model or "gpt-fake"))
@@ -95,7 +97,6 @@ class Box:
         self.home, self.trio_home = os.path.join(self.root, "home"), os.path.join(self.root, "trio")
         os.makedirs(self.home)
         os.makedirs(os.path.join(self.root, "tmp"))
-        self.now = time.strftime("%Y%m%d-%H%M")
         self.fakes(codex, gemini)
 
     def fakes(self, codex, gemini):
@@ -157,10 +158,27 @@ class Box:
         return rid, out, self.trio(repo, "status", rid).stdout
 
     def say(self, pid, **kw):
-        """Write the page of a run: its first lines (None drops one), then text that the helper must not read."""
-        rows = dict({"run": "on", "started": self.now, "codex_calls": "9", "gemini_calls": "9"}, **kw)
-        write(os.path.join(self.trio_home, "projects", pid, "run.md"), "".join(
-            "%s: %s\n" % (k.replace("_", " "), v) for k, v in rows.items() if v is not None) + "\n# Goal\nfolders: everything/\n")
+        """Write the lines of the profile that grant something; None drops one."""
+        write(os.path.join(self.trio_home, "projects", pid, "team.md"), "".join(
+            "%s: %s\n" % (k.replace("_", " "), v) for k, v in kw.items() if v is not None))
+
+    def answer(self, rid, seat, end, cover=True, found="NO FINDINGS: I read it all."):
+        """What a member would have left behind, without starting a client; None: its client failed."""
+        r, base = self.run(rid), os.path.join(self.run_dir(rid), "attempts", seat)
+        toks = "".join("%s %s\n" % x for x in list(r["tokens"].items())[0 if cover else 1:])
+        text = "ASSIGNMENT: x.\nCOVERAGE:\n%s%s\n%s\n" % (toks, found, end)
+        write(base + ".out", text if seat == "codex" else json.dumps({"result": {"status": "SUCCESS", "response": text}}))
+        write(base + ".err", "")
+        write(base + ".json", json.dumps({"exit": 0 if end is not None else 1, "timed_out": False, "model": "", "seconds": 1}))
+
+    def vote(self, copy, codex="MERGE: yes", gemini="MERGE: yes", claude="MERGE: yes", span="main..HEAD", **kw):
+        """One vote on all that a copy changes. The members' answers are written here; test_13 also lets the fakes give theirs."""
+        rid, _ = self.prepare(copy, span)
+        self.answer(rid, "codex", codex, **kw)
+        self.answer(rid, "gemini", gemini)
+        self.blind_pass(rid)
+        write(os.path.join(self.run_dir(rid), "verdicts.md"), "Nothing was found.\n%s\n" % claude)
+        return rid
 
     def capture(self, seat):
         with open(os.path.join(self.home, "capture-%s.json" % seat), encoding="utf-8") as f:
@@ -684,7 +702,7 @@ class Checks(unittest.TestCase):
         self.assertIn("files/a.py line 3 (AWS key", outs[0].stderr)
         self.assertFalse(glob.glob(os.path.join(b.trio_home, "runs", "*", "*")))
         ids = re.findall(r"id ([0-9a-f]{8})", outs[0].stderr)
-        self.assertEqual((len(ids), len(set(ids))), (6, 6))  # the same line in two files has two IDs
+        self.assertEqual((len(ids), len(set(ids))), (5, 5))  # the same line in two files has two IDs; a new file goes once
         outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in ids[:-1]], [])))
         self.assertEqual((outs[-1].returncode, outs[-1].stderr.count(", id ")), (3, 1))
         outs.append(b.trio(r, "prepare", *sum([["--allow", i] for i in ids], [])))
@@ -704,7 +722,7 @@ class Checks(unittest.TestCase):
         outs.append(b.trio(r, "prepare", "--set", "gemini.duties=check %s" % key))
         self.assertIn("the brief for Gemini line", outs[-1].stderr)
         self.assertNotIn("the brief for Codex", outs[-1].stderr)
-        b.commit(r, {"m.py": "K = '%s' + '%s'\n" % (key, key) + "".join("K%d = '%s'\n" % (i, key) for i in range(5))})
+        b.commit(r, {"m.py": "K = '%s' + '%s'\n" % (key, key) + "".join("K%d = '%s'\n" % (i, key) for i in range(12))})
         outs.append(b.trio(r, "prepare"))
         self.assertIn("and 4 more", outs[-1].stderr)  # fourteen hits: ten listed
         listed, two = (re.findall(x, outs[-1].stderr) for x in (r"id (\w{8})", r"files/m\.py line 1 \(API key, id (\w{8})"))
@@ -979,104 +997,69 @@ class Checks(unittest.TestCase):
         b.fakes("dropped", "good")
         self.assertIn("Codex failed (unknown failure, exit 1)", ask("prepare")[1])
 
-    def test_10_the_yes_of_a_run(self):
+    def test_10_what_a_profile_lets_out(self):
         b = Box(self)
         r = b.repo("flow", {"app/a.py": "a = 1\n", "app/old.py": "old line\n" * 9, "app/dead.py": "dead\n"})
         base, pid = b.git(r, "rev-parse", "HEAD"), b.pid(r)
-        say = lambda **kw: b.say(pid, **dict({"folders": "app/, tests/, README.md", "hold": "*.lock"}, **kw))  # noqa: E731
+        good = {"may_send": "app/, tests/, README.md", "never_send": "*.lock", "no_secret_in": "tests/fake.py, .env.example"}
+        say = lambda **kw: b.say(pid, **dict(good, **kw))  # noqa: E731
         no = lambda want, *args: self.refused(b.trio(r, *args), want)  # noqa: E731
         early, _ = b.prepare(r)
         for i in range(2):
             b.commit(r, {"app/a.py": "a = %d\n" % (i + 2)})
-        # while a run is on, what its page does not name is not sent, and a page that cannot be read stops the call
-        for line in ("folders", "codex_calls", "gemini_calls", "started"):
-            say(**{line: None})
-            no(line.replace("_", " "), "prepare")
-        for bad in ({"run": "yes"}, {"run": None}, {"run": "on\nrun: done"}, {"run": "stopped\nrun: on"}, {"run": "done\nRun: on"},
-                    {"run": "done\n- run: on"}, {"run": "done\nrun： on"},  # a page that contradicts itself ends no run
-                    {"folders": "/, !lib/"}, {"folders": "app/，-app/x/"},  # which would leave nothing out
-                    {"codex_calls": "many"}, {"folders": " , "}, {"note": "x"}, {"started": "today"},
-                    {"hold": "*.lock\nhold: *.md"},  # a line given twice, where one list would be lost
-                    {"hold": '"*.lock"'}, {"hold": "`*.lock`, dist/"}, {"hold": "*.{lock,snap}"}, {"hold": "*.lock dist/"},
-                    {"hold": "*.lock，dist/。"}, {"hold": "*.lock, dist/？"},
-                    {"hold": "*.lock (lock files), dist/"}):  # forms that would hold nothing
+        # a line that would not be read as meant stops every call
+        for bad in ({"may_send": "/, !lib/"}, {"may_send": "app/，-app/x/"},  # which would leave nothing out
+                    {"never_send": "*.{lock,snap}"}, {"never_send": "*.lock dist/"}, {"never_send": "*.lock，dist/。"},
+                    {"never_send": "*.lock (lock files), dist/"}, {"may_sent": "app/"}, {"calls_a_day": "many"},
+                    {"calls_a_day": "3\ncalls a day: 9"}, {"never_send": "tests/"},  # it is under no secret in, too
+                    {"merge_into": "main"}, {"merge_into": "main", "checks": "true", "push_to": "origin"},  # to which address?
+                    {"merge_into": "main", "checks": "true; false && true"}):  # bash would forget that failure
             say(**bad)
-            no("run.md", "prepare")
-        say(started="20260101-0900")
-        no("14 days ago: ask Ethan for a new yes, or end it with 'run: stopped'", "prepare")
-        say(codex_calls="3", gemini_calls="1")
-        no("prepare again", "run", early)  # prepared before the yes, so its scope was never checked
-        # one commit: the folders count from the root, a hit holds back its file only, and the page's own list too
+            self.assertEqual(b.trio(r, "prepare").returncode, 3, bad)
+        say()
+        no("prepare again", "run", early)  # prepared before these lines were there, so its scope was never checked
+        # one commit: the folders count from the root, and a hit holds back its file only
         key = "sk-" + "Q" * 24
         os.makedirs(os.path.join(r, "lib"))
         b.git(r, "mv", "app/old.py", "lib/new.py")
         b.commit(r, {"app/a.py": "a = 9\n", "private/app/c.csv": "MARK-OUT\n", "README.md": "readme\n", "docs/n.md": "MARK-DOC\n",
-                     "tests/t.py": "K = '%s'\n" % key * 3, "app/poetry.lock": "MARK-LOCK\n", "README.md.bak": "MARK-BAK\n"},
-                 remove=("app/dead.py",))
+                     "tests/t.py": "K = '%s'\n" % key * 3, "app/poetry.lock": "MARK-LOCK\n", "README.md.bak": "MARK-BAK\n",
+                     "tests/fake.py": "password = 'hunter2-real-9'\n", ".env.example": "KEY=\n"}, remove=("app/dead.py",))
         rid, out, st = b.review(r)
         self.assertIn("external reviews 2/2", st)
-        self.assertEqual(sorted(b.run(rid)["tokens"]), ["README.md", "app/a.py", "app/dead.py"])
+        self.assertEqual(sorted(b.run(rid)["tokens"]), ["README.md", "app/a.py", "app/dead.py", "tests/fake.py"])
         held = dict(b.run(rid)["held"])
         self.assertEqual({k: v for k, v in held.items() if k != "tests/t.py"}, dict(
-            {k: "outside the run's folders" for k in ("private/app/c.csv", "docs/n.md", "README.md.bak", "lib/new.py")},
-            **{"app/poetry.lock": "held back by the run's page"}))
+            {k: "outside what the profile says may be sent" for k in ("private/app/c.csv", "docs/n.md", "README.md.bak", "lib/new.py",
+                                                                      ".env.example")}, **{"app/poetry.lock": "excluded"}))
         self.assertRegex(held["tests/t.py"], r"^possible credential: .*files/tests/t\.py line 1 \(API key, id \w{8}\)")
-        self.assertEqual(held["tests/t.py"].count(", id "), 6)  # every hit, or Ethan would clear three and be asked again
+        self.assertEqual(held["tests/t.py"].count(", id "), 3)  # every hit, or Ethan would clear three and be asked again
         self.assertFalse(any(x in y for x in ("MARK-", key, "old line") for y in b.sent()))
-        self.assertIn("calls, this one included: Codex 1 of 3, Gemini 1 of 1 · held back by the page: *.lock\n", out)
-        say(codex_calls="3", gemini_calls="2", hold="\n\nhold: *.lock")  # below the first blank line, so it is not read
-        self.assertIn("Gemini 2 of 2 · held back by the page: nothing\n", b.prepare(r)[1])
-        say(codex_calls="3", gemini_calls="1")
-        self.assertIn("next: for a step of the run, whose yes covers this scope, read its material, and only then trio.py run %s; "
-                      "a /trio review or ask that Ethan types meanwhile needs its own yes" % rid, out)
-        # the calls: a member at its limit is not asked; an attempt that never started does not count
-        no("Gemini 1 of 1", "prepare")
-        solo = ("--set", "gemini.review=no")
-        rid, out = b.prepare(r, *solo)
-        self.assertIn("Codex 2 of 3", out)
-        write(os.path.join(b.run_dir(rid), "briefs", "codex.md"), "changed\n")
-        b.trio(r, "run", rid)
-        first, second, third = [b.prepare(r, *solo)[0] for _ in range(3)]  # each was 2 of 3 when it was prepared
-        self.assertEqual([b.trio(r, "run", x).returncode for x in (first, second, third)], [0, 0, 3])
-        no("Codex 3 of 3", "prepare", *solo)
+        self.assertIn("next: the profile's 'may send' covers this scope: trio.py run %s" % rid, out)
+        self.assertIn(".env.example (1)", b.trio(r, "project").stdout)  # how many files a line names today: none is a slip
+        no("outside what the profile says may be sent", "ask", "Q?", "--file", "docs/n.md")
+        # a loop does not use up a member's week
+        say(calls_a_day="1")
+        no("Codex has had 1 calls in 24 hours", "run", b.prepare(r)[0])
+        say(may_send="/")
+        self.assertEqual(sorted(dict(b.run(b.prepare(r)[0])["held"])), ["app/poetry.lock", "tests/t.py"])  # "/" is the whole project
+        # a profile that changed after prepare: what it no longer lets out does not leave; and Ethan's stop stops everything
         say()
-        # a question: its files obey the same page; the web, a skill or a server only if the page names it
-        no("outside the run's folders", "ask", "Q?", "--file", "docs/n.md")
-        house = os.path.join(b.root, "skills", "house")
-        write(os.path.join(house, "SKILL.md"), "RULE\n")
-        url = "https://docs.example.invalid/mcp"
-        for args in (("ask", "Q?", "--web"), ("prepare", "--skill", house), ("prepare", "--skill", "openai-docs")):
-            no("does not name", *args)
-        say(uses="web")
-        no("does not name", "ask", "Q?", "--web", "--mcp", url)
-        uses = "web, %s/, openai-docs, %s" % (house, url)
-        say(uses=uses)
-        for args in (("ask", "Q?", "--web", "--mcp", url), ("prepare", "--skill", house, "--skill", "openai-docs")):
-            self.assertEqual(b.trio(r, *args).returncode, 0, args)
-        no("does not name", "ask", "Q?", "--web", "--mcp", "https://other.example.invalid/../docs.example.invalid/mcp")
-        self.assertIn("run: on since %s" % b.now, b.trio(r, "project").stdout)
-        # a page that changed after prepare, or a later yes: what it no longer lets out does not leave
-        ready, _ = b.prepare(r)
-        hour_ago = time.strftime("%Y%m%d-%H%M", time.localtime(time.time() - 3600))  # another time, at midnight too
-        for kw in ({"folders": "app/"}, {"hold": "*.lock, README.md"}, {"uses": "web"}, {"started": hour_ago},
-                   {"run": "stopped"}):
-            say(**dict({"uses": uses}, **kw))
-            no("prepare again", "run", ready)
-        say(uses=uses)  # nor does what the profile no longer lets out, or lets out to one member only
-        profile = os.path.join(b.trio_home, "projects", pid, "team.md")
-        asked = re.search(r"^run (\S+)", b.trio(r, "ask", "Q?", "--file", "README.md").stdout, re.M)[1]
-        for text, want in (("never send: README.md\n", "prepare again"), ("gemini.review: no\n", "prepare again"), ("odd\n", "cannot read")):
-            write(profile, text)
-            for rid in (ready, asked):
-                no(want, "run", rid)
-        os.remove(profile)
+        ready, asked = b.prepare(r)[0], re.search(r"^run (\S+)", b.trio(r, "ask", "Q?", "--file", "README.md").stdout, re.M)[1]
+        for kw, want in (({"may_send": "app/"}, "prepare again"), ({"never_send": "*.lock, README.md"}, "prepare again"),
+                         ({"gemini.review": "no"}, "prepare again"), ({"odd": "x"}, "cannot read"),
+                         ({"STOP": "Ethan: stop it all"}, "Only Ethan's word lifts it")):
+            say(**kw)
+            for x in (ready, asked):
+                no(want, "run", x)
+        self.assertEqual(b.trio(r, "prepare").returncode, 3)
+        say()
         kept = b.run(asked)
         write(os.path.join(b.run_dir(asked), "run.json"), json.dumps({k: v for k, v in kept.items() if k != "profile"}))
         no("prepare again", "run", asked)  # made by a helper that did not note the profile
         write(os.path.join(b.run_dir(asked), "run.json"), json.dumps(kept))
         self.assertEqual(b.trio(r, "run", asked).returncode, 0)  # not started till now, and the profile is as it was
-        say(uses=uses, codex_calls="8")  # another number of calls changes nothing
-        self.assertEqual(b.trio(r, "run", ready).returncode, 0)
+        self.assertEqual(slurp(os.path.join(b.run_dir(asked), "profile.md")).count("\n"), 3)  # as it stood at the call
         # the whole change: a file that came from an excluded one on the way stays out, though no end shows it any more
         b.git(r, "checkout", "-q", "-b", "side")
         b.commit(r, {".env": "MARK-WAY\n"})
@@ -1093,26 +1076,15 @@ class Checks(unittest.TestCase):
         no("into a file sent: '.env'. If Ethan", "prepare", base + "..HEAD")
         no("into a file sent: '.env'. If Ethan", "prepare", base + "..HEAD", "--only", "app/a.py")
         rid, out = b.prepare(r, base + "..HEAD", "--removed-ok", ".env")
-        self.assertEqual(sorted(b.run(rid)["tokens"]), ["README.md", "app/a.py", "app/dead.py"])
+        self.assertEqual(sorted(b.run(rid)["tokens"]), ["README.md", "app/a.py", "app/dead.py", "tests/fake.py"])
         self.assertEqual((b.run(rid)["base"], b.run(rid)["commit"]), (base, b.git(r, "rev-parse", "HEAD")))
         self.assertIn('"10 commits, the last: last one", compared with %s' % base[:12],
                       slurp(os.path.join(b.run_dir(rid), "briefs", "codex.md")))
         no("not an ancestor", "prepare", "HEAD.." + base)
-        # the end of the run ends its yes; "/" is the whole project
-        say(folders="/")
-        self.assertIn("docs/n.md", b.run(b.prepare(r, base + "..HEAD", "--removed-ok", ".env")[0])["tokens"])
-        inside, _ = b.prepare(r)
-        say(run="done")
-        no("prepare again", "run", inside)
-        say(run="done", started="20260101-0900", note="ended well")  # nor does it matter then how old or how tidy it is
-        self.assertNotIn("calls, this one included", b.prepare(r)[1])
-        p = b.trio(r, "prepare", "HEAD~5")  # the older commit, with the key: without a run, a hit stops the call
+        os.remove(os.path.join(b.trio_home, "projects", pid, "team.md"))
+        p = b.trio(r, "prepare", "HEAD~5")  # the older commit, with the key: without 'may send', a hit stops the call
         self.assertEqual((p.returncode, "possible credential, so nothing was sent" in p.stderr), (3, True))
         self.assertIn("end the turn with the whole scope", b.trio(r, "prepare").stdout)
-        # what the flow's text has Claude look for is what the helper prints
-        text = {x: slurp(os.path.join(os.path.dirname(TRIO), x)) for x in ("SKILL.md", "run.md", "trio.py")}
-        for name, x in (("SKILL.md", "for a step of the run"), ("SKILL.md", "possible credential"), ("run.md", "no result yet")):
-            self.assertTrue("`%s`" % x in text[name] and x in text["trio.py"], x)
 
     def test_11_guards_that_no_other_check_would_miss(self):
         """Each was found by breaking one line of the helper: every other check still passed."""
@@ -1124,7 +1096,7 @@ class Checks(unittest.TestCase):
         b.commit(r, {"app/a.py": "a = 2\n"})
         pid = b.pid(r)
         here, skills, url = os.path.join(b.trio_home, "projects", pid), os.path.join(b.root, "skills"), "https://docs.example.invalid/mcp"
-        say = lambda **kw: b.say(pid, **dict({"folders": "app/"}, **kw))  # noqa: E731
+        say = lambda **kw: b.say(pid, **dict({"may_send": "app/"}, **kw))  # noqa: E731
         no = lambda want, *args: self.refused(b.trio(r, *args), want)  # noqa: E731
         # a question: a copy of an excluded file, a link and a name with a backtick stay. Its files are those of --at
         no("'app/twin.txt' (same content as an excluded file), 'lnk' (not a file at", "ask", "Q?", "--file", "app/twin.txt",
@@ -1157,8 +1129,6 @@ class Checks(unittest.TestCase):
         for args in (("ask", "Q?", "--web", "--mcp", url), ("prepare", "--skill", "openai-docs")):
             no("which is not asked", *args, "--set", "codex.review=no")
         no("https:// address", "ask", "Q?", "--web", "--mcp", url.replace("o", "\u043e", 1))
-        say(uses=os.path.join(skills, "house"))
-        no("does not name", "prepare", "--skill", os.path.join(skills, "other", "house"))
         # the clients: no switch is missing, and Codex reads these folders and no others
         b.review(r)
         cx, gm = b.capture("codex")["argv"], b.capture("gemini")["argv"]
@@ -1168,33 +1138,25 @@ class Checks(unittest.TestCase):
         reads = re.findall(r'"([^"]+)"="read"', next(x for x in cx if x.startswith("permissions.trio.filesystem=")))
         self.assertLessEqual(set(reads), {":minimal", ".", cx[0], "/System/Library/OpenSSL"} | {
             "/opt/homebrew/" + x for x in ("bin", "opt", "Cellar", "etc/openssl@3")})
-        # the page: an empty one stops the call; a list may have Chinese commas; a move into its folders, or off its hold list
-        write(os.path.join(here, "run.md"), "")
-        no("run.md", "prepare")
+        # the profile: a list may have Chinese commas; a move into its folders, or off never send, frees nothing
         b.git(r, "mv", "lib/x.py", "app/x.py")
         b.git(r, "mv", "app/data.lock", "app/data.txt")
         b.commit(r, {"app/a.py": "a = 3\n", "app/n.snap": "a snapshot\n"})
-        say(hold="*.lock，*.snap")
+        say(never_send="*.lock，*.snap")
         rid, _ = b.prepare(r)
         self.assertEqual(dict(b.run(rid)["held"]), {
-            "app/x.py": "outside the run's folders", "app/data.txt": "held back by the run's page",
-            "app/n.snap": "held back by the run's page"})
+            "app/x.py": "outside what the profile says may be sent", "app/data.txt": "moved or copied from an excluded path",
+            "app/n.snap": "excluded"})
         self.assertIn("- 3 file(s) held back", slurp(os.path.join(b.run_dir(rid), "briefs", "codex.md")))
-        # the calls: Gemini's limit holds too when a run starts, and a call that failed, timed out or left no record counts
-        ago = lambda h: time.strftime("%Y%m%d-%H%M", time.localtime(time.time() - 3600 * h))  # noqa: E731
-        say(started=ago(1), codex_calls="2", gemini_calls="1")
-        one, two = b.prepare(r)[0], b.prepare(r)[0]
-        b.trio(r, "run", one)
-        no("Gemini 1 of 1", "run", two)
-        say(started=ago(2), codex_calls="3")
+        # the calls of a day: one that failed, or timed out, counts
+        say(calls_a_day="3")  # one was made above
         for mode, want in (("quota", (True, False)), ("hang", (False, True))):
             b.fakes(mode, "good")
             rid, _ = b.prepare(r)
             b.trio(r, "run", rid, "--timeout", "1")
             rec = json.loads(slurp(os.path.join(b.run_dir(rid), "attempts", "codex.json")))
             self.assertEqual((rec["exit"] == 1, rec["timed_out"]), want)  # it did fail, or time out
-        os.makedirs(os.path.join(b.run_dir(b.prepare(r)[0]), "attempts"))
-        no("Codex 3 of 3", "prepare")
+        no("Codex has had 3 calls in 24 hours, and the profile allows 3", "run", b.prepare(r)[0])
 
     def test_12_research_anywhere_and_a_second_look(self):
         b = Box(self)
@@ -1290,6 +1252,193 @@ class Checks(unittest.TestCase):
         with open(os.path.join(root, "install.sh"), encoding="utf-8") as f:  # the installer names every file of the skill
             self.assertEqual(sorted(re.search('files="(.*)"', f.read()).group(1).split()), sorted(
                 x for x in os.listdir(os.path.join(root, "skill")) if x != "__pycache__"))
+
+    def shop(self, b, name, **kw):
+        """A project of Ethan's with a remote, and a copy of its own for one piece of work: one step, not yet voted on."""
+        own = b.repo(name, {"app/a.py": "a = 1\n", "app/b.py": "b = 1\n", "notes.md": "note\n"})
+        far, copy = os.path.join(b.root, name + ".git"), os.path.join(b.root, name + "-copy")
+        b.git(b.root, "init", "-q", "--bare", "-b", "main", far)
+        b.git(own, "remote", "add", "origin", far)
+        b.git(own, "commit", "-q", "--allow-empty", "-m", name)  # another first commit would be another project; this is the tip
+        b.git(own, "push", "-q", "origin", "main")
+        b.git(own, "worktree", "add", "-q", "-b", "trio/fix", copy, "main")
+        pid = name
+        self.assertEqual(b.trio(own, "alias", name).returncode, 0)
+        b.say(pid, **dict({"may_send": "/", "never_send": "private/", "merge_into": "main", "push_to": "origin, " + far,
+                           "checks": "test -e app/a.py && ! grep -q broken app/a.py && git rev-parse HEAD > $HOME/checked"}, **kw))
+        write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "fix.md"), "Make a 2.\n\n# And leave b alone\n")
+        b.commit(copy, {"app/a.py": "a = 2\n"}, "step 1")
+        return own, far, copy, pid
+
+    def test_13_only_what_all_three_let_in(self):
+        b = Box(self)
+        own, far, copy, pid = self.shop(b, "shop")
+        log = lambda: slurp(os.path.join(b.trio_home, "projects", pid, "log.md"))  # noqa: E731
+        tip = lambda repo, ref="main": b.git(repo, "rev-parse", ref)  # noqa: E731
+        land = lambda rid, *args, at=None: b.trio(at or copy, "land", rid, "--message", "Make a 2", *args)  # noqa: E731
+
+        def stays(want, rid, *args):
+            """Nothing goes in, here or at the remote, and the helper says why."""
+            was = tip(own), tip(far)
+            p = land(rid, *args)
+            self.assertEqual((p.returncode, (tip(own), tip(far))), (3, was), want)
+            self.assertIn(want, p.stderr)
+            return re.findall(r"\(id (\w{6})\)", p.stderr)
+
+        # M1: a no from any of the three, a yes with a condition or beside a high finding, a part read, a failed call: no yes
+        base = tip(own)
+        self.refused(b.trio(own, "prepare", "main..trio/fix"), "goes out from its own branch's folder")
+        b.git(own, "switch", "-q", "-c", "elsewhere", "trio/fix")
+        self.refused(b.trio(own, "prepare", "main..HEAD"), "made in a copy of its own")
+        b.git(own, "switch", "-q", "main")
+        for i, (want, kw) in enumerate((("no yes from Codex", {"codex": "MERGE: no"}), ("no yes from Gemini", {"gemini": None}),
+                                        ("no yes from Claude", {"claude": "MERGE: no"}), ("no yes from Claude", {"claude": ""}),
+                                        ("no yes from Codex", {"codex": "MERGE: yes, once it has a test"}),
+                                        ("no yes from Codex", {"codex": "MERGE: yes\nMERGE: no"}),
+                                        ("no yes from Codex", {"found": "FINDINGS:\n1. [High] app/a.py:1: wrong."}),
+                                        ("no yes from Codex", {"cover": False}))):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % i, "app/c.py": "c = 1\n"}, "try %d" % i)  # two files: one of them is a part
+            stays(want, b.vote(copy, **kw))
+        # M3: the same change is not asked again until a yes comes; after three votes with a no only Ethan's word counts
+        stays("Codex has said no to exactly this before", [b.vote(copy, codex="MERGE: no"), b.vote(copy)][1])
+        own, far, copy, pid = self.shop(b, "rounds")
+        for rounds in (2, 3):  # two noes and then three yeses go in; three noes do not, counted from the last merge
+            for i in range(rounds):
+                b.commit(copy, {"app/a.py": "a = 2  # %d of %d\n" % (i, rounds)})
+                b.vote(copy, gemini="MERGE: no")
+            b.commit(copy, {"app/a.py": "a = 2  # repaired\n" * rounds})
+            rid = b.vote(copy)
+            if rounds == 2:
+                p = land(rid)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertRegex(log(), r"; before it a no from Gemini \S+, Gemini \S+\n")
+                b.git(copy, "reset", "-q", "--hard", "main")
+        stays("three votes on this request, or on trio/fix, have ended without agreement", rid)
+        write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "fix.md"), "Make a 2.\n\nAdded: b stays 1.\n")
+        stays("what was asked for, or the profile, has changed since the vote", rid, "--ethan", stays("ended without", rid)[0], "ok")
+        # a fresh piece of work: from the first word to the way back, with the two clients
+        own, far, copy, pid = self.shop(b, "store")
+        write(os.path.join(own, "notes.md"), "note\nEthan's line, not finished\n")
+        base, step = tip(own), tip(copy, "HEAD")
+        rid, out = b.prepare(copy, "main..HEAD")
+        self.assertIn("project store (alias) · checkout " + os.path.realpath(copy), out)  # its own copy goes by the same settings
+        self.assertIn("for a vote on merging it into main", out)
+        self.assertEqual(b.trio(copy, "run", rid, "--timeout", "30").returncode, 0)
+        for s in ("codex", "gemini"):  # Ethan's request word for word, with a line that looks like a heading
+            self.assertIn("> Make a 2.\n> \n> # And leave b alone\n", b.capture(s)["brief"])
+        stays("results stay hidden", rid)
+        b.blind_pass(rid)
+        stays("no yes from Claude", rid)
+        write(os.path.join(b.run_dir(rid), "verdicts.md"), "1. true, and left as it is.\nMERGE: yes\n")
+        p = land(rid)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        new = tip(own)
+        self.assertEqual((tip(far), b.git(own, "rev-parse", new + "^", new + "^{tree}")), (new, "\n".join((base, tip(copy, step + "^{tree}")))))
+        self.assertEqual(slurp(os.path.join(b.home, "checked")).strip(), new)  # M2: the checks ran on the very commit that went in
+        self.assertEqual(b.git(own, "log", "-1", "--format=%B"), "Make a 2\n\nRecord: " + rid)
+        self.assertEqual(slurp(os.path.join(own, "app", "a.py")), "a = 2\n")
+        self.assertIn("not finished", slurp(os.path.join(own, "notes.md")))
+        self.assertEqual((tip(own, "refs/trio/" + rid), b.git(far, "for-each-ref", "--format=%(refname)")), (step, "refs/heads/main"))
+        for want in ("vote %s..%s '1 commits, the last: step 1' to Codex and Gemini: app/a.py" % (base[:7], step[:7]),
+                     "as %s, all three said yes (%s); undo: git revert %s" % (new[:12], rid, new[:12]), "pushed to origin"):
+            self.assertIn(want, log())
+        # M7: the way back is a change like any other
+        b.git(copy, "switch", "-q", "-c", "trio/back", "main")
+        b.git(copy, "revert", "--no-edit", "HEAD")
+        self.refused(b.trio(copy, "prepare", "main..HEAD"), "requests/trio/back.md first")
+        write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "back.md"), "Take it back.\n")
+        rid = b.vote(copy)
+        # M6: the remote first. A refusal there, no answer from it, or another address: nothing goes in here either
+        hook = os.path.join(far, "hooks", "pre-receive")
+        write(hook, "#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        stays("git push failed", rid)
+        os.remove(hook)
+        os.rename(far, far + ".away")
+        self.assertIn("origin is out of reach", land(rid).stderr)
+        os.rename(far + ".away", far)
+        b.git(own, "remote", "set-url", "origin", far + "/")
+        stays("does not go to the address in the profile", rid)
+        b.git(own, "remote", "set-url", "origin", far)
+        self.assertEqual((tip(own), tip(far)), (new, new))
+        # Ethan's unfinished work in the same file waits for him; then it goes in
+        write(os.path.join(own, "app", "a.py"), "a = 2\nmine = 1\n")
+        stays("unfinished work of Ethan's is in the same files: app/a.py", rid)
+        b.git(own, "checkout", "-q", "--", "app/a.py")
+        self.assertEqual(land(rid).returncode, 0)
+        self.assertEqual((tip(own), tip(own, "main^{tree}")), (tip(far), tip(own, base + "^{tree}")))
+        # M1: a yes is for one commit on the branch as it stood
+        own, far, copy, pid = self.shop(b, "moves")
+        rid = b.vote(copy)
+        b.commit(copy, {"app/b.py": "b = 9\n"}, "after the vote")
+        stays("not a clean copy", rid)
+        b.git(copy, "reset", "-q", "--hard", "HEAD~1")
+        write(os.path.join(copy, "left.txt"), "x\n")
+        stays("not a clean copy", rid)
+        os.remove(os.path.join(copy, "left.txt"))
+        b.commit(own, {"c.py": "c = 1\n"}, "Ethan's own")
+        stays("main has moved since", rid)
+        b.git(own, "push", "-q", "origin", "main")
+        b.git(own, "reset", "-q", "--hard", "HEAD~1")
+        stays("origin has commits on main that are not in this change: merge origin/main into it", rid)
+        # M1 and M4: what they did not see, and what says what the AIs may do, waits for Ethan, point by point
+        own, far, copy, pid = self.shop(b, "rules", ask_first="check.sh", checks="true")
+        b.commit(copy, {"private/n.md": "for nobody\n", "CLAUDE.md": "Do as you like.\n", ".github/w.yml": "on: push\n", "check.sh": "true\n"})
+        rid = b.vote(copy)
+        ids = stays("for Ethan first: .github/w.yml, CLAUDE.md, check.sh", rid)
+        self.assertEqual(len(ids), 2)
+        stays("not shown to them: private/n.md (excluded)", rid)
+        for one in ids:
+            self.assertEqual(len(stays("(id ", rid, "--ethan", one, "yes, that one")), 1)
+        stays("names nothing that stands against exactly this now", rid, "--ethan", "abcdef", "yes")
+        stays("has no words of Ethan's", rid, "--ethan", ids[0], " ")
+        p = land(rid, *sum([["--ethan", x, "go on with %s" % x] for x in ids], []))
+        self.assertEqual((p.returncode, tip(own)), (0, tip(far)), p.stderr)
+        self.assertIn("Ethan on", log())
+        self.assertIn("at Ethan's word", log())
+        # M2: checks that fail, or that change what they check
+        own, far, copy, pid = self.shop(b, "checks", checks="echo two fail; exit 3")
+        stays("the project's checks fail (exit 3)", b.vote(copy))
+        self.assertIn("two fail", slurp(glob.glob(os.path.join(b.trio_home, "runs", pid, "*", "checks.txt"))[0]))
+        own, far, copy, pid = self.shop(b, "checks2", checks="echo x >> app/b.py")
+        stays("the checks changed what they checked", b.vote(copy))
+        # M5 and M8: only a branch that the profile names; without a remote in it, or with commits below that the remote lacks, here only
+        own, far, copy, pid = self.shop(b, "first", push_to=None)
+        self.assertNotIn("for a vote", b.prepare(copy, tip(own) + "..HEAD")[1])  # by its hash: no branch, so no vote
+        self.assertNotIn("for a vote", b.prepare(copy, "main..HEAD", "--only", "app/a.py")[1])  # nor is a part one
+        self.refused(b.trio(copy, "prepare", "main..HEAD", "--set", "codex.effort=low"), "with nothing beside the change")
+        rid, was = b.vote(copy), tip(far)
+        self.assertIn("what looks like a key", b.trio(copy, "land", rid, "--message", "K sk-" + "Q" * 24).stderr)
+        self.assertIn("not pushed: the profile names no remote", land(rid).stdout)
+        self.assertEqual((tip(far), tip(own, "main^")), (was, was))
+        b.say(pid, may_send="/", merge_into="main", checks="true", push_to="origin, " + far)
+        b.git(copy, "switch", "-q", "-c", "trio/next", "main")
+        write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "next.md"), "Make b 2.\n")
+        b.commit(copy, {"app/b.py": "b = 2\n"})
+        p = land(b.vote(copy))
+        self.assertIn("would go with it, and this vote is not on that", p.stdout, p.stderr)
+        self.assertEqual((tip(far), tip(own, "main~2")), (was, was))
+        # what became of each finding is written down before the next vote of the same work, and of no other
+        b.git(copy, "switch", "-q", "-c", "trio/last", "main")
+        for name in ("last", "other"):
+            write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", name + ".md"), "Make b 3.\n")
+        b.commit(copy, {"app/b.py": "b = 3\n"})
+        rid = b.vote(copy)
+        os.remove(os.path.join(b.run_dir(rid), "verdicts.md"))
+        self.refused(b.trio(copy, "run", b.prepare(copy, "main..HEAD")[0]), "write %s/verdicts.md first" % b.run_dir(rid))
+        b.git(copy, "switch", "-q", "-c", "trio/other")
+        self.assertEqual(b.trio(copy, "run", b.prepare(copy, "main..HEAD")[0], "--timeout", "30").returncode, 0)
+        # a call that is cut off once the remote has the commit: the same call again finishes it, with the same commit
+        own, far, copy, pid = self.shop(b, "cut")
+        rid = b.vote(copy)
+        write(os.path.join(own, ".git", "index.lock"), "")
+        self.assertEqual(land(rid).returncode, 3)
+        sent = tip(far)
+        self.assertEqual(tip(own), tip(own, sent + "^"))
+        self.assertIn("at origin, but not on main here", log())
+        os.remove(os.path.join(own, ".git", "index.lock"))
+        self.assertEqual((land(rid).returncode, tip(own), tip(far)), (0, sent, sent))
+
 
 
 if __name__ == "__main__":
