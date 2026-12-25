@@ -19,4 +19,4 @@ Use exactly this outline, with these words at the start of their lines:
 
 ASSIGNMENT: one line restating the question as you understood it.
 COVERAGE: none
-ANSWER: your answer and your reasons. Then one line for each source: `SOURCE: <address> | opened, or search result only | what it supports`. End with what would change your mind.
+ANSWER: your answer and your reasons, one claim at a time. A price or a share has its unit, currency and terms; a rule has its country. Then one line for each source: `SOURCE: <address> | opened, or search result only | its date, or "no date" | its own words that carry the claim, 25 at most | what it supports`. End with what your answer assumes, and what would change your mind.

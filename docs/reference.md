@@ -16,6 +16,7 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
     - Each pair of brackets counts both as a set of letters and as itself, so `app/[id]/*.[jt]sx` holds the `.tsx` files in the folder `[id]`. In a set, a backward range such as `r-i` in `[user-id]` counts for nothing.
     - Forms that Trio does not read stop the run: a space, `#`, `{`, `}`, `\`, `[^` (write `[!a]`), `[[:digit:]]`, a `[` still open at a comma or slash, and the marks a Chinese keyboard gives instead: `？`, `。`, `＊`, `／`, `．`, `【】`, `「」` and `·`. If a name really has one of these, or a comma, write `?` in its place.
 - One-run overrides (`--set`, duties included as `SEAT.duties=TEXT`) never change the profile.
+- Research (`ask --web`) also works where no project is, such as a folder outside Git. There `<id>` is `_none`, which no alias can be, and the hash of the question stands in for the commit.
 
 ## Material
 
@@ -27,7 +28,8 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
 - **Beside them** (P4), scanned, counted and listed like the rest:
   - `--skill FOLDER`: a skill that Ethan names, copied to `.agents/skills/<name>/` less its links, `.git/`, excluded, unsafe and binary files. The defaults hold in every skill, and the profile's `never send` only in one inside the project. Both go by path here, so a copy of an excluded file inside the skill is sent. `--skill NAME` calls one of Codex's own, and sends nothing;
   - `--facts`: what Claude checked itself, from the project's own `~/.trio/projects/<id>/facts.md` and from no other file (D08).
-- **Research** (`ask --web`, P4) sends the question alone. Its brief has no duties, project ID, commit or path, and it refuses `--file` and `--facts`.
+- **Research** (`ask --web`, P4) sends the question alone. Its brief has no duties, project ID, commit or path, and it refuses `--file` and `--facts`. With `--web` a skill inside any Git project, or a folder that holds one, is refused (D11).
+- **A second look** (`ask --after RUN`, S1) takes over the question of a piece of research and sends each member every complete answer to it, Claude's included, as `answers/A.md` and so on: the same files to both, in a random order, without names. Each brief says which answer is the member's own; `prepare` tells Claude alone whose the others are, and `run.json` keeps it (`letters`). The answers are scanned like all material. The helper refuses it for a review, for a question with files, for another second look, and before Claude's own answer and every attempt record are there. The web is open in it, so a member's answer from a page can reach the other: nothing private is in that folder.
 - **Exclusions.** The defaults (`.env*`, keys and certificates, `id_*`, `*secret*`, `*credential*`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`) plus the profile's `never send`, matched without regard to case. They apply to both old and new paths.
 - **Renames and copies** :
   - Git pairs files with `-M -C --find-copies-harder`. These checks run on the whole change, before `--only` narrows it.
@@ -61,7 +63,7 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
   - The record says "group empty", "stopped the rest of its group" or "cleanup unconfirmed". Only the original group is checked. On Windows it says "not checked on Windows".
 - **Interruption.** After Ctrl-C, SIGTERM or a closed terminal, no client starts; a run under `nohup` goes on when its terminal closes. For up to 10 s, Trio kills every client it started, including one that was still starting, until each member has left its attempt record. It says that cleanup is unconfirmed.
   - Limits: a worker that passed the check just before the stop still starts its client, which this loop then kills. The skill stops a background run with TaskStop, which sends SIGKILL about 1.5 s after its SIGTERM and can cut the loop short. A member with no attempt record has "no result yet", with cleanup unconfirmed: its worker is still running, or was stopped.
-- **Records.** `~/.trio` is private (700). The helper's own folders are 700 and its files 600; a file Claude writes there, such as `claude-pass.md`, is private through that folder. A run folder is deleted, best effort, at the first `prepare` or `ask` after 14 days. The clean-up takes nothing else (D03). So a run that is killed outright, or a crash, leaves both members' copies: macOS clears Codex's from the temporary folder after about three days, and Gemini's stays in `/private/var/tmp`, readable by this account only.
+- **Records.** `~/.trio` is private (700). The helper's own folders are 700 and its files 600; a file Claude writes there, such as `claude-pass.md`, is private through that folder. Trio deletes no record (S1, V7). A run that is killed outright, or a crash, leaves both members' copies: macOS clears Codex's from the temporary folder after about three days, and Gemini's stays in `/private/var/tmp`, readable by this account only.
 
 ## Counting reviews
 
@@ -88,14 +90,13 @@ Each with what brings it back:
 
 | Comes back | Findings |
 |---|---|
-| Before a run or a review that names a skill | D09: the names of a skill's files, and skill and model names, are not scanned for credentials. D11: `uses: web` also lets a skill called `web` through. A skill from a worktree, a clone or another private project goes with `--web`, and `hold` does not reach into a skill |
+| Before a run or a review that names a skill | D09: the names of a skill's files, and skill and model names, are not scanned for credentials. D11: `uses: web` also lets a skill called `web` through. `hold` does not reach into a skill |
 | When `codex --version` or `agy --version` is no longer the one in § Clients; Claude looks before each real task | None waits (D12 was repaired on Thu 24 Dec). Run `tools/smoke.py`, then name the new version in § Clients |
 | When a run is still on after a week | D10: a `started` in the future is taken |
 | Before the first alias | profile-13: an alias belongs to one folder, so the profile is lost in a worktree or after a rename. Two projects with one alias share a page. A call prepared before the alias was given still goes by the old profile |
 | Before a profile is edited by hand | profile-14: a short or misspelt key under a heading reads as prose |
 | Before a project of about 5,000 files | scope-9: Git stops looking for edited copies of excluded files |
 | Before Windows | A20, CN-09, A25, and profile-13 |
-| Before a data folder other than `~/.trio` is used (`TRIO_HOME`) | D15 (Codex's follow-up, medium; not verified here): characters such as `[1]` in its name can match a folder beside it when old runs are deleted |
 | When a real case shows it | A21, A24, A26, N3, scope-8, CN-07; a skill file called `skill.md`; both members with only their last-review calls left; a pre-commit hook that reformats, after which `git commit -- FILES` leaves the old text staged; a commit that Ethan makes himself on the run's branch: a later call that sends the same file takes it along unremarked, and in a run of one step no member reviews it; a range that stops for nothing, because it merged a branch older than BASE that still had an excluded file; a credential that the scan does not see, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL |
 
 ## Clients

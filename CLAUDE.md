@@ -64,7 +64,7 @@ They come from Ethan's decisions and hold until he changes them.
 
 The trusted interpreter, by absolute path: `/opt/homebrew/opt/python@3.11/bin/python3.11 -I -B`. The helper itself must also run on Python 3.9, macOS's `/usr/bin/python3`.
 
-Offline checks, about 49 s on 3.11 and 71 s on 3.9 (11 s and 18 s with one process for each check, `-k test_1_` to `-k test_11_`):
+Offline checks, about 49 s on 3.11 and 71 s on 3.9 (11 s and 18 s with one process for each check, `-k test_1_` to `-k test_12_`):
 
 ```bash
 cd ~/trio && /opt/homebrew/opt/python@3.11/bin/python3.11 -I -B -m unittest discover -s tests -q

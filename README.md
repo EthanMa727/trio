@@ -12,7 +12,7 @@ It offers four commands. They run on the Mac. What Trio is to become, and the ne
   2. Codex and Gemini review the same material, each in its own temporary copy, with their clients' read-only modes.
   3. Claude verifies their claims.
   4. One report says who found what, what was verified, and which reviews were missing and why.
-- **`/trio ask <question>`** puts one question to Codex and Gemini, with only the files Ethan names. They answer separately, Claude writes its own answer first, and the report sets out where they agree and differ. With `--web` it is research: both search the web, Codex also opens pages and splits the work among sub-agents, and no project file goes in.
+- **`/trio ask <question>`** puts one question to Codex and Gemini, with only the files Ethan names. They answer separately, Claude writes its own answer first, and the report sets out where they agree and differ. With `--web` it is research, from any folder and without any project file: all three search, each alone; then each reads the other answers without names and says what is wrong, better or changed; where they differ the page decides, and Ethan gets one report. Codex also opens pages and splits the work among sub-agents; Gemini only searches.
 - A skill, or for research an MCP server, can be added by name to a call (`skill/SKILL.md`).
 
 ## Install
@@ -47,7 +47,7 @@ The clients are called without any bypass flag and cannot write. Each reads its 
 |---|---|
 | `skill/SKILL.md`, `skill/run.md` | The flows Claude follows; the second is for `/trio run` |
 | `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer` |
-| `skill/brief.md`, `skill/ask.md`, `skill/research.md` | The briefs each member receives, for a review, a question and research on the web |
+| `skill/brief.md`, `skill/ask.md`, `skill/research.md`, `skill/second.md` | The briefs each member receives, for a review, a question, research on the web and the second look at it |
 | `tests/test_trio.py` | The offline checks, with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
 | `docs/plan.md` | The only plan: vision, working rules, steps |

@@ -21,6 +21,8 @@ agents = {{os.path.relpath(os.path.join(d, n)).replace(os.sep, "/"): open(os.pat
           for d, _, ns in os.walk(".agents") for n in ns}}
 cap = dict(argv=sys.argv, brief=open("brief.md", encoding="utf-8").read(), diff=diff, files=files, agents=agents,
            facts=open("facts.md", encoding="utf-8").read() if os.path.exists("facts.md") else "", cwd=os.getcwd(),
+           answers={{n[0]: open(os.path.join("answers", n), encoding="utf-8").read() for n in (
+               os.listdir("answers") if os.path.isdir("answers") else [])}},
            env=sorted(os.environ), stdin=sys.stdin.read() if SEAT == "codex" else "")
 if MODE == "hang":
     cap["child"] = subprocess.Popen(["sleep", "60"]).pid
@@ -33,7 +35,7 @@ text = {{"good": head + "FINDINGS:\n1. [low] a.py:1 (after the change): x.\n", "
         "nofind": head + "NO FINDINGS: checked every line.\n",
         "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: all files\nNO FINDINGS: looks fine to me.\n"}}.get(MODE, "")
 if not diff:
-    text = {{"good": head + "ANSWER: yes, because x.\n",
+    text = {{"good": head + "ANSWER: yes, for reason %d.\n" % len(SEAT),
             "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: none\nANSWER: looks fine to me.\n"}}.get(MODE, "")
 model = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--model=")), None)
 if SEAT == "codex":
@@ -168,7 +170,7 @@ class Box:
         """Everything both fakes received: briefs, diffs, files, arguments and input."""
         return [x for s in ("codex", "gemini") for c in [self.capture(s)]
                 for x in (c["brief"], c["diff"], json.dumps(c["files"]), " ".join(c["argv"]), c["stdin"], c["facts"],
-                          json.dumps(c["agents"]))]
+                          json.dumps(c["agents"]), json.dumps(c["answers"]))]
 
     def run_dir(self, rid):
         return glob.glob(os.path.join(self.trio_home, "runs", "*", rid))[0]
@@ -508,16 +510,7 @@ class Checks(unittest.TestCase):
             self.assertEqual([os.path.exists(b.capture(s)["cwd"]) for s in m.SEATS], [False, False])
             self.assertEqual([json.loads(slurp(os.path.join(b.run_dir(rid), "attempts", s + ".json")))["timed_out"] for s in m.SEATS],
                              [code == 0] * 2)
-        # the clean-up takes Trio's own run folders after 14 days, and nothing beside them, whatever its name and age
-        m, day = module(b.trio_home), lambda n: time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 86400 * n))
-        m.TEMP = dict.fromkeys(m.SEATS, os.path.join(b.root, "tmp"))
-        ds = [os.path.join(b.root, "tmp", "trio-%s-backup" % s) for s in m.SEATS] + [
-            os.path.join(b.trio_home, "runs", "p", x) for x in ("2020-01-01 kept", day(13) + "-abcdef0-12ab", day(15) + "-abcdef0-12ab")]
-        for d in ds:
-            write(os.path.join(d, "notes.md"), "x\n")
-            os.utime(d, (time.time() - 86400 * 20,) * 2)
-        m.expire()
-        self.assertEqual([os.path.exists(d) for d in ds], [True] * 4 + [False])
+        m = module(b.trio_home)
         # a group with only its dead in it cannot be signalled for a moment: that alone is no failed clean-up
         for looks, said in (([PermissionError, ProcessLookupError], "stopped the rest of its group"),
                             ([PermissionError] * 2, "cleanup unconfirmed"), ([ProcessLookupError], "group empty")):
@@ -956,7 +949,15 @@ class Checks(unittest.TestCase):
         self.assertIn(".agents/skills/house/ref/more.md\n", ask("prepare", "--skill", house)[0])  # one outside it does not
         write(os.path.join(b.root, "SKILL.md"), "AROUND\n")
         for x in (dep, os.path.join(r, "tools", "..", "tools", "dep"), b.root):
-            self.assertIn("in this project", ask("ask", "Q?", "--web", "--skill", x, code=3))
+            self.assertIn("in a Git project, or holds one", ask("ask", "Q?", "--web", "--skill", x, code=3))
+        self.assertIn("a folder around this one", ask("prepare", "--skill", b.root, code=3))
+        other = b.repo("another", {"skills/theirs/SKILL.md": "MARK-THEIRS\n"})  # nor does one of another project of Ethan's (D11)
+        b.git(other, "worktree", "add", "-q", "--detach", os.path.join(b.root, "theirs-again"))
+        for x in (other, os.path.join(b.root, "theirs-again")):
+            self.assertIn("in a Git project", ask("ask", "Q?", "--web", "--skill", os.path.join(x, "skills", "theirs"), code=3))
+        loose = os.path.join(b.root, "skills", "loose")
+        write(os.path.join(loose, "SKILL.md"), "LOOSE\n")
+        self.assertIn(".agents/skills/loose/SKILL.md", ask("ask", "Q?", "--web", "--skill", loose)[2]["agents"])
         write(os.path.join(b.trio_home, "projects", b.pid(r), "team.md"), "## Codex\nDUTY-ONE\n\n## Gemini\nDUTY-TWO\n")
 
         # facts that Claude checked go in as a file, scanned, and only from Trio's own folder
@@ -1002,7 +1003,7 @@ class Checks(unittest.TestCase):
             say(**bad)
             no("run.md", "prepare")
         say(started="20260101-0900")
-        no("14 days ago, so its calls can no longer be counted: ask Ethan for a new yes, or end it with 'run: stopped'", "prepare")
+        no("14 days ago: ask Ethan for a new yes, or end it with 'run: stopped'", "prepare")
         say(codex_calls="3", gemini_calls="1")
         no("prepare again", "run", early)  # prepared before the yes, so its scope was never checked
         # one commit: the folders count from the root, a hit holds back its file only, and the page's own list too
@@ -1194,6 +1195,77 @@ class Checks(unittest.TestCase):
             self.assertEqual((rec["exit"] == 1, rec["timed_out"]), want)  # it did fail, or time out
         os.makedirs(os.path.join(b.run_dir(b.prepare(r)[0]), "attempts"))
         no("Codex 3 of 3", "prepare")
+
+    def test_12_research_anywhere_and_a_second_look(self):
+        b = Box(self)
+        plain, r = os.path.join(b.root, "plain"), b.repo("code", {"a.py": "x = 1\n"})
+        os.makedirs(plain)
+        mine = "It is three.\nSOURCE: https://c.example.invalid/ | opened | 2026-12-01 | \"three\" | the number"
+        no = lambda want, *args, at=plain: self.refused(b.trio(at, *args), want)  # noqa: E731
+
+        def ask(*args, at=plain, cmd="ask", own=mine, run=True):
+            p = b.trio(at, cmd, *args)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            rid = re.search(r"^run (\S+)", p.stdout, re.M).group(1)
+            if run:
+                b.trio(at, "run", rid)
+            if own:
+                write(os.path.join(b.run_dir(rid), "claude-pass.md"), "# Claude's pass · %s\n%s\n" % (b.run(rid)["commit"][:7], own))
+            return rid, p.stdout, b.trio(at, "status", rid).stdout
+
+        # research works in a folder without a project, with a team of its own; what sends files does not
+        old = os.path.join(b.trio_home, "runs", "p", "20200101-000000-abcdef0-12ab", "run.json")
+        write(old, "{}")
+        first, out, st = ask("How many?", "--web")
+        self.assertIn("project _none (no Git project)", out)
+        self.assertIn("external answers 2/2", st)
+        self.assertIn("-%s-" % b.run(first)["commit"][:7], first)
+        no("not a git repository", "ask", "How many?")
+        no("not a git repository", "prepare")
+        write(os.path.join(b.trio_home, "projects", "_none", "team.md"), "gemini.review: no\n")
+        self.assertIn("Gemini not asked", ask("How many?", "--web")[2])
+        os.remove(os.path.join(b.trio_home, "projects", "_none", "team.md"))
+
+        # the second look: all answers to both, under letters, each told which is its own, and nobody told whose the others are
+        second, out, st = ask("--after", first, own="A holds.")
+        cx, gm, run = b.capture("codex"), b.capture("gemini"), b.run(second)
+        self.assertIn("external answers 2/2", st)
+        self.assertEqual((run["kind"], run["question"], run["after"], sorted(run["letters"].values())),
+                         ("research", "How many?", first, ["claude", "codex", "gemini"]))
+        said = {"claude": mine + "\n", "codex": "yes, for reason 5.\n", "gemini": "yes, for reason 6.\n"}
+        self.assertEqual(cx["answers"], {k: said[s] for k, s in run["letters"].items()})
+        self.assertEqual(cx["answers"], gm["answers"])
+        for s, c, other in (("codex", cx, "Gemini"), ("gemini", gm, "Codex")):
+            own = [k for k, x in run["letters"].items() if x == s]
+            self.assertEqual(re.findall(r"Answer (\w) is yours", c["brief"]), own)
+            self.assertIn("How many?", c["brief"])
+            self.assertIn("`answers/A.md`, `answers/B.md`, `answers/C.md`", c["brief"])
+            self.assertNotIn(other, c["brief"])
+        self.assertIn("for you alone: ", out)
+        self.assertIn('web_search="live"', " ".join(cx["argv"]))
+        self.assertGreater(len({tuple(b.run(ask("--after", first, run=False)[0])["letters"].values()) for _ in range(12)}), 1)
+        # once, and never after a review or a question with files; not before every answer and Claude's own are there
+        no("research gets one", "ask", "--after", second)
+        b.commit(r, {"a.py": "x = 2\n"})
+        for rid in (ask(at=r, cmd="prepare")[0], ask("Is it safe?", "--file", "a.py", at=r)[0]):
+            no("a review never gets a second look", "ask", "--after", rid)
+        no("results stay hidden", "ask", "--after", ask("How many?", "--web", own="")[0])
+        no("has no result yet", "ask", "--after", ask("How many?", "--web", run=False)[0])
+        no("give a question, or --after", "ask", "And now?", "--after", first)
+        no("give a question, or --after", "ask", "--web")
+        no("no project file", "ask", "--after", first, "--file", "a.py", at=r)
+        # Claude's own answer goes out with the others, so it is scanned like them
+        no("possible credential, so nothing was sent: answers/", "ask", "--after", ask("Q?", "--web", own="K = 'sk-%s'" % ("Q" * 24))[0])
+        # a member without an answer judges the others; with no answer from either there is nothing to judge
+        b.fakes("quota", "good")
+        rid = ask("How many?", "--web")[0]
+        b.fakes("good", "good")
+        run = b.run(ask("--after", rid)[0])
+        self.assertEqual((sorted(run["letters"]), sorted(run["letters"].values())), (["A", "B"], ["claude", "gemini"]))
+        self.assertIn("None of them is yours", b.capture("codex")["brief"])
+        b.fakes("quota", "deny0")
+        no("nothing to compare", "ask", "--after", ask("How many?", "--web")[0])
+        self.assertTrue(os.path.exists(old))  # no record is deleted, however old
 
 
 if __name__ == "__main__":
