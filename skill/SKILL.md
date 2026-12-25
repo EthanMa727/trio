@@ -98,7 +98,7 @@ One message: what happened, your view, one question. What does not hang on it go
    - Use the material folder `prepare` printed. Cover correctness, regressions and tests, and the duties in the profile.
    - Check claims against the reviewed commit, not the live checkout:
      - `material/files/` holds the new text;
-     - `change.diff` holds deleted files, and what changed in a file over 90,000 characters, which does not go out whole;
+     - `change.diff` holds deleted files, and of a file that was there before and has more than 90,000 characters only what changed;
      - `git show <base>:<path>` gives the old text.
    - The live checkout is extra context only. Label anything you take from it.
    - A file held back as an unsafe name is not in the material: review it yourself from `git show <commit>:<path>`, and tell Ethan which character held it back.
@@ -106,7 +106,7 @@ One message: what happened, your view, one question. What does not hang on it go
      - first a line with the commit's short hash, such as `# Claude's pass · 17572d4` (the helper looks for it on this line only);
      - then your findings, with file:line and evidence, or an explicit "no findings" note.
 
-     Take line numbers from `material/files/`, not from the diff.
+     Take line numbers from `material/files/`, not from the diff; for a file that is not there, from `git show <commit>:<path>`.
    - Open nothing under `attempts/` before that file exists.
 5. **Status.** When the run ends, run `trio.py status <id>`. Its first line is the report's header.
    - The helper counts a member only if all three hold:

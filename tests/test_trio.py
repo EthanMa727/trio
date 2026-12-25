@@ -774,12 +774,16 @@ class Checks(unittest.TestCase):
         b.commit(r, {"gen.json": "".join(lines)})
         self.assertIn("over the limit", b.trio(r, "prepare").stderr)
         lines[15000] = "y = CHANGED\n"  # later what changed in it is enough
+        b.git(r, "config", "core.bigFileThreshold", "64k")  # above it Git calls a text binary, and shows no line of it
         b.commit(r, {"gen.json": "".join(lines), "short.py": "s = 1\n"})
         rid, out, st = b.review(r)
         self.assertIn("- `gen.json` (modified, long: only what changed, in change.diff)\n- `short.py` (added)\n", out)
         self.assertIn("external reviews 2/2", st)  # its token stands at the end of its section
         sent = b.capture("codex")
         self.assertEqual((list(sent["files"]), "+y = CHANGED\n" in sent["diff"], len(sent["diff"]) < 2000), (["files/short.py"], True, True))
+        os.chmod(os.path.join(r, "gen.json"), 0o755)
+        b.commit(r, {"short.py": "s = 2\n"})  # the same text with another mode or name: whoever judges that has to see it
+        self.assertIn("over the limit", b.trio(r, "prepare").stderr)
         b.commit(r, {"lnk": "plain\n"})
         os.remove(os.path.join(r, "lnk"))
         os.symlink("a.py", os.path.join(r, "lnk"))
