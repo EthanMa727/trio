@@ -2,15 +2,15 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State: waits for Ethan's yes.** Until then the rules of `CLAUDE.md` hold as they are, and nothing is built.
+**State:** Ethan has Codex and Antigravity look at it. If they find no problem, S1 begins (Ethan, Fri 25 Dec 2026: "没问题就开工"). Until then the rules of `CLAUDE.md` hold as they are, and nothing is built.
 
 ## 1. Vision
 
 - **V1 · One lead.** Ethan states a need. Claude leads the work and has Codex and Gemini do their share. Ethan carries no papers between them and opens no sessions for tests.
 - **V2 · Two kinds of work.** A single job, such as a study, a question or a review; or a whole project. Ethan types `/trio` once in a session, and plain words do from there.
-- **V3 · Research.** All three search, each alone. Ethan gets what they agree on and where they differ. Then each reads the other two and says what is wrong or better there. Ethan talks it over with them, or sends them for another round. What comes of it can become a project.
-- **V4 · A project.** All three write a plan. The plans are compared and attacked, and the best one is taken. Ethan says yes once. Then it is built part by part, each part reviewed and repaired, until it is done or a real problem stops it.
-- **V5 · Shared by strength and quota.** Claude leads, writes the code and checks every claim. Codex and Gemini research and review. The front end goes to them where a trial shows that it saves work. Claude decides who does what, by speed and by what is left of each quota.
+- **V3 · Research.** All three search, each alone: on the web, in depth where the question needs it, with the skills and servers (MCP) that Ethan names. Ethan gets what they agree on and where they differ. Then each reads the other two and says what is wrong or better there. Ethan talks it over with them, or sends them for another round. What comes of it can become a project.
+- **V4 · A project.** All three look for material and write a plan, each alone. They read each other's plans and argue them out, and Claude takes the best one, with what is better in the others. Ethan says yes once. Then it is built part by part, each part reviewed and repaired, until it is done or a real problem stops it.
+- **V5 · Shared by strength and quota.** Claude leads, writes the code and checks every claim. Codex and Gemini research and review. The front end goes to them where a trial shows that it saves work. Ethan can set each one's duties beforehand, and change them with a sentence at any time. Within them Claude decides who does what and with which material, by speed and by what is left of each quota.
 - **V6 · Merged and pushed without a question** when all three agree. Ethan hears of it only when they do not.
 - **V7 · Every step leaves a trace:** from a line of code back to who asked for it, who said what, what was tested, who agreed, and how to undo it.
 - **V8 · Little disturbance.** One yes at the start of a project, one report at its end. In between only money, an account, a real key, data that would be deleted, a disagreement that Claude cannot settle, or no way on.
@@ -18,16 +18,26 @@ The only plan: what Trio is for, how Claude works on it, and the next steps in t
 
 Nobody can promise that every fault is found, that three who agree are right, or that a project always gets done. So the project's own tests and an easy way back stay.
 
-## 2. Where it stands
+## 2. Every wish, and where it stands
 
-| | Today |
-|---|---|
-| Review a commit: `/trio review` | Works; used on real commits of Tollgate |
-| One task from goal to report: `/trio run` | Works; three real tasks in Tollgate. It neither merges nor pushes |
-| A question to both, research on the web: `/trio ask` | Works, inside a Git project only |
-| Each other's answers, a talk, a further round | Not there: S1 |
-| Plain words after one `/trio`; merging and pushing | Not there: S2. A scratch version of the merge gate exists, tried with stand-in clients only |
-| Three plans, a whole project, front end by the others | Not there: S4. Each tried once, by hand |
+What Ethan has asked for since Mon 21 Dec 2026, in Ethan's words where they are short.
+
+| Wish | In here | Today |
+|---|---|---|
+| One command moves all three, "不仅仅是审查" | V1, V2 | For a review, a question and one task |
+| Duties set beforehand, and changed on the way | V5 | Works |
+| Claude shares out tasks and material | V5 | Within one task |
+| It repairs by itself and goes on to the end, or to a real problem | V4, V8 | Within one task: three real ones in Tollgate |
+| Web search, deep research, skills and MCP where a task needs them | V3 | Works on made-up material; one question for the web in a real task |
+| All three look for material and plan, "再探讨和分析 找到最优解" | V4 | Tried once by hand: S4 |
+| Work shared by speed and quota: research and reviews only, or the front end too | V5 | By hand: S4 |
+| A single job: each alone, what is the same and what differs, then each judges the others | V3 | The first half, inside a Git project only: S1 |
+| A talk with the three, a second round, then a plan, then it is built | V3, V4 | S1, then S4 |
+| "每一步要留痕", "之后有问题可以回溯" | V7 | For the most part: S2 |
+| "不要过度打扰我" | V8 | One yes and one question for each task: S2 |
+| Merged and pushed when all three agree, a word only when they do not | V6, M1 to M8 | A scratch version, tried with stand-in clients only: S2 |
+| Tests in the background | V1, R4 | Works |
+| One clear plan, separate folders, faster work | R1 to R8 | S0 |
 
 ## 3. Working rules
 
@@ -48,7 +58,7 @@ The hard rules of `CLAUDE.md` stay: subscriptions only, no bypass flags, no keys
 
 In force from S2 on.
 
-- **M1 · What a yes is.** Codex, Gemini and Claude have each seen the whole change and Ethan's request word for word, and each says yes.
+- **M1 · What a yes is.** Codex, Gemini and Claude have each seen the whole change and Ethan's request word for word, and each says yes. A member that is out, at its limit for instance, is not a yes: that merge waits, and other parts go on.
 - **M2 · The project's own tests** pass on exactly what goes in.
 - **M3 · After a no** Claude repairs the point, or shows by a test that it is wrong, and all three vote again. The same change is never asked twice. After three rounds with a no, Ethan gets one message: who said what, Claude's view, one question.
 - **M4 · Ethan is asked first, even when all agree,** about the files that say what the AIs or the CI may do, such as `CLAUDE.md` and `.github/`.
@@ -74,6 +84,7 @@ Times are Claude's own work, estimated from the last repair round (about one and
 - **What Ethan does:** says yes to this plan; at S3 says yes to Tollgate's settings, names the first job and says "push"; at S4 names the project and says yes to its plan.
 - **What goes to Codex and Gemini:** Trio's own code once for each step (R4). From S3 on, the folders of a project that Ethan has named once for it.
 - **Rules that change with a step:** S1, in research and planning the members see each other's answers once, after all have answered, and never in a review or a vote. S2, `/trio` is typed once in a session, and § 4 takes the place of "never merge, never push". S3, Tollgate's own rule "no pushes for now" ends for `feature/console` only, and that is written in a Tollgate session.
+- **When a quota runs out:** other parts go on, and a merge waits for the member. The app carries the work over Claude's own five-hour limit if "Auto-continue" is ticked. A weekly limit means waiting.
 - **For S2 and S3** the details are worked out: version 3, § 2, 4 and 5, and the scratch version with its test cases, both in `.audit/archive/3-new-plan/`. Where they differ from this plan, this plan counts.
 
 ## 6. Cut
