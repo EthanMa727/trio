@@ -4,7 +4,7 @@ A Claude Code skill for one person's three-member AI team.
 - **Claude leads.** It plans, writes code, verifies and decides.
 - **Codex and Gemini** take the duties set for each project. They work through their own command-line clients (`codex`, `agy`) and use only the owner's existing subscriptions.
 
-It offers four commands. They run on the Mac; Windows waits (`docs/windows.md`).
+It offers four commands. They run on the Mac. What Trio is to become, and the next steps, are in `docs/plan.md`.
 - **`/trio run <goal>`** works through a whole task. Ethan approves one page: the goal, what counts as done, the steps, the folders that may be sent, what may be used, and the number of calls. Claude then builds, has each step reviewed, checks and repairs, and stops only for the reasons listed in `skill/SKILL.md`. It ends with a report on a branch of its own; nothing is merged or pushed.
 - **`/trio`** shows or sets the team for the current Git project. Each member has duties, a model and an effort.
 - **`/trio review [commit]`** reviews one commit, by default the latest. A merge commit is refused: name one of the commits it brought in. The steps:
@@ -50,9 +50,9 @@ The clients are called without any bypass flag and cannot write. Each reads its 
 | `skill/brief.md`, `skill/ask.md`, `skill/research.md` | The briefs each member receives, for a review, a question and research on the web |
 | `tests/test_trio.py` | The offline checks, with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
-| `docs/windows.md` | The Windows steps |
-| `docs/plan.md` | The plan, the verified client calls and the decisions |
-| `docs/run-design.md`, `docs/p4-record.md` | The page on `/trio run` that Ethan approved; what was built, its checks and its trials |
+| `docs/plan.md` | The only plan: vision, working rules, steps |
+| `docs/reference.md` | How this version works, with the verified client calls |
+| `docs/archive/` | History; nothing in it is in force |
 
 Run the checks with `python3 -I -B -m unittest discover -s tests -q`.
 
