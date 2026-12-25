@@ -2,7 +2,7 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State:** S1 and S2 are done (Fri 25 Dec 2026). Next is S3, which starts with Ethan's yes. Codex and Gemini have looked at this plan (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's; what was right is in here.
+**State:** S1 and S2 are done (Fri 25 Dec 2026). S3 is in work: Tollgate's settings and the script of its checks are written and tried in a copy, and wait for Ethan's yes. Codex and Gemini have looked at this plan (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's; what was right is in here.
 
 ## 1. Vision
 
