@@ -56,7 +56,7 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
   - Ethan can clear one match with `--allow ID`. The ID binds to that one match: the commit, the file or the section's path, the line within it, the position, the rule and the line's text. It still holds when `--only` narrows the scope, except for a match in a file name: its line in the brief's file list moves when an earlier file is dropped. It clears nothing in another commit.
 - **Limits.** If the material plus the larger brief is over 250,000 characters, Trio stops. It also stops, with "nothing to send", when a commit changes no file or when every file in scope is held back (A19 for a question).
 - **Commit message.** The subject line is sent; the body is not.
-- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch fails that member's attempt, and that member is sent nothing; a member whose copy matches still runs. If the profile changed since `prepare`, nothing starts: prepare again (D02).
+- **Equal input.** Each member gets identical material in its own temporary folder, outside the project and the run records. Before each launch, Trio compares the copy's fingerprint and the brief's hash with the prepared ones. A mismatch fails that member's attempt, and that member is sent nothing; a member whose copy matches still runs. If the profile changed since `prepare`, or the folder has another alias, nothing starts: prepare again (D02).
 - **Approval** (A01). Every `prepare` prints the checkout, the full commit, one line for each file sent with what changed, the files held back, the recipients and any exception. Claude goes on if the profile's `may send` covers the call, or if Ethan's request named that scope, and then first repeats it in one short line. Otherwise it ends the turn with the whole scope and a question. Longer text between two commands does not count as showing it: the app condenses it and its normal view hides the result (U1). A skill, an MCP server, `--allow` and `--removed-ok` always need Ethan's word. The only approval that is stored is Ethan's yes to the profile.
 
 ## Running
@@ -117,7 +117,7 @@ Each with what brings it back:
 |---|---|
 | Before a call that names a skill | D09: the names of a skill's files, and skill and model names, are not scanned for credentials. `may send` does not reach into a skill |
 | When `codex --version` or `agy --version` is no longer the one in § Clients; Claude looks before each real task | None waits (D12 was repaired on Thu 24 Dec). Run `tools/smoke.py`, then name the new version in § Clients |
-| Before the first alias | profile-13: an alias belongs to one folder, so the profile is lost when that is renamed. Two projects with one alias share the settings. A call prepared before the alias was given still goes by the old profile |
+| Before the first alias | profile-13: an alias belongs to one folder, so the profile is lost when that is renamed. Two projects with one alias share the settings |
 | Before a project with slow or unsteady checks | `land` gives them no time limit; Claude stops the background task. It knows nothing of the CI at the remote |
 | Before a profile is edited by hand | profile-14: a short or misspelt key under a heading reads as prose |
 | Before a project of about 5,000 files | scope-9: Git stops looking for edited copies of excluded files |

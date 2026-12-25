@@ -126,10 +126,10 @@ def digest(data):
     return hashlib.sha256(data.encode("utf-8") if isinstance(data, str) else data).hexdigest()[:16]
 
 
-def project():
+def project(folder=None):
     """The project ID (an alias, or the first 12 digits of the root commit), its source, the checkout, the hash."""
     top, shallow, fmt, home = git(["rev-parse", "--show-toplevel", "--is-shallow-repository", "--show-object-format",
-                                   "--path-format=absolute", "--git-common-dir"], os.getcwd()).split("\n")[:4]
+                                   "--path-format=absolute", "--git-common-dir"], folder or os.getcwd()).split("\n")[:4]
     if shallow == "true":
         raise Stop("this checkout is a shallow clone, so Trio cannot tell its first commit or a commit's parent: "
                    "use a full clone (git fetch --unshallow)")
@@ -759,7 +759,7 @@ def interrupted(n, _):
 def cmd_run(a):
     d, r = rundir(a.run)
     seats = [s for s in SEATS if r["team"][s]["review"] == "yes"]
-    if team(r["project"])[3] != r.get("profile"):
+    if team(r["project"])[3] != r.get("profile") or r["project"] != "_none" and project(r["checkout"])[0] != r["project"]:  # an alias
         raise Stop("the profile changed after this was prepared, so its scope is out of date: prepare again")
     since, most = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 86400)), int(goes(r["project"])["calls a day"])
     for s in seats:  # a loop must not use up a member's week, and that week is one for all projects

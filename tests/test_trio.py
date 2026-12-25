@@ -238,7 +238,9 @@ class Checks(unittest.TestCase):
         p = b.trio(alpha, "prepare")
         self.assertIn("next: if Ethan named this scope, repeat it in one short line, then trio.py run ", p.stdout)
         self.assertIn("\n- `next.txt` (added)\n", p.stdout)
+        early = b.prepare(fork)[0]  # before the alias: other settings count for this folder from then on
         self.assertEqual(b.trio(fork, "alias", "alpha-fork").returncode, 0)
+        self.refused(b.trio(fork, "run", early), "prepare again")
         self.assertEqual(b.pid(fork), "alpha-fork")
         b.review(fork)
         self.assertIn("Correctness, regressions", b.capture("codex")["brief"])
@@ -503,7 +505,7 @@ class Checks(unittest.TestCase):
 
         def late(*args, **kw):  # the client exists, but Trio has not registered it yet
             p = real(*args, **kw)
-            time.sleep(1.5)
+            time.sleep(0 if args[0][0] == "git" else 1.5)
             return p
         signal.signal(signal.SIGTERM, m.interrupted)
         threading.Timer(0.7, os.kill, (os.getpid(), signal.SIGTERM)).start()
