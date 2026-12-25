@@ -25,6 +25,8 @@ Trio uses only his existing subscriptions. It runs on the Mac first; Windows fol
 2. Windows: A20, CN-09, A25 and profile-13, another way to narrow what the clients read there (`windows.md`), then the same review.
 3. `discuss`, and the comparable runs. P3 only if Ethan takes it up again.
 
+**A new plan stands beside this list, not approved yet:** Claude leads a whole project from one need, the three research and plan together, and merging and pushing follow from their agreement (§ Decisions, Fri 25 Dec 2026). It is in `.audit/plan2-2026-12-25/`. Codex audits it first; nothing of it is built, and no rule has changed, before Ethan's yes.
+
 `main` is still at the first commit; the work is on `p4/run`. Merging it, and any remote, wait for Ethan's word.
 
 ## P1
@@ -290,3 +292,9 @@ Each found the four planted defects and the weak test, and none reported a decoy
 - **Google AI Pro** (Ethan, by the student offer: "我开了"): Gemini has more quota and more models from this day. The team's models stay as they are until Ethan names others. Claude had advised to stay on Google AI Plus until its quota ran out two weeks in a row.
 - **Small changes before the next real task** (Ethan: "现在改"): Claude looks for Ethan's own work before each step's first edit and before each commit; a member that gets a part of a change is told so; the low points beside them (`p4-record.md` § The small changes); and a run of one step has one review, by both members, in place of two. Rejected: the next task's session first, with the flow as it was.
 - **The repair after the second real task** (Ethan: "现在改"): in a run, Claude reads what goes out before each call, and `prepare` says so; the credential scan finds longer names, such as `DB_PASSWORD`; and the small points beside them (`p4-record.md` § The repair after it). Rejected: the next task first. Not taken: a scan for quoted keys, as in JSON (16 of Tollgate's 82 commits would stop, against 10), and for any value behind a longer name (19).
+
+**Fri 25 Dec 2026**
+- **What Trio is to become** (Ethan, Thu 24 Dec, 23:38: "首先这个trio将来是要保证你能直接去当这个proj lead去完善整个proj，你是要能完全操控他的 而不是什么都要我来发"; the whole message is in the new plan, § 1): Claude leads a project from one need; all three research, plan and discuss, then the best is built; Claude shares out the work by strength and quota; single jobs such as research come back with what the three agree on and what not, and then with their views of each other; tests run in the background.
+- **An audit before anything is built** (Ethan: "你把上面的新计划和调研以及一些资料和result给整理出来 我送给codex审计一下新计划是否成立"). Rejected: beginning with the small jobs and the research at once.
+- **A trace of every step** (Ethan: "我要确保在自主研发的时候每一步要留痕，但是过程中不要过度打扰我 之后有问题可以回溯"): autonomous work leaves a trace by which a problem can be followed back later, and does not disturb Ethan more than it must.
+- **Merging and pushing by agreement** (Ethan: "合并、推送如果三家的意见统一可以自己进行 不用告知我。如果三家意见不统一再告知我"): in autonomous work Claude merges and pushes without a message when all three agree, and tells Ethan when they do not. It holds once the new plan is approved and built; until then nothing is merged or pushed without Ethan's word. Rejected: a question before each merge and push.

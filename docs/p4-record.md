@@ -293,7 +293,7 @@ Thu 24 and Fri 25 Dec 2026, on the Mac, with the skill at `f154282`, codex-cli 0
 
 | Checked | Result |
 |---|---|
-| Scope | Eight review calls sent 22 files, all on the page and each as in its commit; the question for the web held no file. `test_openai_sdk.py` was held back by the scan (a made-up key), so Claude alone reviewed it, though the page had said that nothing would be held back |
+| Scope | Eight review calls sent 21 files, all on the page and each as in its commit; the question for the web held no file. `test_openai_sdk.py` was held back by the scan (a made-up key), so Claude alone reviewed it, though the page had said that nothing would be held back |
 | Calls | Codex 7 of 12: 22 to 30 s and 28,000 to 40,000 tokens for a review, 151 s for the question. Gemini 5 of 6: 73 to 448 s |
 | Blind | Claude's own pass was saved before each answer was read, nine times out of nine |
 | Reviews | Both saw the first two commits, and the whole change at `0bf6a66`. Of the four commits after it Gemini saw all, Codex two; the last two are tests only. The report says so, but not in its first line |
