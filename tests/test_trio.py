@@ -1286,6 +1286,9 @@ class Checks(unittest.TestCase):
         b.fakes("quota", "deny0")
         no("nothing to compare", "ask", "--after", ask("How many?", "--web")[0])
         self.assertTrue(os.path.exists(old))  # no record is deleted, however old
+        with open(os.path.join(ROOT, "install.sh"), encoding="utf-8") as f:  # the installer names every file of the skill
+            self.assertEqual(sorted(re.search('files="(.*)"', f.read()).group(1).split()), sorted(
+                x for x in os.listdir(os.path.join(ROOT, "skill")) if x != "__pycache__"))
 
 
 if __name__ == "__main__":

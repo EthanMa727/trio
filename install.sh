@@ -10,7 +10,7 @@ if [ "${1:-}" = "--remove" ]; then
   exit 0
 fi
 mkdir -p "$dst"
-files="SKILL.md run.md trio.py brief.md ask.md research.md"
+files="SKILL.md run.md trio.py brief.md ask.md research.md second.md"
 for f in $files; do
   cp "$src/$f" "$dst/$f"
 done
