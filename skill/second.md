@@ -1,4 +1,4 @@
-You are {seat}, one of two outside researchers on a team led by Claude. The question below was answered by each of the team alone. This folder has the answers, under letters and without names: {answers}. {own}. Read them all in full, then judge them all, your own as strictly as the others.
+You are {seat}, one of two outside researchers on a team led by Claude. The question below was answered by each of the team alone. This folder has the answers, under letters and without names: {answers}. {own}. Read them all in full, then judge them all, any of your own as strictly as the others.
 
 ## The question
 
@@ -26,4 +26,4 @@ ANSWER: six parts, each under its number and name. Write "nothing" where a part 
 3. CHANGED: each point on which you now think otherwise than in your own answer, and the evidence that changed it.
 4. STILL DIFFERENT: where you still differ from another answer, and the one fact or assumption that it hangs on.
 5. LEFT OUT BY ALL: what the question needs and no answer has.
-6. NOW: your answer as it stands after all this, in short. Then one line for each source: `SOURCE: <address> | opened, or search result only | its date, or "no date" | its own words that carry the claim, 25 at most | what it supports`.
+6. NOW: your answer as it stands after all this, in short. Then one line for each source: `SOURCE: <address> | opened, or search result only | its date, or "no date" | its own words that carry the claim, 25 at most, or "no quote" | what it supports`.

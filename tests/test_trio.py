@@ -35,7 +35,7 @@ text = {{"good": head + "FINDINGS:\n1. [low] a.py:1 (after the change): x.\n", "
         "nofind": head + "NO FINDINGS: checked every line.\n",
         "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: all files\nNO FINDINGS: looks fine to me.\n"}}.get(MODE, "")
 if not diff:
-    text = {{"good": head + "ANSWER: yes, for reason %d.\n" % len(SEAT),
+    text = {{"good": head + "__ANSWER__: yes, for reason %d.\n" % len(SEAT),
             "notokens": "ASSIGNMENT: as asked.\nCOVERAGE: none\nANSWER: looks fine to me.\n"}}.get(MODE, "")
 model = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--model=")), None)
 if SEAT == "codex":
@@ -1198,7 +1198,7 @@ class Checks(unittest.TestCase):
 
     def test_12_research_anywhere_and_a_second_look(self):
         b = Box(self)
-        plain, r = os.path.join(b.root, "plain"), b.repo("code", {"a.py": "x = 1\n"})
+        plain, r, m = os.path.join(b.root, "plain"), b.repo("code", {"a.py": "x = 1\n"}), module(b.trio_home)
         os.makedirs(plain)
         mine = "It is three.\nSOURCE: https://c.example.invalid/ | opened | 2026-12-01 | \"three\" | the number"
         no = lambda want, *args, at=plain: self.refused(b.trio(at, *args), want)  # noqa: E731
@@ -1243,9 +1243,16 @@ class Checks(unittest.TestCase):
             self.assertNotIn(other, c["brief"])
         self.assertIn("for you alone: ", out)
         self.assertIn('web_search="live"', " ".join(cx["argv"]))
-        self.assertGreater(len({tuple(b.run(ask("--after", first, run=False)[0])["letters"].values()) for _ in range(12)}), 1)
+        self.assertEqual(b.run(ask("--after", first, run=False)[0])["letters"], run["letters"])  # as --allow needs
+        orders = {tuple(sorted("abc", key=lambda s: m.digest("run-%d" % n + s))) for n in range(40)}
+        self.assertEqual(len(orders), 6)
         # once, and never after a review or a question with files; not before every answer and Claude's own are there
         no("research gets one", "ask", "--after", second)
+        no("belongs to the project _none", "ask", "--after", first, at=r)  # the team and the page of its own project count
+        path = os.path.join(b.run_dir(first), "run.json")
+        write(path, json.dumps({k: v for k, v in b.run(first).items() if k != "look"}))  # as before S1
+        no("research gets one", "ask", "--after", first)
+        write(path, json.dumps(dict(b.run(first), look=1)))
         b.commit(r, {"a.py": "x = 2\n"})
         for rid in (ask(at=r, cmd="prepare")[0], ask("Is it safe?", "--file", "a.py", at=r)[0]):
             no("a review never gets a second look", "ask", "--after", rid)
@@ -1253,9 +1260,22 @@ class Checks(unittest.TestCase):
         no("has no result yet", "ask", "--after", ask("How many?", "--web", run=False)[0])
         no("give a question, or --after", "ask", "And now?", "--after", first)
         no("give a question, or --after", "ask", "--web")
-        no("no project file", "ask", "--after", first, "--file", "a.py", at=r)
-        # Claude's own answer goes out with the others, so it is scanned like them
-        no("possible credential, so nothing was sent: answers/", "ask", "--after", ask("Q?", "--web", own="K = 'sk-%s'" % ("Q" * 24))[0])
+        no("no project file", "ask", "--after", ask("How many?", "--web", at=r)[0], "--file", "a.py", at=r)
+        b.git(b.root, "clone", "-q", "--depth", "1", "file://" + r, "thin")
+        no("shallow clone", "ask", "How many?", "--web", at=os.path.join(b.root, "thin"))  # a project that cannot be named is one
+        no("no project file", "ask", "Q?", "--web", "--at", "HEAD", at=r)
+        # Claude's own answer goes out with the others, so it is scanned like them; what Ethan clears stays cleared
+        rid = ask("Q?", "--web", own="K = 'sk-%s'" % ("Q" * 24))[0]
+        p = b.trio(plain, "ask", "--after", rid)
+        self.refused(p, "possible credential, so nothing was sent: answers/")
+        self.assertIn("exceptions: --allow", ask("--after", rid, "--allow", re.search(r"\b[0-9a-f]{8,}\b", p.stderr.split("answers/")[1]).group())[1])
+        # whoever was left out of the first look stays out of the second; and a repository without a commit can ask
+        rid = ask("How many?", "--web", "--set", "gemini.review=no", "--set", "codex.effort=low")[0]
+        second, out, _ = ask("--after", rid)
+        self.assertIn("Gemini: not asked", out)
+        self.assertEqual((b.run(second)["team"]["codex"]["effort"], sorted(b.run(second)["letters"].values())), ("low", ["claude", "codex"]))
+        b.git(b.root, "init", "-q", "bare-new")
+        self.assertIn("web: Codex", ask("How many?", "--web", at=os.path.join(b.root, "bare-new"), run=False, own="")[1])
         # a member without an answer judges the others; with no answer from either there is nothing to judge
         b.fakes("quota", "good")
         rid = ask("How many?", "--web")[0]

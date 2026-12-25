@@ -150,14 +150,13 @@ To stop, write the state, then end the turn with what happened and one question.
 
 ### Research: two looks, one report
 
-Outside a Git project the helper calls the project `_none`; a team for it goes in `~/.trio/projects/_none/team.md`.
+Outside a Git project the helper calls the project `_none`. `trio.py project` does not show it; a team for it goes in `~/.trio/projects/_none/team.md`.
 
-1. **First look, each alone.** As steps 1 to 3 above; where they say the commit's short hash, take the seven digits in the run's ID. Your own answer is a study of its own: search, and open the pages with your page reader. Write it as the members write theirs: one claim at a time, then the sources, each as `SOURCE: <address> | opened | its date | its own words | what it supports`. It goes to both members in the second look. So keep it in public terms: nothing about Ethan, this Mac or a project, and no names of the team.
-2. **Second look.** Run `trio.py ask --after <id>`, then `run` the ID it prints. Ethan's question covers it: go on without asking. Each member gets every answer, without names, and says what is wrong or unproven, what is better elsewhere, and what it now thinks and why. It tells you alone which letter is whose.
-   - Meanwhile read the answers yourself and do the same: your pass for this run says what you changed, and on which evidence.
-   - Leave it out, and say so in the report, if no member answered, or if all three gave the same fact from the same official page.
+1. **First look, each alone.** As steps 1 to 3 above; where they say the commit's short hash, take the seven characters after the time in the run's ID. Your own answer is a study of its own: search, and open the pages with your page reader. It goes to both members in the second look. So write it like theirs, as `research.md` beside this file says under ANSWER, `SOURCE:` lines and assumptions included, but without the three headings. Keep it in public terms: nothing about Ethan, this Mac or a project, and no names of the team.
+2. **Second look.** Leave it out, and say so in the report, if no member answered, or if all three gave the same fact from the same official page. Otherwise run `trio.py ask --after <id>` from the same folder, then `run` the ID it prints. Ethan's question covers it: go on without asking. It goes to the members that the first look asked. Each gets every answer, without names, and says what is wrong or unproven, what is better elsewhere, and what it now thinks and why. The helper tells you alone which letter is whose.
+   - While it runs, judge the answers yourself in the same way. Save that as this run's `claude-pass.md`: what you changed, and on which evidence. Then `status` and `answer`, as in step 3 above.
 3. **The page decides, not the count.** For each claim on which the answers differ, and each one that your recommendation rests on, open the source and read the words. What no page settles stays open, with both readings. All three may share one mistake: ask what none of them looked at.
-4. **One report.** Save it as `report.md` in the second look's folder, then give it to Ethan, in this order:
+4. **One report.** Save it as `report.md` in the folder of the last look, then give it to Ethan, in this order:
    1. the answer, in two or three sentences;
    2. what all three agree on, with its sources;
    3. where they differed, who changed their mind, and on which evidence;

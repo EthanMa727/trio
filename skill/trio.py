@@ -20,7 +20,7 @@ SEARCH = {"codex": "Search the web, and open every page you rely on. If the ques
           "gemini": "Search with your Google search tool. You cannot open a page: say of each source that you saw only its "
                     "search result. Do not run any command."}
 WEB = {"codex": "searches and opens pages", "gemini": "searches Google"}
-AGAIN = {"codex": "Open the sources behind the claims that matter again, those of the others and your own.",  # a second look
+AGAIN = {"codex": "Open the source behind every claim that matters, whoever made it.",  # a second look
          "gemini": "Search for newer sources on the claims that matter, and for sources that contradict them."}
 NEVER = [".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_*", "*secret*", "*credential*", ".netrc", ".npmrc", ".pypirc",
          ".git-credentials"]
@@ -387,11 +387,13 @@ def cmd_prepare(a):
              "profile": seen, "rest": len(entries) - len(todo)}, "commit %s %r against %s" % (commit, subject, base[:12]))
 
 
-def answers(rid):
+def answers(rid, pid):
     """The question of an earlier piece of research, and all answers to it under letters in a random order, for a second look."""
     d, r = rundir(rid)
-    if r.get("kind") != "research" or "letters" in r:
+    if r.get("look") != 1:  # nor does research from before S1, when Claude's own answer was not written to go out
         raise Stop("--after takes research that each answered alone: a review never gets a second look, and research gets one")
+    if r["project"] != pid:
+        raise Stop("%s belongs to the project %s, whose team and page count for it: ask from there" % (rid, r["project"]))
     passed(d, r)
     got = {"claude": read(os.path.join(d, "claude-pass.md")).strip().partition("\n")[2]}  # less the line that names Claude
     for s in [s for s in SEATS if r["team"][s]["review"] == "yes"]:
@@ -399,32 +401,36 @@ def answers(rid):
         if state == "no result yet":
             raise Stop("%s has no result yet in %s: wait until it ends, or ask again" % (SEATS[s], rid))
         if state == "complete":
-            got[s] = re.split(r"(?m)^\W*ANSWER\b\W*", reply(os.path.join(d, "attempts", s), s)[0], maxsplit=1)[-1]
+            text = reply(os.path.join(d, "attempts", s), s)[0]
+            got[s] = text[outline(text)["ANSWER"].end():]
     if len(got) < 2:
         raise Stop("no member answered %s, so there is nothing to compare" % rid)
-    return r["question"], dict(zip("ABC", sorted(((s, x.strip() + "\n") for s, x in got.items()),
-                                                 key=lambda _: secrets.token_hex(8))))
+    return r["question"], r["set"], dict(zip("ABC", sorted(((s, x.strip() + "\n") for s, x in got.items()),
+                                                           key=lambda x: digest(rid + x[0]))))  # the same again for --allow
 
 
 def cmd_ask(a):
     if bool(a.question) == bool(a.after):
         raise Stop("give a question, or --after RUN for a second look at one: it takes that question over")
-    if a.after:
-        a.web, (a.question, a.answers) = True, answers(a.after)
+    a.web, here = a.web or bool(a.after), pathlib.Path.cwd()
     try:
         pid, source, top, fmt = project()
-    except Stop:  # research needs none: then the project is "_none", as no alias can be, and the commit the question's hash
-        if not a.web:
+    except Stop:  # research needs none: outside Git, or before a first commit, the project is "_none", which no alias can be
+        if not a.web or any((q / ".git").exists() for q in (here, *here.parents)) and git(
+                ["rev-list", "--count", "--all"], here).strip() != "0":
             raise
-        pid, source, top, fmt = "_none", "no Git project", os.getcwd(), ""
+        pid, source, top, fmt = "_none", "no Git project", str(here), ""
+    if a.after:  # what Ethan set for this question holds on
+        a.question, first, a.answers = answers(a.after, pid)
+        a.set = first + (a.set or [])
     t, never, _, seen = team(pid, a.set or ())
     run, pats, names = page(pid), NEVER + never, list(dict.fromkeys(f.strip("/") for f in a.file or []))
-    if a.web and (names or a.facts):
-        raise Stop("--web takes no project file and no facts file: private text and open pages never meet in one call")
+    if a.web and (names or a.facts or a.at):
+        raise Stop("--web takes no project file, facts file or --at: private text and open pages never meet in one call")
     if a.mcp and not a.web:
         raise Stop("an MCP server runs only with --web, in a question without project files")
-    commit = digest(a.question) if not fmt else git(["rev-parse", "--verify", "--end-of-options", (a.at or "HEAD") + "^{commit}"],
-                                                    top).strip()
+    commit = digest(a.question) if a.web else git(["rev-parse", "--verify", "--end-of-options", (a.at or "HEAD") + "^{commit}"],
+                                                  top).strip()
     ex, items, held = exblobs(top, [commit], pats, hashlib.new(fmt, b"blob 0\0").hexdigest()) if names else {}, [], []
     found = [i.split("\t", 1) for i in (git(["ls-tree", "-z", commit, "--", *names], top) if names else "").split("\0") if i]
     regular = {path: meta.split()[2] for meta, path in found if meta.split()[:2] in (["100644", "blob"], ["100755", "blob"])}
@@ -438,8 +444,8 @@ def cmd_ask(a):
         else:
             items.append((p, "", token, [("files/" + p, tagged(text, token))]))
     make_run("research" if a.web else "ask", a, pid, source, top, t, run, pats, items, held,
-             dict({"commit": commit, "question": a.question.strip(), "profile": seen}, **{"after": a.after, "letters": {
-                 k: s for k, (s, _) in a.answers.items()}} if a.after else {}),
+             dict({"commit": commit, "question": a.question.strip(), "profile": seen}, **{"look": 2, "after": a.after, "letters": {
+                 k: s for k, (s, _) in a.answers.items()}} if a.after else {"look": 1, "set": a.set or []} if a.web else {}),
              "question at %s: %s" % (commit, " ".join(a.question.split())[:120]))
 
 
@@ -524,7 +530,7 @@ def make_run(kind, a, pid, source, top, t, run, pats, items, held, fields, head)
     briefs = {s: template.format(seat=SEATS[s], duties=t[s]["duties"], tools=(SEARCH if kind == "research" else TOOLS)[s],
                                  project=pid, notes=notes or "- none\n", files=listing or "- none", again=AGAIN[s], answers=", ".join(
                                      "`answers/%s.md`" % k for k in letters), own=next(("Answer %s is yours" % k for k, x in
-                                     letters.items() if x == s), "None of them is yours"), extra="".join(
+                                     letters.items() if x == s), "None of them is yours: write \"nothing\" in parts 2 to 4"), extra="".join(
                                      x + "\n" for x in extra + (servers if s == "codex" else [])), **fields) for s in asked}
     hits += scan(fields["commit"], [*more.items()] + [("the brief for " + SEATS[s], x) for s, x in briefs.items()], a.allow)
     if hits:
@@ -747,6 +753,15 @@ def covered(body, tokens):
         % (re.escape(p), re.escape(t)), line)}
 
 
+def outline(text):
+    """The first match of each heading: a label after marks, then marks up to a colon, the line's end, or a stop and a space."""
+    heads = {}
+    for m in re.finditer(r"(?m)^(?:[^\w\n]|_)*(ASSIGNMENT|COVERAGE|NO FINDINGS|FINDINGS|ANSWER)"
+                         r"(?:(?:[^\w\n]|_|[(（]\w[^)）\n]*[)）])*(?:[:：]|$)|[*_ \t]*[.!,;—–-]+[*_]*\s)", text):
+        heads.setdefault(m.group(1), m)
+    return heads
+
+
 def judge(d, r, s):
     """A machine count only: Claude still checks coverage and substance before the report."""
     base = os.path.join(d, "attempts", s)
@@ -768,10 +783,7 @@ def judge(d, r, s):
         return "failed", "%s, exit %s" % (why, rec["exit"]), info
     if res.get("denied_actions"):
         return none, "a command or tool was denied", info
-    heads = {}
-    for m in re.finditer(r"(?m)^(?:[^\w\n]|_)*(ASSIGNMENT|COVERAGE|NO FINDINGS|FINDINGS|ANSWER)"  # a label after marks, then marks
-                         r"(?:(?:[^\w\n]|_|[(（]\w[^)）\n]*[)）])*(?:[:：]|$)|[*_ \t]*[.!,;—–-]+[*_]*\s)", text):  # to a colon or a stop
-        heads.setdefault(m.group(1), m)
+    heads = outline(text)
     last = min((heads[h] for h in (("FINDINGS", "NO FINDINGS") if kind == "review" else ("ANSWER",)) if h in heads),
                key=lambda m: m.start(), default=None)
     if not (last and "ASSIGNMENT" in heads and "COVERAGE" in heads and
