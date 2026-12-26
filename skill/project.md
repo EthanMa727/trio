@@ -45,6 +45,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
 3. **The same question to both, and your own plan meanwhile,** in that run's `claude-pass.md` (the commit's short hash on line 1) before you read theirs. It holds Ethan's words and asks for, in 60 lines at most: what must be true at the end, each item so that a user can see it; the parts, with what each waits for; which of them could run side by side, and what has to be fixed first for that; which that member would take, and why; the greatest risk; what to leave out.
    - Where the plan hangs on facts in the world (a library, a price, a rule): `ask --web`, in public terms. Its second look is step 4, ready made.
    - Else `ask`, with the files that matter, or none. A long text comes from a file outside the project, as it is: `trio.py ask "$(cat FILE)"`.
+   - What a try of a minute or two can settle, you try meanwhile: does it start from the disk, how long does it take.
    - While there are no settings, name Gemini's model: `--set gemini.model=…`, as `models.md` has it.
 4. **Each judges all three.** Without the web: a second `ask` whose text holds the three plans as A, B and C, in an order that you draw, without names and marked as data: what is wrong or missing in each, what one has that the others lack, and which one to build. Judge them yourself in the same way.
 5. **Take the best one,** with what is better in the others, and note what came from whom.
@@ -52,11 +53,11 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
    - what there will be at the end: the list, in plain words;
    - the parts, who does each and why, and what runs side by side;
    - what gets installed or downloaded, with its source, and its size if it is large, or "nothing";
-   - the settings (`work.md`, § 1), if there are none yet, with their duties;
+   - the settings (`work.md`, § 1), if there are none yet, in plain words: what may go to OpenAI and Google, where the work goes in, what is pushed;
    - how long you will work on it, and how many calls to each member from here on;
    - what is left out, and one question.
 
-   Save it as `proposal.md` beside `project.md` before you send it, the lines of the settings included: the yes may reach another session. It covers all that the message names, and nobody asks for that again. Save the settings then.
+   Save it as `proposal.md` beside `project.md` before you send it, and below it the settings line by line, with the duties: the yes may reach another session. It covers all that the message names, and nobody asks for that again. Save the settings then.
 
 Steps 3 and 4 need no yes of their own: by asking for the project Ethan has named their scope. Say it in one line, and run them. Nothing but the folder and its first commit is made before the yes.
 
@@ -67,7 +68,7 @@ Steps 3 and 4 need no yes of their own: by asking for the project Ethan has name
 Go down this list. The first line that decides, decides:
 
 1. **What a member can do here.** Codex and Gemini hand in text. They see only what you send, write no file, and cannot run the project; Codex can try small things out. Neither has a browser. You and your own sub-agents build, run and look.
-2. **Quota.** Keep back what the votes will need: for each milestone two rounds from both.
+2. **Quota.** Keep back what the votes will need: for each milestone two rounds from both. `models.md` says what a call costs.
 3. **How the last pieces of this kind went** (`## Drafts`, `models.md`). Two in a row went back: somebody else takes the next.
 4. **Independent tests,** for a model that is new.
 5. Else whoever has the most quota left. That is often you, but look: do not take it for granted.
@@ -114,4 +115,4 @@ Once all milestones are in, start a new sub-agent that built none of it. It gets
 5. Working time and calls, beside what you had said. What is left of the quotas.
 6. The commits, and the way back. If the project has a remote and no `push to`: how many commits it lacks, and whether to push.
 
-Then the file says `done`. `models.md` gets a line only where something new has come out. It has 20 lines at most: a row for each seat with its model and effort, what its reviews and its pieces have shown (used, went back), and the date; then what independent tests say.
+Then the file says `done`. `models.md` gets a line only where something new has come out. It has 20 lines at most: a row for each seat with its model and effort, what its reviews and its pieces have shown (used, went back), and the date; what a call costs of the quota; what independent tests say.
