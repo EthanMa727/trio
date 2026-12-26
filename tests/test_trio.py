@@ -888,7 +888,7 @@ class Checks(unittest.TestCase):
         for x in ('-c default_permissions="trio"', '-c permissions.trio.filesystem={":minimal"="read", ":slash_tmp"="deny", '
                   '"/private/var/tmp"="deny", ":workspace_roots"={"."="read"}, "%s"="read"' % os.path.realpath(cx["argv"][0]),
                   '-c web_search="disabled"', "--no-subagents", "-c mcp_servers={}", "--disable image_generation",
-                  '-c model_reasoning_effort="medium"'):  # without a setting: Codex's own default would be low
+                  '-c model_reasoning_effort="high"'):  # without a setting: Codex's own default would be low
             self.assertIn(x, argv)
         self.assertEqual([cx["argv"][0], os.path.realpath(cx["argv"][-2])], [os.path.realpath(cx["argv"][0]), cx["cwd"]])
         self.assertEqual(gm["argv"][gm["argv"].index("--agent") + 1], "trio-reader")

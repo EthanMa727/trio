@@ -163,5 +163,6 @@ Nothing in here is worked on before Ethan asks for it or a real case brings it u
 - **Sat 26 Dec 2026.** Claude manages parallel work from the start. Choose assignments afresh for each project under V5. Example roles apply only to the trial.
 - **Sat 26 Dec 2026.** Assess models and refresh the evidence in a separate S3.5 after Tollgate and before S4: replaced the same day by the next line.
 - **Sat 26 Dec 2026, the merged plan** ("按合并版来"). S3.5 goes into S4, and the S4 to S6 of the draft become S4 and S5. From the second vote on Claude may settle the last no of one member (M3); what is rated high, keys, and the files that say what the AIs or the CI may do stay with Ethan. Codex may write and run tests in a throw-away copy, after a trial of its sandbox; Claude alone changes a project. Codex votes at `medium`, Gemini with `gemini-4-neon-high`. `trio.py` may have 1,100 lines, and the reading of quotas gets a small file of its own.
+- **Sat 26 Dec 2026, 15:27.** Codex works at `high` in place of `medium`, and at `ultra` where a call needs it ("默认用high 有需要了再用ultra"). When that is, stands in `skill/SKILL.md`.
 
 Everything before that, with Ethan's words and the options not taken: `archive/plan-2026-12-21.md` § Decisions.

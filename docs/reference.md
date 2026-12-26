@@ -22,7 +22,7 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
   - A line that begins with `STOP:` stops every `prepare`, `ask`, `run` and `land` in the project.
   - The profile is stored with each call (`profile.md`), and a change of it is written into `log.md`.
 - One-run overrides (`--set`, duties included as `SEAT.duties=TEXT`) never change the profile.
-- **Model and effort** (Sat 26 Dec 2026). A blank effort is `medium` for Codex, in every call: its own default for `gpt-6.3-astra` is `low`, and 30 of the first 33 calls ran at that. A blank model is the client's default. agy then reports no name (19 of 19 calls), so the profiles name one.
+- **Model and effort** (Sat 26 Dec 2026). A blank effort is `high` for Codex, in every call: its own default for `gpt-6.3-astra` is `low`, and 30 of the first 33 calls ran at that. `ultra` reaches the model as `max`, unless its catalogue names another level, together with an order to hand parts to sub-agents (`reasoning_effort.rs` and `multi_agents.rs` of Codex 0.179.0). Trio opens sub-agents in research only, so on project files the depth is all that `ultra` adds. A blank model is the client's default. agy then reports no name (19 of 19 calls), so the profiles name one.
 - Research (`ask --web`) also works outside Git and before a first commit. There `<id>` is `_none`, which no alias can be. A project that exists but cannot be named, such as a shallow clone, still stops it.
 
 ## Material

@@ -13,7 +13,7 @@ ALL = dict(SEATS, claude="Claude")
 VENDORS = {"codex": "OpenAI", "gemini": "Google"}
 DUTIES = {"codex": "Correctness, regressions, security and error handling.",
           "gemini": "User-visible behaviour, edge cases, and missing or weak tests."}
-EFFORT = {"codex": "medium", "gemini": ""}  # without a word from Ethan. Codex's own default is low, too little for a vote
+EFFORT = {"codex": "high", "gemini": ""}  # where the profile gives none. Codex's own default is low, too little for a vote
 TOOLS = {"codex": "You may run read-only commands, such as Python, to check a claim: give each command and its exit code.",
          "gemini": "Do not run any command, not even ls or cat: use your file-reading tool."}
 SEARCH = {"codex": "Search the web, and open every page you rely on. If the question has separate parts, give each to one "
