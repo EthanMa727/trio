@@ -6,6 +6,7 @@ A Claude Code skill for one person's three-member AI team.
 
 It runs on the Mac. What Trio is to become, and the next steps, are in `docs/plan.md`.
 - **Plain words.** After one `/trio` in a session Ethan says what is needed, such as "fix this". Claude builds it in a copy of its own. Codex and Gemini see the whole change and Ethan's words, and all three vote. If all say yes and the project's own checks pass, it is merged and pushed, and Ethan gets one report. From the second vote on Claude may settle the last no of one member, unless it is rated high, by naming the test or the file that shows it; the report says so at the top. If they do not agree, Ethan gets one message with one question. "Take it back" undoes it.
+- **A whole project.** Ethan gives a paragraph. All three write a plan, each alone, and judge the three plans without names; Claude takes the best and Ethan says yes once. The parts go to whoever is fit for them and has quota left, side by side where they can. Each milestone gets the vote above, and at the end somebody who built none of it tries it out as a user would. Then Ethan gets one report.
 - **`/trio`** alone shows or sets the team and the settings of the current Git project: each member's duties, model and effort, the folders that may be sent, the branch that changes go into, and the checks that must pass. Ethan approves them once.
 - **`/trio review [commit]`** reviews one commit, by default the latest. A merge commit is refused: name one of the commits it brought in. The steps:
   1. Claude writes its own pass first.
@@ -45,8 +46,9 @@ The clients are called without any bypass flag and cannot write. Each reads its 
 
 | Path | What |
 |---|---|
-| `skill/SKILL.md`, `skill/work.md` | The flows Claude follows; the second goes from a request to the merge |
+| `skill/SKILL.md`, `skill/work.md`, `skill/project.md` | The flows Claude follows; the second goes from a request to the merge, the third from a paragraph to a finished project |
 | `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer`, `land`, `note` |
+| `skill/quota.py` | Prints what the clients report: the quota that is left, and the models |
 | `skill/brief.md`, `skill/ask.md`, `skill/research.md`, `skill/second.md` | The briefs each member receives, for a review, a question, research on the web and the second look at it |
 | `tests/test_trio.py` | The offline checks, with fake clients |
 | `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |

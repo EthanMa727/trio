@@ -26,6 +26,7 @@ Run the helper from the project's checkout (for research, from any folder) as `p
 Ethan types `/trio` once in a session. From then on plain words do:
 
 - **Something to change in the project** ("fix this", "add …", "take the last merge back"): build it, have it voted on, merge and push it, as `work.md` beside this file says. Read that file before the first one, and again after a compaction or in a new session. `/trio run …` means the same.
+- **A whole project** ("build me …", or a need whose parts belong together): one plan, one yes, one report, as `project.md` beside this file says. Read it first, and again after a compaction or in a new session. `~/.trio/projects/<project>/project.md` says how far one has come.
 - **A search on the web, or the others' view:** § `/trio ask`.
 - **A question, a doubt or a thought:** an answer, and no change.
 - **Words about the team or the settings:** the next section.

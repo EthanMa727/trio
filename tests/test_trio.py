@@ -1408,6 +1408,65 @@ class Checks(unittest.TestCase):
         self.assertEqual(land(rid).returncode, 0)
         self.assertEqual((b.tip(own), b.tip(own, "main^{tree}")), (b.tip(far), b.tip(own, base + "^{tree}")))
 
+    def test_18_what_the_clients_say_of_themselves(self):
+        b = Box(self)
+        codex = """#!{python}
+import json, os, sys, time
+with open(os.path.join(os.environ["HOME"], "asked"), "a") as f:
+    f.write(json.dumps([sys.argv[1:], sorted(os.environ)]) + "\\n")
+for line in sys.stdin:
+    m = json.loads(line)
+    if m["method"] == "initialize":
+        print("no json", json.dumps({{"id": 0, "result": {{"userAgent": "trio/{version} (Mac)"}}}}), sep="\\n", flush=True)
+    if m["method"].startswith("account"):
+        print(json.dumps({{"method": "note", "id": 7}}), json.dumps({{"id": 1, "result": {{"rateLimits": {{"primary": {{"usedPercent": 70,
+            "windowDurationMins": 300, "resetsAt": time.time() + 60}}, "secondary": {{"usedPercent": 11, "windowDurationMins": 10080,
+            "resetsAt": 1798852703}}, "credits": {{"hasCredits": {paid}}}}}}}}}), sep="\\n", flush=True)
+    if m["method"] == "model/list":
+        time.sleep({wait})
+        print(json.dumps({{"id": 2, "result": {{"data": [{{"id": x, "isDefault": x == "gpt-9", "supportedReasoningEfforts":
+            [{{"reasoningEffort": "low"}}, {{"reasoningEffort": "high"}}]}} for x in {models}]}}}}), flush=True)
+"""
+        agy = """#!{python}
+import sys
+if sys.argv[1] == "{broken}":
+    sys.exit("not logged in")
+print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-neon-low\\tNeon\\nclaude-x-low\\tX",
+       "usage": "Gemini Models\\tWeekly Limit Remaining\\t77%\\t2026-12-31T06:23:09Z\\nClaude and GPT models\\tWeekly Limit Remaining\\t99%\\t"}}[
+           sys.argv[1]])
+"""
+
+        def look(broken="", limit="20", **kw):
+            for seat, text in (("codex", codex.format(**dict({"python": sys.executable, "version": "9.9.1", "paid": False, "wait": 0,
+                                                              "models": ["gpt-9", "gpt-8"]}, **kw))),
+                               ("gemini", agy.format(python=sys.executable, broken=broken))):
+                write(os.path.join(b.root, "fake-" + seat), text)
+            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(os.path.dirname(TRIO), "quota.py"), limit], env=b.env(),
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual((p.returncode, p.stderr), (0, ""))
+            return p.stdout
+
+        out = look()
+        self.assertRegex(out, r"Codex 9\.9\.1 · five hours: 30 % left, resets \S.* · week: 89 % left, resets Sat 2 Jan\n  models: "
+                              r"gpt-9 \(default, low/high\), gpt-8 \(low/high\)\n")
+        self.assertRegex(out, r"Gemini 1\.6\.9 · week: 77 % left, resets Thu 31 Dec\n  models: gemini-9-neon \(high/low\)\n")
+        self.assertNotIn("CHANGED", out)
+        with open(os.path.join(b.home, "asked"), encoding="utf-8") as f:
+            argv, env = json.loads(f.readline())
+        self.assertEqual((argv[0], "OPENAI_API_KEY" in env), ("app-server", False))
+        # a new model and another version are seen once; a list that cannot be read is no change, and paid credits are said aloud
+        out = look(version="9.9.2", models=["gpt-9.1", "gpt-9"], paid=True)
+        for want in ("new gpt-9.1; gone gpt-8", "version 9.9.1 before", "PAID CREDITS"):
+            self.assertIn(want, out)
+        self.assertNotIn("CHANGED", look(version="9.9.2", models=["gpt-9.1", "gpt-9"]))
+        out = look(broken="usage", limit="1", version="9.9.2", models=["gpt-9.1", "gpt-9"], wait=9)  # one refuses, one is too slow
+        self.assertRegex(out, r"Codex 9\.9\.2 · five hours: 30 % left.*\n  models: unknown\n")
+        self.assertRegex(out, r"Gemini 1\.6\.9 · quota unknown\n")
+        self.assertNotIn("CHANGED", look(version="9.9.2", models=["gpt-9.1", "gpt-9"]))
+        os.remove(os.path.join(b.root, "fake-codex"))
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(os.path.dirname(TRIO), "quota.py")], env=b.env(), capture_output=True, text=True)
+        self.assertIn("Codex (version unknown) · quota unknown\n  models: unknown\n", p.stdout)
+
     MILD = {"codex": "MERGE: no", "found": "FINDINGS:\n1. [medium] app/a.py:1: slow."}
 
     def test_16_a_no_that_claude_may_not_settle(self):

@@ -111,6 +111,14 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
 - **Cut off on the way:** the same call finds its commit again by parent, tree and `Record:` line, and finishes.
 - **Kept:** the steps under `refs/trio/<run>`, here only.
 
+## Projects
+
+- **The flow** (S4) is in `skill/project.md`. A milestone is one piece of work of `work.md`, so `land` and its rules hold for it as they are. The layer above is text alone: the helper knows nothing of parts or owners.
+- **The state** is in `~/.trio/projects/<id>/project.md`, which Claude writes. It outlives a session and a compaction. There is no other board.
+- **A task for one member** is an `ask` with the other left out by `--set`. Two of them run side by side. `land` refuses the answer to a question as a vote.
+- **`skill/quota.py`** asks Codex's app server (`account/rateLimits/read`, `model/list`) and agy (`usage`, `models`, `--version`), all at once, in about 5 s. It calls no model. It prints "unknown" where a client says nothing, and keeps the lists and versions in `~/.trio/models.json` to say once what has changed. Claude's own quota it cannot read.
+- **`~/.trio/models.md`** is Claude's page on the models in use, 20 lines at most: what real work has shown, with its date.
+
 ## Open findings
 
 Each with what brings it back:
