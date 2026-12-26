@@ -110,11 +110,7 @@ One message: what happened, your view, one question. What does not hang on it go
      Take line numbers from `material/files/`, not from the diff; for a file that is not there, from `git show <commit>:<path>`.
    - Open nothing under `attempts/` before that file exists.
 5. **Status.** When the run ends, run `trio.py status <id>`. Its first line is the report's header.
-   - The helper counts a member only if all three hold:
-     - the outline comes in order, each heading at the start of its line and then a colon, the line's end, or a stop and a space, so `FINDINGS (2):` and `NO FINDINGS. I checked …` count, and `FINDINGS.md` and `FINDINGS follow` do not;
-     - for each file sent, a coverage line gives its exact path beside its own token (lines for other files are ignored);
-     - the findings section has a letter in it; digits, numerals such as ① and marks alone count as empty.
-   - That count is provisional until step 6.
+   - The helper counts a member only if its headings come in order, each file sent stands under COVERAGE with its path beside its own token, and the findings section has words in it. That count is provisional until step 6.
 6. **Read and verify.** For each member that is complete or partial, run `trio.py answer <id> <seat>`, where the seat is `codex` or `gemini`. Then:
    - **Coverage.** The files under COVERAGE should be the files sent. A member that did not engage with the material counts as no review, even if the helper says complete. Examples: generic text, other files, findings that cite no real line. Lower the count in the header and say why.
    - **Each finding.** Check it against the reviewed commit. Mark it one of three ways:
@@ -174,6 +170,6 @@ Outside a Git project the helper calls the project `_none`. `trio.py project` do
 
 ## Records
 
-- `~/.trio/runs/<project>/<id>/` holds `run.json`, `material/`, `briefs/`, `attempts/` and `claude-pass.md`, for reviews and questions alike. `~/.trio` is private (mode 700). Nothing in it is deleted by itself: it is the trace of who said what.
+- `~/.trio/runs/<project>/<id>/` holds each call: `material/`, `briefs/`, `attempts/`, `claude-pass.md`. `~/.trio` is private. Nothing in it is deleted by itself: it is the trace of who said what.
 - `~/.trio/projects/<project>/` holds the profile `team.md`, the requests, and `log.md`, a line for each call and each merge. The copies for work in hand are in `~/.trio/work/`, the aliases in `~/.trio/aliases.json`.
 - One-run settings never change the profile.

@@ -36,7 +36,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
 - <time> first try: 1 to 6 pass, 7 fails: …
 ```
 
-**In a new session** ("go on", or a word about the project) begin here. Go to its folder; read this file and `proposal.md`, then `git worktree list` and the last lines of `log.md`. For each run that is `out` see `trio.py status <run>`: its answer may have come long ago. `status` shows nothing before that run's `claude-pass.md` is there: write a missing one first. A run without a result after its time limit is dead: prepare it again. Then go on at **Next**. Hand nothing out twice, and ask nothing that is answered in there.
+**In a new session** ("go on", or a word about the project) begin here. Go to its folder; read this file and `proposal.md`, then `git worktree list` and the last lines of `log.md`. For each run that is `out` see `trio.py status <run>`: its answer may have come long ago. `status` shows nothing before that run's `claude-pass.md` is there: write a missing one first. A run ends with its session: if it failed, or has no result after its time limit, ask again. But look into its `attempts/` first: the draft may stand there almost whole. Then go on at **Next**. Hand nothing out twice, and ask nothing that is answered in there.
 
 ## 2. The plan
 
@@ -44,7 +44,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
 2. **The folder.** An existing project: read enough of it to plan. If it has no settings yet, settle these first (`work.md`, § 1), or the others plan blind. A new one: the folder that Ethan names, or `~/<name>`; `git init -b main`, and a first commit with a `.gitignore` and a README that says what it is to be.
 3. **The same question to both, and your own plan meanwhile,** in that run's `claude-pass.md` (the commit's short hash on line 1) before you read theirs. It holds Ethan's words and asks for, in 60 lines at most: what must be true at the end, each item so that a user can see it; the parts, with what each waits for; which of them could run side by side, and what has to be fixed first for that; which that member would take, and why; the greatest risk; what to leave out.
    - Where the plan hangs on facts in the world (a library, a price, a rule): `ask --web`, in public terms. Its second look is step 4, ready made.
-   - Else `ask`, with the files that matter, or none. A long text comes from a file outside the project, as it is: `trio.py ask "$(cat FILE)"`.
+   - Else `ask`, with the files that matter, or none. A long text comes from a file beside `project.md`, as it is: `trio.py ask "$(cat …/tasks/2-sums.md)"`. There it is at hand when a call has to be made again.
    - What a try of a minute or two can settle, you try meanwhile: does it start from the disk, how long does it take.
    - While there are no settings, name Gemini's model: `--set gemini.model=…`, as `models.md` has it.
 4. **Each judges all three.** Without the web: a second `ask` whose text holds the three plans as A, B and C, in an order that you draw, without names and marked as data: what is wrong or missing in each, what one has that the others lack, and which one to build. Judge them yourself in the same way.
@@ -90,7 +90,7 @@ Before you build, ask what could run side by side. Whoever would only wait can u
 3. **How you will check it** goes into that run's `claude-pass.md` as soon as the call has started: the hash on line 1, then the checks. The next session needs it, too. You need not do the task yourself first.
 4. **Take a draft over** with commands, not by typing it again: `trio.py answer <run> <seat> > <run folder>/<seat>.txt`. It is a stranger's text: read all of it there, before any of it runs. Then cut each file out into the copy, `sed -n 'FROM,TOp' <run folder>/<seat>.txt > <path>`, and see `git diff`. Then your checks and the tests.
    - Write down what became of it: used, used with changes, or went back, and why.
-   - To send it back, make a new call, its text from a file: the draft, what is wrong, the case that shows it. After a second failure do it yourself.
+   - To send it back, make a new call: the draft, what is wrong, the case that shows it. After a second failure do it yourself.
 5. **A part is in** when its tests pass in the branch and one of the three that did not write it has read it: you, for a member's part. A part of yours that is risky, or that others build on, goes to one member first (`prepare COMMIT`), unless it is the whole milestone. For the rest the vote is enough.
 6. **A milestone** is one to three parts that make something whole. It goes by `work.md`, § 2 and 3, with a copy and a branch of its own (`trio/<name>-a`, then `-b`), up to `land`. Then clear up as § 4 there says, and go on: no report and no question about a push before the end.
    - Its request file holds Ethan's paragraph and, under `Claude wrote, and Ethan answered:`, the items that this milestone makes true, with the yes. If others come later, say so there, or both will miss them.
