@@ -4,7 +4,7 @@
 
 ## 1. The settings, once for a project
 
-`trio.py project` prints them. If it says `merge into: nothing`, read the project's own rules and enough of the code, draft the lines, and end the turn with them and one question. If the request clashes with a duty or a rule that Ethan set earlier, ask that in the same message. Until Ethan's yes build nothing and send nothing.
+`trio.py project` prints them. If it says `merge into: nothing`, read the project's own rules and enough of the code, draft the lines, and end the turn with them and one question. If the request clashes with a duty or a rule that Ethan set earlier, ask that in the same message. Until Ethan's yes build nothing and send nothing (a new project: `project.md`, § 2).
 
 ```
 may send: backend/, frontend/, docs/

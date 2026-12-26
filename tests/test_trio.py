@@ -1411,7 +1411,7 @@ class Checks(unittest.TestCase):
     def test_18_what_the_clients_say_of_themselves(self):
         b = Box(self)
         codex = """#!{python}
-import json, os, sys, time
+import json, os, subprocess, sys, time
 with open(os.path.join(os.environ["HOME"], "asked"), "a") as f:
     f.write(json.dumps([sys.argv[1:], sorted(os.environ)]) + "\\n")
 for line in sys.stdin:
@@ -1419,13 +1419,15 @@ for line in sys.stdin:
     if m["method"] == "initialize":
         print("no json", json.dumps({{"id": 0, "result": {{"userAgent": "trio/{version} (Mac)"}}}}), sep="\\n", flush=True)
     if m["method"].startswith("account"):
-        print(json.dumps({{"method": "note", "id": 7}}), json.dumps({{"id": 1, "result": {{"rateLimits": {{"primary": {{"usedPercent": 70,
-            "windowDurationMins": 300, "resetsAt": time.time() + 60}}, "secondary": {{"usedPercent": 11, "windowDurationMins": 10080,
+        print(json.dumps({{"method": "note", "id": 7}}), json.dumps({{"id": 1, "result": {{"rateLimits": {{"primary": {{"usedPercent": {used},
+            "windowDurationMins": 300, "resetsAt": {resets}}}, "secondary": {{"usedPercent": 11, "windowDurationMins": 10080,
             "resetsAt": 1798852703}}, "credits": {{"hasCredits": {paid}}}}}}}}}), sep="\\n", flush=True)
     if m["method"] == "model/list":
-        time.sleep({wait})
-        print(json.dumps({{"id": 2, "result": {{"data": [{{"id": x, "isDefault": x == "gpt-9", "supportedReasoningEfforts":
-            [{{"reasoningEffort": "low"}}, {{"reasoningEffort": "high"}}]}} for x in {models}]}}}}), flush=True)
+        if {wait}:
+            subprocess.Popen(["sleep", "{wait}"], start_new_session=True)  # it keeps the pipe open, out of reach
+            time.sleep({wait})
+        print(json.dumps({{"id": 2, "result": {{"nextCursor": {more}, "data": [{{"id": x, "isDefault": x == "gpt-9",
+            "supportedReasoningEfforts": [{{"reasoningEffort": "low"}}, {{"reasoningEffort": "high"}}]}} for x in {models}]}}}}), flush=True)
 """
         agy = """#!{python}
 import sys
@@ -1437,8 +1439,8 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
 """
 
         def look(broken="", limit="20", **kw):
-            for seat, text in (("codex", codex.format(**dict({"python": sys.executable, "version": "9.9.1", "paid": False, "wait": 0,
-                                                              "models": ["gpt-9", "gpt-8"]}, **kw))),
+            for seat, text in (("codex", codex.format(**dict({"python": sys.executable, "version": "9.9.1", "paid": False, "wait": 0, "used": 70,
+                                                              "resets": "time.time() + 60", "more": None, "models": ["gpt-9", "gpt-8"]}, **kw))),
                                ("gemini", agy.format(python=sys.executable, broken=broken))):
                 write(os.path.join(b.root, "fake-" + seat), text)
             p = subprocess.run([sys.executable, "-I", "-B", os.path.join(os.path.dirname(TRIO), "quota.py"), limit], env=b.env(),
@@ -1459,10 +1461,19 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         for want in ("new gpt-9.1; gone gpt-8", "version 9.9.1 before", "PAID CREDITS"):
             self.assertIn(want, out)
         self.assertNotIn("CHANGED", look(version="9.9.2", models=["gpt-9.1", "gpt-9"]))
-        out = look(broken="usage", limit="1", version="9.9.2", models=["gpt-9.1", "gpt-9"], wait=9)  # one refuses, one is too slow
-        self.assertRegex(out, r"Codex 9\.9\.2 · five hours: 30 % left.*\n  models: unknown\n")
+        # one refuses; the other is too slow, and what it leaves behind keeps the pipe open
+        start = time.time()
+        out = look(broken="usage", limit="1", version="9.9.2", models=["gpt-9.1", "gpt-9"], wait=20)
+        self.assertLess(time.time() - start, 12)
+        self.assertRegex(out, r"(?s)Codex .*\n  models: unknown\nGemini")
         self.assertRegex(out, r"Gemini 1\.6\.9 · quota unknown\n")
         self.assertNotIn("CHANGED", look(version="9.9.2", models=["gpt-9.1", "gpt-9"]))
+        # a part of the list is no change; no time, more than all, and names that are none are not taken for what they are not
+        out = look(version="9.9.2", models=["gpt-9.1", "\\x1b[2J sk-1 2"], more="'next'", used=105, resets=None)
+        self.assertIn("five hours: 0 % left, resets at an unknown time", out)
+        self.assertIn("  models: gpt-9.1 (low/high)\n", out)
+        self.assertNotIn("CHANGED", out)
+        self.assertIn("models: unknown", look(models="3"))  # another form than today
         os.remove(os.path.join(b.root, "fake-codex"))
         p = subprocess.run([sys.executable, "-I", "-B", os.path.join(os.path.dirname(TRIO), "quota.py")], env=b.env(), capture_output=True, text=True)
         self.assertIn("Codex (version unknown) · quota unknown\n  models: unknown\n", p.stdout)
