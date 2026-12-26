@@ -1326,6 +1326,7 @@ class Checks(unittest.TestCase):
                                         ("a no from Codex", {"codex": "MERGE: yes\nMERGE: no"}),
                                         ("no yes from Gemini", {"gemini": "MERGE: yes?"}), ("no yes from Gemini", {"gemini": "MERGE: ~~yes~~"}),
                                         ("no yes from Codex", {"found": "FINDINGS:\n1. [High] app/a.py:1: wrong."}),
+                                        ("no yes from Codex", {"found": "FINDINGS:\n1. [high] a: loss.\nFINDINGS (2):\n2. [low] b: a word."}),
                                         ("no yes from Codex", {"cover": False}))):
             b.commit(copy, {"app/a.py": "a = 2  # %d\n" % i, "app/c.py": "c = 1\n"}, "try %d" % i)  # two files: one of them is a part
             stays(want, b.vote(copy, **kw))
@@ -1407,48 +1408,81 @@ class Checks(unittest.TestCase):
         self.assertEqual(land(rid).returncode, 0)
         self.assertEqual((b.tip(own), b.tip(own, "main^{tree}")), (b.tip(far), b.tip(own, base + "^{tree}")))
 
-    def test_16_the_last_no_that_claude_may_settle(self):
-        b = Box(self)
-        mild = {"codex": "MERGE: no", "found": "FINDINGS:\n1. [medium] app/a.py:1: slow."}
+    MILD = {"codex": "MERGE: no", "found": "FINDINGS:\n1. [medium] app/a.py:1: slow."}
+
+    def test_16_a_no_that_claude_may_not_settle(self):
+        b, mild = Box(self), self.MILD
         own, far, copy, pid, log, land, stays = self.shop(b, "first")
-        no = lambda rid, *what: stays("not Claude's to settle", rid, "--claude", stays("from Codex", rid)[0], *what or ["app/a.py"])  # noqa: E731
+        no = lambda rid: stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0], "app/a.py")  # noqa: E731
         # the first no in a piece of work gets a repair or a test, and another vote
-        rid = b.vote(copy, **mild)
+        rid, step = b.vote(copy, **mild), b.tip(copy, "HEAD")
         self.assertNotIn("may settle", land(rid).stderr)
         no(rid)
-        # later on, still not: a high finding, a no that is not rated, two against it, Claude's own no, a member that is out, a part read
+        # later on, still not: a high finding, one that is not rated, a second list below a first, two against it, Claude's own no
+        # beside another and alone, a member that is out, a part read
         for i, kw in enumerate((dict(mild, found="FINDINGS:\n1. [medium] a: slow.\n2. [high] b: wrong."),
-                                dict(mild, found="FINDINGS:\n1. app/a.py:1: slow."), dict(mild, gemini="MERGE: no"),
-                                dict(mild, claude="MERGE: no"), {"codex": None}, dict(mild, cover=False))):
+                                dict(mild, found="FINDINGS:\n1. app/a.py:1: slow."), dict(mild, found=mild["found"] + "\n2. High: loss."),
+                                dict(mild, found="FINDINGS:\n1. [high] a: loss.\nFINDINGS (2):\n2. [low] b: a word."),
+                                dict(mild, gemini="MERGE: no"), dict(mild, claude="MERGE: no"), {"claude": "MERGE: no"}, {"codex": None},
+                                dict(mild, cover=False))):
             b.commit(copy, {"app/a.py": "a = 2  # %d\n" % i, "app/c.py": "c = 1\n"})
             no(b.vote(copy, **kw))
-        # the second vote: one no is left, rated medium. It takes the name of a file that shows why it does not count
+        b.git(copy, "reset", "-q", "--hard", step)  # the first vote again, after others
+        no(rid)
+        b.git(copy, "reset", "-q", "--hard", "main")  # another piece of work on the same branch, after one that was given up
+        b.commit(copy, {"app/a.py": "a = 5\n"})
+        no(b.vote(copy, **mild))
+
+    def test_17_the_last_no_that_claude_settles(self):
+        b, mild = Box(self), self.MILD
         own, far, copy, pid, log, land, stays = self.shop(b, "settled")
+        no = lambda rid: stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0], "app/a.py")  # noqa: E731
+        # the second vote: one no is left, rated medium. It takes the name of a file that shows why it does not count
         b.vote(copy, **mild)
         time.sleep(1.1)  # the count from a merge on goes by the runs' IDs, which know seconds; real votes are minutes apart
         b.commit(copy, {"app/a.py": "a = 2  # measured\n"})
-        rid = b.vote(copy, **mild)
+        rid, step = b.vote(copy, **mild), b.tip(copy, "HEAD")
+        self.assertIn("which Claude may settle", land(rid).stderr)
+        time.sleep(1.1)
+        b.commit(copy, {"app/a.py": "a = 2  # measured twice\n"})
+        later, tip = b.vote(copy, **mild), b.tip(copy, "HEAD")
+        b.git(copy, "reset", "-q", "--hard", step)  # only the latest vote says how things stand
+        no(rid)
+        b.git(copy, "reset", "-q", "--hard", tip)
+        rid = later
         i = stays("which Claude may settle", rid)[0]
+        os.mkdir(os.path.join(b.run_dir(rid), "evidence"))
+        write(os.path.join(b.run_dir(rid), "evidence.txt"), "\n")
         for want, words in (("has no words with it", " "), ("name the file that shows it", "It is wrong."),
-                            ("name the file that shows it", "see app, and evidence.md")):  # a folder, and a file that is not there
+                            ("name the file that shows it", "see app, app/a.pyc, evidence, evidence.txt and evidence.md")):
+            # a folder, no such file, another folder, an empty file, and one that is not there
             stays(want, rid, "--claude", i, words)
         p = land(rid, "--claude", i, "Measured, see app/a.py:1.")
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("Claude settled a no from Codex (%s); undo: git revert" % rid, p.stdout)
         self.assertRegex(log(), r"Claude on \S+ into main: Measured, see app/a.py:1. · lets in: a no from Codex\n")
         # after a merge the count begins again; what waits for Ethan waits on; a yes beside a medium finding is settled in the same way
-        b.git(copy, "reset", "-q", "--hard", "main")
+        b.git(copy, "merge", "-q", "-m", "on with it", "main")  # the votes before stay in its history
         b.commit(copy, {"app/a.py": "a = 3\n"})
+        time.sleep(1.1)
         no(b.vote(copy, **mild))
         b.commit(copy, {"app/a.py": "a = 4\n", "CLAUDE.md": "Do more.\n"})
+        time.sleep(1.1)
         rid = b.vote(copy, found=mild["found"])
         write(os.path.join(b.run_dir(rid), "evidence.md"), "$ python3 -c 'print(1)'\n1\n")
-        stays("for Ethan first: CLAUDE.md", rid, "--claude", stays("no yes from Codex", rid)[1], "evidence.md")
-        b.git(copy, "rm", "-q", "CLAUDE.md")
-        b.git(copy, "commit", "-q", "-m", "without it")
+        ethans, claudes = stays("no yes from Codex", rid)
+        stays("not Claude's to settle", rid, "--claude", ethans, "evidence.md")
+        stays("for Ethan first: CLAUDE.md", rid, "--claude", claudes, "evidence.md")
+        p = land(rid, "--claude", claudes, os.path.join(b.run_dir(rid), "evidence.md"), "--ethan", ethans, "yes, do")
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        self.assertIn("at Ethan's word and Claude settled no yes from Codex", p.stdout)
+        # a first vote that ended with a yes beside a medium finding was a vote without agreement, too; and names with marks in them
+        own, far, copy, pid, log, land, stays = self.shop(b, "marks")
+        b.vote(copy, found=mild["found"])
+        time.sleep(1.1)
+        b.commit(copy, {"app/(auth)/my page.tsx": "a\n"})
         rid = b.vote(copy, found=mild["found"])
-        write(os.path.join(b.run_dir(rid), "evidence.md"), "$ python3 -c 'print(1)'\n1\n")
-        p = land(rid, "--claude", stays("no yes from Codex", rid)[0], os.path.join(b.run_dir(rid), "evidence.md"))
+        p = land(rid, "--claude", stays("which Claude may settle", rid)[0], "Shown in ./app/(auth)/my page.tsx, line 1.")
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
 
     def test_15_what_moves_waits_or_fails(self):

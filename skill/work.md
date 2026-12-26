@@ -52,7 +52,7 @@ A pattern that names no file is a slip: count with `git ls-files` before you ask
 |---|---|
 | `a no from …`, or `no yes from …` beside a finding rated high or medium | **The point is right:** repair it, with a test that fails without the repair, commit, and vote again on the whole change. **It is wrong, or a matter of choice:** show it in the change, by a test or by a line in the project's own files, and vote again. **It cannot be shown that way:** one message to Ethan |
 | `no yes from …`, and the member failed or read only a part | Look at `status` for the reason, write it into that run's `verdicts.md` without a vote of yours, and prepare once more. After a second failure in a row, or with a member at its limit, this merge waits, and other work goes on |
-| `…, which Claude may settle`: from the second vote on, one member is against it and rates nothing high, and the other and you say yes | **Worth it:** repair it and vote again. **You can show** that it is wrong, or that nobody meets it: `trio.py land <run> --message '…' --claude ID 'what shows it'`. The words name a test or another file of the project, or `evidence.md` in the run folder, with the command and its output. It stands first in the report. **Neither:** one message to Ethan |
+| `…, which Claude may settle`: from the second vote on, one member is against it and rates nothing high, and the other and you say yes | **Worth it:** repair it and vote again. **You can show** that it is wrong, or that nobody meets it: `trio.py land <run> --message '…' --claude ID 'what shows it'`. The words name a test or another file of the project, by its path from the root, or `evidence.md` in the run folder, with the command and its output. **Neither:** one message to Ethan |
 | `has said no to exactly this before` | Nobody is asked again until a yes comes. It takes a new commit, or Ethan |
 | `three votes … have ended without agreement`, `for Ethan first`, `not shown to them` | One message to Ethan |
 | `the project's checks fail` | The output is in `checks.txt` in the run folder. Repair, and vote again. If they fail without your change too, that is a piece of work of its own, or Ethan's |
@@ -76,8 +76,8 @@ Clear up first, once `land` has said `merged`: `git worktree remove <copy>`, nev
 
 Then one message, when all that was asked for is in or nothing can go on. For one small change a few lines do. Leave out what is empty:
 
-1. What is done, in a sentence: in which branch, pushed or not. Then what is different for whoever uses it.
-2. For each piece of work: the commit, the rounds, who said no and what answered it, the checks, and what went to whom. A no that you settled yourself comes first, with what shows it.
+1. What is done, in a sentence: in which branch, pushed or not. Right after it a no that you settled yourself: who said what, and what shows otherwise. Then what is different for whoever uses it.
+2. For each piece of work: the commit, the rounds, who said no and what answered it, the checks, and what went to whom.
 3. The true findings that you left, and why. What is not verified.
 4. What you decided alone. Each change of the settings.
 5. What waits, and for whom. A member that is out, or close to its limit.
