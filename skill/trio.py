@@ -84,8 +84,8 @@ them, or on input that nobody gives on purpose, also where it then goes against 
 weakens a test. Both ratings stand against the change. Rate everything else low: a case that the project nowhere speaks of and
 that its users are unlikely to meet, a matter of taste, a gap in the tests. After the findings, say in one sentence why nothing
 stands against the change, or which findings do. Then a line `MISSING: nothing`, in these words, or `MISSING:` and what was
-asked for and is not there. Then end with a line that holds nothing but `MERGE: yes` or `MERGE: no`. A yes on a condition is a
-no.
+asked for and is not there at all: what is there, and fails in some case, is a finding and does not belong here. Then end with a
+line that holds nothing but `MERGE: yes` or `MERGE: no`. A yes on a condition is a no.
 """
 RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day")  # what a profile grants
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
