@@ -77,13 +77,13 @@ which all of this holds:
   that the project's own files describe, or because somebody whom the project must keep out can bring it about;
 - you name the input or the steps that show it, and how somebody comes to them in real use.
 
-Rate either of them high if somebody meets it in ordinary use, or if somebody whom the project must keep out can bring it about.
-For a server, requests at the same moment are ordinary use. Rate it medium if it takes a rare order of events, two actions closer
-together than a hand can make them, or input that nobody gives on purpose. Both ratings stand against the change. Rate everything
-else low: a case that the project nowhere speaks of and that its users are unlikely to meet, a matter of taste, a gap in the
-tests (unless the change removes or weakens a test). After the findings, say in one sentence why nothing stands against the
-change, or which findings do. Then end with a line that holds nothing but `MERGE: yes` or `MERGE: no`. A yes on a condition is
-a no.
+Rate it high if something that was asked for is not there, if somebody meets the fault in ordinary use, or if somebody whom the
+project must keep out can bring it about. For a server, requests at the same moment are ordinary use. Rate it medium if it shows
+only in a rare order of events, with two actions closer together than a hand can make them, or on input that nobody gives on
+purpose, also where it then goes against what was asked for. Both ratings stand against the change. Rate everything else low: a
+case that the project nowhere speaks of and that its users are unlikely to meet, a matter of taste, a gap in the tests (unless
+the change removes or weakens a test). After the findings, say in one sentence why nothing stands against the change, or which
+findings do. Then end with a line that holds nothing but `MERGE: yes` or `MERGE: no`. A yes on a condition is a no.
 """
 RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day")  # what a profile grants
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
@@ -922,11 +922,12 @@ cmd_note = lambda a: log(project()[0], "note: " + a.text) or print("noted in log
 
 
 def rated(d, s):
-    """How a member rates what it found: some of high, medium and low, and '' if a numbered point has no rating."""
+    """How a member rates what it found: some of high, medium and low, and '' if a numbered point has no rating; its medium points."""
     text, tag = reply(os.path.join(d, "attempts", s), s)[0], r"(?i)\[\W*(high|medium|low)\W*\]"
     heads = outline(text)
     text = text[min((heads[h].start() for h in ("FINDINGS", "NO FINDINGS") if h in heads), default=0):]  # the first: there may be two
-    return {x.lower() for x in re.findall(tag, text)} | {"" for x in re.findall(r"(?m)^[^\w\n]*\d+[.)]\s.*", text) if not re.search(tag, x)}
+    each = [(m[1], (re.search(tag, m[0]) or ["", ""])[1].lower()) for m in re.finditer(r"(?m)^[^\w\n]*(\d+)[.)]\s.*", text)]
+    return {x.lower() for x in re.findall(tag, text)} | {x for _, x in each if not x}, [n for n, x in each if x == "medium"]
 
 
 def lets(d, s):
@@ -936,7 +937,7 @@ def lets(d, s):
     words = [m[1].lower() for m in (re.match(r"(?i)[^\w\n]*MERGE[^\w\n]*[:：][^\w\n]*(yes|no)\b", x) for x in lines) if m]
     if "no" in words:
         return "no"
-    above = s in SEATS and rated(d, s) & {"high", "medium"}
+    above = s in SEATS and rated(d, s)[0] & {"high", "medium"}
     alone = lines and re.fullmatch(r"(?i)[\s*_`#>-]*MERGE[\s*_`]*[:：][\s*_`]*yes[\s*_`.。]*", lines[-1])  # neither "yes?" nor "yes, if"
     return "yes" if words == ["yes"] and alone and not above else ""
 
@@ -1035,12 +1036,13 @@ def cmd_land(a):
     ended = len({(r["request"], r["change"]) for r, _, out in before if out and r["into"] == into and r["id"] > last})
     if ended > 2:
         no.add("three votes on this request, or on %s, have ended without agreement since the last merge" % one["branch"])
-    # From the second vote on Claude may settle the last no: of one member alone, that saw it all and rates every point, none of them
-    # high. The vote before has to be on this very work, so its commit is in this one's history; and this vote is the latest.
+    # From the second vote on Claude may settle what is left, if all who are against it are members that saw it all and rate every
+    # point, none of them high. The vote before has to be on this very work, so its commit is in this one's history; this is the latest.
     second = any(out and r["into"] == into and r["id"] > last and older(top, r["commit"], tip) for r, _, out in before) and not any(
         r["branch"] == one["branch"] and r["id"] > one["id"] for r, *_ in before)
-    last_no = {x for s, x in against.items() if second and len(against) == 1 and s in SEATS and judge(d, one, s)[0] == "complete"
-               and rated(d, s) and rated(d, s) <= {"medium", "low"}}
+    mild = {x: s for s, x in against.items() if s in SEATS and judge(d, one, s)[0] == "complete"
+            and set() < rated(d, s)[0] <= {"medium", "low"}}
+    mild = mild if second and len(mild) == len(against) else {}
     noes = ["%s %s" % (ALL[s], r["id"]) for r, who, _ in sorted(before, key=lambda x: x[0]["id"]) if r["id"] > last for s in who]
     now = lambda: (team(pid)[3], request(pid, one["branch"]), at(top, ref), away(top, rules, ref) if remote else "")  # noqa: E731
     line, (seen, asked, here, far) = "%s..%s into %s" % (base[:7], tip[:7], into), now()  # stops at a line that cannot be read
@@ -1050,20 +1052,25 @@ def cmd_land(a):
     new = next(filter(mine, (here, far, git(["rev-parse", "HEAD"], top).strip())), "") or git(
         ["commit-tree", tip + "^{tree}", "-p", base, "-m", "%s\n\nRecord: %s" % (a.message.strip(), one["id"])], top).strip()
     ids = {digest("\0".join((one["id"], x)))[:6]: x for x in no}  # an ID for each point, good for exactly these votes
-    shows = [x.split("\t", 1)[1] for x in git(["ls-tree", "-r", "-z", tip], top).split("\0") if " blob " in x.split("\t")[0]] + [
-        os.path.basename(x) for x in glob.glob(os.path.join(glob.escape(d), "evidence*")) if os.path.isfile(x) and read(x).strip()]
+    proof = {os.path.basename(x): read(x) for x in glob.glob(os.path.join(glob.escape(d), "evidence*")) if os.path.isfile(x) and read(x).strip()}
+    shows = [*proof, *[x.split("\t", 1)[1] for x in git(["ls-tree", "-r", "-z", tip], top).split("\0") if " blob " in x.split("\t")[0]]]
     for who, i, words in [("Ethan", *x) for x in a.ethan] + [("Claude", *x) for x in a.claude]:
         if i not in ids or not words.strip():
             raise Stop("%s names nothing that stands against exactly this now, or has no words with it: run land without --ethan "
                        "and --claude, and see what does" % i)
-        if who == "Claude" and ids[i] not in last_no:
-            raise Stop("%s is not Claude's to settle. Only the last no is: from the second vote on the same work on, in its latest vote, of "
-                       "one member whose review is complete and rates every point, none high, with a yes from the other and from Claude" % i)
+        if who == "Claude" and ids[i] not in mild:
+            raise Stop("%s is not Claude's to settle. Only this is: from the second vote on the same work on, in its latest vote, with a yes "
+                       "from Claude, the no of members whose reviews are complete and rate every point, and none of them high" % i)
         if who == "Claude" and not any(x in words and re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(x), words) for x in shows):
             raise Stop("name the file that shows it: a test or another file of the project, by its path from the root, or evidence.md in "
                        "%s, with the command and its output" % d)
+        points = ["%s %s" % (SEATS[mild[ids[i]]], n) for n in rated(d, mild[ids[i]])[1]] if who == "Claude" else []
+        mute = [x for x in points if not re.search(r"(?im)^\W*%s\b\W+\w" % x.replace(" ", r"\W{0,3}"), "\n".join(proof.values()))]
+        if points[1:] and mute:
+            raise Stop("each of its medium points needs a line in evidence.md in %s, such as '%s: …', with what shows that it does not "
+                       "count. Not there: %s" % (d, mute[0], ", ".join(mute)))
         log(pid, "%s on %s: %s · lets in: %s" % (who, line, words, ids.pop(i)))
-    no = {"%s (id %s)%s" % (x, i, ", which Claude may settle" if x in last_no else "") for i, x in ids.items()}
+    no = {"%s (id %s)%s" % (x, i, ", which Claude may settle" if x in mild else "") for i, x in ids.items()}
     if new not in (here, far) and [asked, seen] != [one["request"], one["profile"]]:  # else a call that was cut off goes on
         bad.add("what was asked for, or the profile, has changed since the vote: ask again")
     if here not in (base, new) and not (far in (base, new) and older(top, here, base)):  # what the remote has already comes along
@@ -1099,9 +1106,9 @@ def cmd_land(a):
     if no | bad:
         log(pid, "not merged: %s: %s" % (line, "; ".join(sorted(no | bad))))
         third = ". This was the third vote without agreement: repair what is in hand, then one message to Ethan, before any fourth"
-        raise Stop("not agreed, so nothing is merged. %s: %s%s" % (line, "; ".join(sorted(no | bad)), third * bool(against and ended == 2 and not last_no)))
+        raise Stop("not agreed, so nothing is merged. %s: %s%s" % (line, "; ".join(sorted(no | bad)), third * bool(against and ended == 2 and not mild)))
     deliver(pid, top, into, new, base, far, rules, "%s as %s, %s (%s); undo: git revert %s%s" % (
-        line, new[:12], " and ".join(["at Ethan's word"] * bool(a.ethan) + ["Claude settled " + few5(last_no)] * bool(a.claude)) or
+        line, new[:12], " and ".join(["at Ethan's word"] * bool(a.ethan) + ["Claude settled " + few5(mild)] * bool(a.claude)) or
         "all three said yes", one["id"], new[:12],
         "; before it a no from " + ", ".join(noes) if noes else ""))
 
@@ -1136,7 +1143,7 @@ def main():
     p.add_argument("run")
     p.add_argument("--message", required=True, help="the message of the one commit that goes in")
     p.add_argument("--ethan", nargs=2, action="append", default=[], metavar=("ID", "WORDS"), help="Ethan's words on one point against it")
-    p.add_argument("--claude", nargs=2, action="append", default=[], metavar=("ID", "EVIDENCE"), help="the last no, settled by what shows it")
+    p.add_argument("--claude", nargs=2, action="append", default=[], metavar=("ID", "EVIDENCE"), help="a no without a high point, settled by what shows it")
     for name in ("run", "status", "answer"):
         sub.add_parser(name).add_argument("run")
     sub.choices["run"].add_argument("--timeout", type=float, default=600)

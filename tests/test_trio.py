@@ -174,11 +174,11 @@ class Box:
     def tip(self, repo, ref="main"):
         return self.git(repo, "rev-parse", ref)
 
-    def vote(self, copy, codex="MERGE: yes", gemini="MERGE: yes", claude="MERGE: yes", span="main..HEAD", **kw):
+    def vote(self, copy, codex="MERGE: yes", gemini="MERGE: yes", claude="MERGE: yes", span="main..HEAD", theirs="NO FINDINGS: none.", **kw):
         """One vote on all that a copy changes. The members' answers are written here; test_13 also lets the fakes give theirs."""
         rid, _ = self.prepare(copy, span)
         self.answer(rid, "codex", codex, **kw)
-        self.answer(rid, "gemini", gemini)
+        self.answer(rid, "gemini", gemini, found=theirs)
         self.blind_pass(rid)
         write(os.path.join(self.run_dir(rid), "verdicts.md"), "Nothing was found.\n%s\n" % claude)
         return rid
@@ -1491,12 +1491,13 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         rid, step = b.vote(copy, **mild), b.tip(copy, "HEAD")
         self.assertNotIn("may settle", land(rid).stderr)
         no(rid)
-        # later on, still not: a high finding, one that is not rated, a second list below a first, two against it, Claude's own no
-        # beside another and alone, a member that is out, a part read
+        # later on, still not: a high finding, one that is not rated, a second list below a first, a second no without a rating or with
+        # a high one, Claude's own no beside another and alone, a member that is out, a part read
         for i, kw in enumerate((dict(mild, found="FINDINGS:\n1. [medium] a: slow.\n2. [high] b: wrong."),
                                 dict(mild, found="FINDINGS:\n1. app/a.py:1: slow."), dict(mild, found=mild["found"] + "\n2. High: loss."),
                                 dict(mild, found="FINDINGS:\n1. [high] a: loss.\nFINDINGS (2):\n2. [low] b: a word."),
-                                dict(mild, gemini="MERGE: no"), dict(mild, claude="MERGE: no"), {"claude": "MERGE: no"}, {"codex": None},
+                                dict(mild, gemini="MERGE: no"), dict(mild, gemini="MERGE: no", theirs="FINDINGS:\n1. [high] a: loss."),
+                                dict(mild, claude="MERGE: no"), {"claude": "MERGE: no"}, {"codex": None},
                                 dict(mild, cover=False))):
             b.commit(copy, {"app/a.py": "a = 2  # %d\n" % i, "app/c.py": "c = 1\n"})
             no(b.vote(copy, **kw))
@@ -1506,7 +1507,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.commit(copy, {"app/a.py": "a = 5\n"})
         no(b.vote(copy, **mild))
 
-    def test_17_the_last_no_that_claude_settles(self):
+    def test_17_what_claude_may_settle(self):
         b, mild = Box(self), self.MILD
         own, far, copy, pid, log, land, stays = self.shop(b, "settled")
         no = lambda rid: stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0], "app/a.py")  # noqa: E731
@@ -1557,6 +1558,24 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         rid = b.vote(copy, found=mild["found"])
         p = land(rid, "--claude", stays("which Claude may settle", rid)[0], "Shown in ./app/(auth)/my page.tsx, line 1.")
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        # both hold medium points: each no takes a word of its own, and where a member has several, each a line of its own
+        own, far, copy, pid, log, land, stays = self.shop(b, "both")
+        b.vote(copy, **mild)
+        time.sleep(1.1)
+        b.commit(copy, {"app/a.py": "a = 2  # both\n"})
+        rid = b.vote(copy, codex="MERGE: no", gemini="MERGE: no", theirs=mild["found"],
+                     found="FINDINGS:\n1. [medium] a: slow.\n2. [low] b: a word.\n3. [medium] c: odd.")
+        self.assertEqual(land(rid).stderr.count("which Claude may settle"), 2)
+        codex, gemini = stays("a no from Gemini", rid)
+        proof = os.path.join(b.run_dir(rid), "evidence.md")
+        write(proof, "Codex 1: 5 ms, measured. So is Codex 3: it is not said on a line of its own.\n")
+        stays("Not there: Codex 3", rid, "--claude", codex, "evidence.md, and Codex 3: app/a.py")
+        write(proof, "| Codex 1 | 5 ms, measured |\n| **Codex 3** | app/a.py:1 |\n")
+        self.assertNotIn("a no from Codex", land(rid, "--claude", codex, "evidence.md").stderr)
+        stays("a no from Gemini", rid, "--claude", codex, "evidence.md")  # one of two is not enough
+        p = land(rid, "--claude", codex, "evidence.md", "--claude", gemini, "app/a.py:1")
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        self.assertIn("Claude settled a no from Codex, a no from Gemini (%s)" % rid, p.stdout)
 
     def test_15_what_moves_waits_or_fails(self):
         b = Box(self)

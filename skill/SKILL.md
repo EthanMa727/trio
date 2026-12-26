@@ -34,7 +34,7 @@ Ethan types `/trio` once in a session. From then on plain words do:
 **Different in such work,** and only there:
 - The project's settings say once what may be sent and where a change may go. They cover every `prepare` and `ask` whose `next:` line begins `the profile's 'may send' covers this scope`: give the scope in one short line, and go on. On any other line start nothing, and ask; the two questions of a project's plan are the exception (`project.md`, § 2).
 - A question for the web needs no yes either, in public terms and with nothing of the project in it. A skill or a server goes along only if Ethan named it.
-- You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what all three let in, or all but one last no that you may settle (`work.md`, § 3).
+- You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what all three let in, less what you may settle (`work.md`, § 3).
 - Never quote or describe a file that is held back, nor in a commit's subject, which goes out too.
 
 **Stop and ask only for these.** You decide everything else, and list it in the report.
