@@ -75,14 +75,15 @@ which all of this holds:
 - the change brings it in, or was meant to end it and does not;
 - it gives a wrong result, loses data or shows it to somebody who should not see it, or stops the program, either in the use
   that the project's own files describe, or because somebody whom the project must keep out can bring it about;
-- you name the input or the steps that show it.
+- you name the input or the steps that show it, and how somebody comes to them in real use.
 
 Rate either of them high if somebody meets it in ordinary use, or if somebody whom the project must keep out can bring it about.
-Rate it medium if it takes a rare order of events, two actions in the same instant, or input that nobody gives on purpose. Both
-ratings stand against the change. Rate everything else low: a case that the project nowhere speaks of and that its users are
-unlikely to meet, a matter of taste, a gap in the tests (unless the change removes or weakens a test). After the findings,
-say in one sentence why nothing stands against the change, or which findings do. Then end with a line that holds nothing but
-`MERGE: yes` or `MERGE: no`. A yes on a condition is a no.
+For a server, requests at the same moment are ordinary use. Rate it medium if it takes a rare order of events, two actions closer
+together than a hand can make them, or input that nobody gives on purpose. Both ratings stand against the change. Rate everything
+else low: a case that the project nowhere speaks of and that its users are unlikely to meet, a matter of taste, a gap in the
+tests (unless the change removes or weakens a test). After the findings, say in one sentence why nothing stands against the
+change, or which findings do. Then end with a line that holds nothing but `MERGE: yes` or `MERGE: no`. A yes on a condition is
+a no.
 """
 RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day")  # what a profile grants
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
