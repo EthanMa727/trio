@@ -2,15 +2,15 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State:** S1 and S2 are done (Fri 25 Dec 2026). S3 is in work: Tollgate's settings are in since Sat 26 Dec 2026; its first job is in and pushed, and later ones are pushed without a question. The second job is next. Codex and Gemini have looked at this plan (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's; what was right is in here.
+**State:** S1 and S2 are done (Fri 25 Dec 2026). S3 is in work: Tollgate's settings are in since Sat 26 Dec 2026; its first job is in and pushed, and later ones are pushed without a question. The second job is next. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
 
 ## 1. Vision
 
-- **V1 · One lead.** Ethan states a need. Claude leads the work and has Codex and Gemini do their share. Ethan carries no papers between them and opens no sessions for tests.
+- **V1 · Claude manages the team.** From the first request Claude works out what this project needs, divides the work and starts useful independent tasks together. Claude tracks progress, resolves blockers, verifies and integrates the results. Ethan carries no papers between them and opens no sessions for tests.
 - **V2 · Two kinds of work.** A single job, such as a study, a question or a review; or a whole project. Ethan types `/trio` once in a session, and plain words do from there.
 - **V3 · Research.** All three search, each alone: on the web, in depth where the question needs it, with the skills and servers (MCP) that Ethan names. Ethan gets what they agree on and where they differ. Then each reads the other two and says what is wrong or better there. Ethan talks it over with them, or sends them for another round. What comes of it can become a project.
 - **V4 · A project.** All three look for material and write a plan, each alone. They read each other's plans and argue them out, and Claude takes the best one, with what is better in the others. Ethan says yes once. Then it is built part by part, each part reviewed and repaired, until it is done or a real problem stops it.
-- **V5 · Shared by strength and quota.** Claude leads, writes the code and checks every claim. Codex and Gemini research and review. The front end goes to them where a trial shows that it saves work. Ethan can set each one's duties beforehand, and change them with a sentence at any time. Within them Claude decides who does what and with which material, by speed and by what is left of each quota.
+- **V5 · Choose roles for each project.** Within Ethan's instructions, Claude weighs the project's goals, risks and dependencies, each model's fit for the task, its overall capability and the quota available. Claude usually has more quota. Any member can own research, design, diagnosis, tests or implementation drafts. Claude applies changes. The share of work and the choice of member can change as the project progresses. Ethan can set or change duties in plain words.
 - **V6 · Merged and pushed without a question** when all three agree. Ethan hears of it only when they do not.
 - **V7 · Every step leaves a trace:** from a line of code back to who asked for it, who said what, what was tested, who agreed, and how to undo it. The commit message carries the number of the record.
 - **V8 · Little disturbance.** One yes at the start of a project, one report at its end. In between only money, an account, a real key, data that would be deleted, a disagreement that Claude cannot settle, or no way on.
@@ -26,11 +26,13 @@ What Ethan has asked for since Mon 21 Dec 2026, in Ethan's words where they are 
 |---|---|---|
 | One command moves all three, "不仅仅是审查" | V1, V2 | For a review, a question, a study and one change |
 | Duties set beforehand, and changed on the way | V5 | Works |
-| Claude shares out tasks and material | V5 | Within one change |
+| Claude manages the project from the start, “多个 AI 同时干活，并且管理好它们” | V1, V5 | Two calls give two members different tasks side by side (tried with stand-ins, Sat 26 Dec). Following up, and putting the results together across a project: S4 |
 | It repairs by itself and goes on to the end, or to a real problem | V4, V8 | Within one change: three real ones in Tollgate, two made-up ones to the merge |
 | Web search, deep research, skills and MCP where a task needs them | V3 | Works on made-up material; one question for the web in a real task. Gemini only searches: pages, sub-agents and servers are for Codex and Claude |
 | All three look for material and plan, "再探讨和分析 找到最优解" | V4 | Tried once by hand: S4 |
-| Work shared by speed and quota: research and reviews only, or the front end too | V5 | By hand: S4 |
+| Keep model assessments current as models change | V5 | S4. Trio already records the requested model, the name reported by the client and elapsed time |
+| Assignments based on project needs, task fit, quota and overall model capability | V5 | By hand today: S4 |
+| Codex and Gemini do more than reviews, "开发、测试、问题排查" too | V5 | Drafts as text today. Codex writes and runs tests in a copy: S5 |
 | A single job: each alone, what is the same and what differs, then each judges the others | V3 | Works, from any folder (S1) |
 | A talk with the three, a second round, then a plan, then it is built | V3, V4 | The talk and the further round: in the flow since S1, not used yet; the plan and the build: S4 |
 | "每一步要留痕", "之后有问题可以回溯" | V7 | Works (S2), seen on a made-up project |
@@ -60,9 +62,9 @@ The hard rules of `CLAUDE.md` stay: subscriptions only, no bypass flags, no keys
 
 In force from S2 on.
 
-- **M1 · What a yes is.** Codex, Gemini and Claude have each seen the whole change and Ethan's request word for word, and each says yes. A member that is out, at its limit for instance, is not a yes: that merge waits, and other parts go on. A yes counts for one exact commit on the branch as it then stood: when either moves, the tests run again and all three vote again. A change that they did not see whole, because a file was held back or left out, waits for Ethan.
+- **M1 · What a yes is.** Codex, Gemini and Claude have each seen the whole change and Ethan's request word for word, and each says yes (one exception: M3). A member that is out, at its limit for instance, is not a yes: that merge waits, and other parts go on. A yes counts for one exact commit on the branch as it then stood: when either moves, the tests run again and all three vote again. A change that they did not see whole, because a file was held back or left out, waits for Ethan.
 - **M2 · The project's own tests** pass on exactly what goes in.
-- **M3 · After a no** Claude repairs the point, or shows by a test that it is wrong, and all three vote again. Nobody is asked again without a new change or new evidence. After three rounds with a no, Ethan gets one message: who said what, Claude's view, one question.
+- **M3 · After a no** Claude repairs the point, or shows by a test that it is wrong, and all three vote again. Nobody is asked again without a new change or new evidence. **From the second vote on Claude may settle the last no alone** (Ethan, Sat 26 Dec 2026): one member is against it and rates nothing high, the other and Claude say yes, and Claude names the test or the file that shows it. The log says so, and the report says it first. What is still open after three votes goes to Ethan in one message: who said what, Claude's view, one question.
 - **M4 · Ethan is asked first, even when all agree,** about the files that say what the AIs or the CI may do, such as `CLAUDE.md` and `.github/`.
 - **M5 · A branch that changes something live** stays with Ethan. In Tollgate that is `main`.
 - **M6 · The remote first.** If it refuses, nothing is merged here either. Nothing is ever forced.
@@ -80,20 +82,39 @@ Times are Claude's own work, estimated from the last repair round (about one and
 | **S0** | One plan; the three projects in their own folders | done | Fri 25 Dec 2026 |
 | **S1 Research** (done) | Ask from any folder. Three answers, each alone; each then reads the other two, once and without names; one report, where the page decides and not the count; a talk; a further round. No record is deleted after 14 days any more, those of reviews included. A skill from another project never goes into a call with the web | 1 h, cap 2 h | Fri 25 Dec 2026: a real question of Ethan's has gone through both rounds and come back as one report |
 | **S2 Small requests** (done) | Plain words such as "fix this": built in a copy of its own, which keeps the project's team and its `never send`; reviewed, repaired, voted on, merged, pushed, one report. The trace. The page of `/trio run` goes; a project's settings name once what may be sent. Settled first (R9): an own merge, or GitHub's pull request with required checks and auto-merge if that costs nothing | 2 to 3 h, cap 3 h | Fri 25 Dec 2026: on a made-up project one request has ended merged and pushed without a question, and one on which the three differed in one message |
-| **S3 Tollgate** | One message with the settings, the script for its tests and the number of commits that already wait on the branch, since the first push takes them along; Ethan says yes and names the first job. Only `feature/console` | 1 h, cap 1 h, then the job | The second job went in and out without a word from Ethan |
-| **S4 A whole project** | Three plans, one chosen; the list of what must be true at the end, written before the parts; one yes; parts, each naming its items on the list; at the end an agent that built none of it uses the result as a user would; the work shared by quota. One part of the front end is written by a member and by Claude, and measured | 2 to 3 h, cap 3 h, then the project | A made-up project in three parts is finished from one paragraph; then a real one that Ethan names |
+| **S3 Tollgate** | One message with the settings, the script for its tests and the number of commits that already wait on the branch, since the first push takes them along; Ethan says yes and names the first job. Only `feature/console`. Before the second job: Codex at `medium`, Gemini's model by its name, and a way out of the last no (M3) | 1 h, cap 1 h, then the job | The second job went in and out without a word from Ethan |
+| **Trial of Codex's sandbox** | Can Codex write in its own copy and nowhere else, without a network, and which of a project's tests run there? No model is called | cap 20 min | It is known, and S5 is on or off |
+| **S4 A whole project** | A small project from one paragraph to its end: three plans, one yes, different tasks side by side, a vote on each milestone, and at the end a check by an agent that built none of it | 2 to 2½ h, cap 2½ h, then the project | A made-up project: one paragraph in, one yes, one report out. Before the first review each member has handed in a different piece, and it is written down what was used and what went back. A new session goes on and repeats nothing. The last check finds a fault that was put in on purpose. Then a real project that Ethan names |
+| **S5 Codex writes and tests in a copy** | Codex writes code and runs tests in a throw-away copy, and hands in a patch. Claude scans it, reads it and puts it in | 2 to 3 h, cap 3 h | In such a copy a failing test that needs no database is made to pass. A write outside it and a connection are refused. Fewer drafts go back than in S4 |
 
-- **What Ethan does:** says yes to this plan; at S3 says yes to Tollgate's settings, names the first job and says "push"; at S4 names the project and says yes to its plan.
+- **What Ethan does:** says yes to this plan; at S3 says yes to Tollgate's settings, names the first job, says "push" and names the second; at S4 names the project and says yes to its plan.
 - **What goes to Codex and Gemini:** Trio's own code once for each step (R4). From S3 on, the folders of a project that Ethan has named once for it.
-- **Rules that change with a step:** S1, in research and planning the members see each other's answers once, after all have answered, and never in a review or a vote. Claude's answer goes out with them, so it is written in public terms and scanned; answers to a question with project files never go into a call with the web. S2, `/trio` is typed once in a session, and § 4 takes the place of "never merge, never push". S3, the folders that Ethan names once for a project take the place of a commit and a file list each time (`CLAUDE.md`), and Tollgate's own rule "no pushes for now" ends for `feature/console` only, and that is written in a Tollgate session.
+- **Rules that change with a step:** S1, in research and planning the members see each other's answers once, after all have answered, and never in a review or a vote. Claude's answer goes out with them, so it is written in public terms and scanned; answers to a question with project files never go into a call with the web. S2, `/trio` is typed once in a session, and § 4 takes the place of "never merge, never push". S3, the folders that Ethan names once for a project take the place of a commit and a file list each time (`CLAUDE.md`), and Tollgate's own rule "no pushes for now" ends for `feature/console` only, and that is written in a Tollgate session. S5, Codex alone may write, in its own throw-away copy and nowhere else (`CLAUDE.md`).
 - **When a quota runs out:** (what is left can be read beforehand: `agy usage`, and Codex's own account call) other parts go on, and a merge waits for the member. The app carries the work over Claude's own five-hour limit if "Auto-continue" is ticked. A weekly limit means waiting.
 - **For S3** the order is worked out: version 3, § 7, A2, in `.audit/archive/3-new-plan/`, less its test votes (§ 6). Where it differs from this plan, this plan counts.
+
+**How S4 runs**
+
+- **One file for the project,** `~/.trio/projects/<id>/project.md`, at most 80 lines: the goal, what must be true at the end, and the parts, each with its owner, what it waits for, its state and its run. A new session goes on from it.
+- **Three plans,** each written alone. They then go into the text of a question, without names, and each member judges them (`ask --after` is for research only). Claude takes the best one, with what is better in the others. Ethan says yes once, to the downloads that it needs as well.
+- **Who does what,** in this order: what a member's tools and the settings allow; what is left of its quota, with the votes kept back; how its last pieces of the same kind went; public evaluations, read only when a model has changed; and where nothing decides, whoever has the most quota. After two pieces of a kind have gone back in a row, somebody else takes the next one.
+- **What is known of the models:** `~/.trio/models.md`, at most 20 lines: the models in use with their effort, the date, and what real work has shown. It changes when a model or a finding does. A small program of its own prints the models and the quotas that the clients report, and "unknown" where they report nothing. No rankings, no test runs, no timetable.
+- **A task for a member** names the goal, the limits, the files, what shows that it is done, and what to hand in. Before Claude reads the draft, `claude-pass.md` says how it will be checked. `land` takes no such answer for a vote.
+- **Parts and milestones.** A part is one piece of work with one owner. It goes into the project's own branch, in Claude's copy, once its tests pass and a member that did not write it has looked at it. One to three parts make a milestone, and only a milestone gets the vote of § 4.
+- **Where a member wrote a part,** it still votes. Claude's own pass on that part then comes from a new sub-agent that has seen nothing of the work: so two votes stay free of whoever wrote it.
+- **The last check:** a new sub-agent that built none of it goes through the list as a user would, in a browser for a web app.
+
+**How S5 runs**
+
+- By a permission profile that opens Codex's own folder for writing, and nothing else. Never by `--sandbox`: that drops the limits on reading.
+- The approved files go in as they are, without Trio's marks at their end, which would stop a program, and with the dependencies.
+- No network also means no database on this Mac. All tests of Tollgate's back end need one, so there S5 is for the front end's unit tests.
 
 **Result of S1** (Fri 25 Dec 2026). `ask --web` in any folder, `ask --after` for the second look, the flow in `skill/SKILL.md` § Research. The first real question, how to earn with short dramas in Australia, went through both looks with both members (358 s and 316 s) and came back as one report. All three changed something on evidence from a page. Opening the pages settled two points that a count would have got wrong: the job board on which both members rested their first choice had no open job that day, and Meta's own page is stricter than both had said.
 
 **Result of S2** (Fri 25 Dec 2026, about 45 minutes). The flow is in `skill/work.md`; `trio.py land` counts the votes, runs the project's checks on the very commit that goes in, pushes it and merges it; `log.md`, the `Record:` line and `refs/trio/` are the trace. Trio merges by itself: GitHub's auto-merge knows nothing of the three votes, and costs money for a private repository. Tried with the real clients on a made-up project, with a remote on this Mac: one request was in and pushed after three and a half minutes without a question; "take it back" undid it the same way, in two; one that clashed with a duty of Gemini's ended in one message after two votes, and went in at the word of whoever played the owner. Both members looked at the change once: 16 points, all true, all repaired. They have not seen the repaired version. Not tried: a real project, a push to GitHub, and in the app the move into the copy (`EnterWorktree`).
 
-**Taken over from others** (R9). Ideas so far, no text or code. The whole comparison: `.audit/archive/3-new-plan/market-2026-12-25.md`.
+**Taken over from others** (R9). Ideas so far, no text or code. The earlier comparison is in `.audit/archive/3-new-plan/market-2026-12-25.md`.
 
 | Step | From | What |
 |---|---|---|
@@ -101,8 +122,10 @@ Times are Claude's own work, estimated from the last repair round (about one and
 | S1 | Crosscheck; [agent-council](https://github.com/yogirk/agent-council) and [council-skill](https://github.com/tsenart/council-skill) (both MIT) | Names are hidden in the second look. Who changes their mind says what changed and on which evidence. The report keeps the first answers and the minority's view |
 | S2 | GitHub; the merge queue of [Gas Town](https://github.com/gastownhall/gastown) (MIT) | The checks run on exactly what goes in (M2). GitHub's way needs GitHub Pro for a private repository |
 | S2 | [Entire](https://github.com/entireio/cli) (MIT) | One line in the commit message, `Record: <number>`. It outlives a rebase, and it names no AI |
+| S4 | [Codex App Server](https://learn.chatgpt.com/docs/app-server) and [Antigravity CLI](https://antigravity.google/docs/cli/reference/) | Check which models and quota readings the installed clients expose. Availability alone says little about task quality. |
 | S4 | [Factory's Missions](https://factory.ai/news/missions-architecture) | The list before the parts; the check as a user. In its own example four of six milestones passed only in round 4: S4 counts whether three rounds (M3) are enough |
-| S4 | [ralphex](https://github.com/umputun/ralphex) (MIT); [CCG](https://github.com/fengshao1227/ccg-workflow) (MIT) | Rounds that bring no change end the loop. CCG's split between front end and back end, to compare |
+| S4 | [ralphex](https://github.com/umputun/ralphex) (MIT); [CCG](https://github.com/fengshao1227/ccg-workflow) (MIT) | Rounds that bring no change end the loop. CCG's split between front end and back end |
+| S4 | [Orca](https://github.com/stablyai/orca) (MIT) | [Task dependencies](https://orca.dev/docs/cli/orchestration), [quota and reset times](https://orca.dev/docs/agents/usage-tracking) and [short progress notes](https://orca.dev/docs/cli/worktree-checkpoints) |
 
 None is used whole. In what was read, none sends approved files only, holds back excluded ones and scans for keys, all three. CCG was tried twice on Mon 21 Dec and left out: bypass flags by default, hooks and rules in every project.
 
@@ -111,8 +134,9 @@ None is used whole. In what was read, none sends approved files only, holds back
 - **The earlier plans** of Mon 21, Wed 23 and Fri 25 Dec (versions 2 and 3). What still holds is in here.
 - **Audits that Ethan carries** from one AI to another, and more than one round of them.
 - **Six test votes on Tollgate's finished tasks** before the first real job: M8 does the same with real work.
-- **Codex and Gemini writing straight into a project.** They hand in text, and Claude puts it in (S4).
+- **Codex and Gemini writing straight into a project.** They hand in text, and from S5 on Codex a patch; Claude puts it in.
 - **Windows,** `discuss` as a command of its own, and runs to compare the models: only if Ethan asks.
+- **From the draft of Sat 26 Dec 2026:** the assessment of models as a step of its own, made-up changes of a model, rehearsals of what the tests cover already, a comparison on the front end, a vote on each part, the last check as a third stage. And a mode of its own for handing out tasks: two `ask` calls do it.
 - **More than one branch that merges by itself,** an `undo` command, votes in instalments, a longer log format.
 
 ## 7. Later
@@ -121,15 +145,20 @@ Nothing in here is worked on before Ethan asks for it or a real case brings it u
 
 - Windows (`archive/windows.md`).
 - A second branch or a second Mac.
+- Gemini writing files; a member that goes on with what it knows from the last call (`resume`); agy's quota for Claude and GPT models, not used so far.
 
 ## 8. Decisions in force
 
 - **Mon 21 Dec 2026:** direct calls to the two clients and one small helper; no hooks, no service, no database. A project's settings live in `~/.trio`, not in the project. The forerunner, `dual-audit`, stays frozen.
 - **Tue 22 Dec:** no wider audits; real use comes first.
 - **Wed 23 Dec:** the web, sub-agents, skills and MCP servers open for a task that needs them, never together with project code.
-- **Thu 24 Dec:** the size of `trio.py` stays for now (737 lines that are not blank). With S1 and S2 the limit is 1,000.
+- **Thu 24 Dec:** the size of `trio.py` stays for now (737 lines that are not blank). With S1 and S2 the limit was 1,000; since Sat 26 Dec it is 1,100.
 - **Fri 25 Dec:** every step leaves a trace; merging and pushing by agreement; one plan, separate folders, faster work; a look at what exists before each step.
 - **Sat 26 Dec:** Tollgate's settings, in `~/.trio/projects/70d1a6ed344a/`. The folders named there take the place of a commit and a file list each time. What Tollgate must and need not withstand was asked of both members first, at Ethan's word.
 - **Sat 26 Dec:** Claude does Tollgate's jobs from the session in which Ethan asks for them, Trio's own included. Ethan changes no session for them.
+- **Sat 26 Dec 2026.** Keep the Orca ideas within S4. Use the existing clients, worktrees and log. No Orca dependency or separate task manager.
+- **Sat 26 Dec 2026.** Claude manages parallel work from the start. Choose assignments afresh for each project under V5. Example roles apply only to the trial.
+- **Sat 26 Dec 2026.** Assess models and refresh the evidence in a separate S3.5 after Tollgate and before S4: replaced the same day by the next line.
+- **Sat 26 Dec 2026, the merged plan** ("按合并版来"). S3.5 goes into S4, and the S4 to S6 of the draft become S4 and S5. From the second vote on Claude may settle the last no of one member (M3); what is rated high, keys, and the files that say what the AIs or the CI may do stay with Ethan. Codex may write and run tests in a throw-away copy, after a trial of its sandbox; Claude alone changes a project. Codex votes at `medium`, Gemini with `gemini-4-neon-high`. `trio.py` may have 1,100 lines, and the reading of quotas gets a small file of its own.
 
 Everything before that, with Ethan's words and the options not taken: `archive/plan-2026-12-21.md` § Decisions.
