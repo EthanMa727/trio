@@ -162,11 +162,11 @@ class Box:
         write(os.path.join(self.trio_home, "projects", pid, "team.md"), "".join(
             "%s: %s\n" % (k.replace("_", " "), v) for k, v in kw.items() if v is not None))
 
-    def answer(self, rid, seat, end, cover=True, found="NO FINDINGS: I read it all."):
+    def answer(self, rid, seat, end, cover=True, found="NO FINDINGS: I read it all.", gone="nothing"):
         """What a member would have left behind, without starting a client; None: its client failed."""
         r, base = self.run(rid), os.path.join(self.run_dir(rid), "attempts", seat)
         toks = "".join("%s %s\n" % x for x in list(r["tokens"].items())[0 if cover else 1:])
-        text = "ASSIGNMENT: x.\nCOVERAGE:\n%s%s\n%s\n" % (toks, found, end)
+        text = "ASSIGNMENT: x.\nCOVERAGE:\n%s%s\n%s%s\n" % (toks, found, "" if gone is None else "MISSING: %s\n" % gone, end)
         write(base + ".out", text if seat == "codex" else json.dumps({"result": {"status": "SUCCESS", "response": text}}))
         write(base + ".err", "")
         write(base + ".json", json.dumps({"exit": 0 if end is not None else 1, "timed_out": False, "model": "", "seconds": 1}))
@@ -1326,6 +1326,7 @@ class Checks(unittest.TestCase):
                                         ("a no from Codex", {"codex": "MERGE: yes\nMERGE: no"}),
                                         ("no yes from Gemini", {"gemini": "MERGE: yes?"}), ("no yes from Gemini", {"gemini": "MERGE: ~~yes~~"}),
                                         ("no yes from Codex", {"found": "FINDINGS:\n1. [High] app/a.py:1: wrong."}),
+                                        ("no yes from Codex", {"found": "FINDINGS:\n1. High: loss."}), ("no yes from Codex", {"gone": "the export"}),
                                         ("no yes from Codex", {"found": "FINDINGS:\n1. [high] a: loss.\nFINDINGS (2):\n2. [low] b: a word."}),
                                         ("no yes from Codex", {"cover": False}))):
             b.commit(copy, {"app/a.py": "a = 2  # %d\n" % i, "app/c.py": "c = 1\n"}, "try %d" % i)  # two files: one of them is a part
@@ -1486,16 +1487,26 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
     def test_16_a_no_that_claude_may_not_settle(self):
         b, mild = Box(self), self.MILD
         own, far, copy, pid, log, land, stays = self.shop(b, "first")
-        no = lambda rid: stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0], "app/a.py")  # noqa: E731
+
+        def no(rid):
+            write(os.path.join(b.run_dir(rid), "evidence.md"), "".join("%s %d: app/a.py:1\n" % (s, n) for s in ("Codex", "Gemini") for n in (1, 2)))
+            stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0])
+
         # the first no in a piece of work gets a repair or a test, and another vote
+        old = b.tip(copy, "HEAD")
+        b.commit(copy, {"app/a.py": "a = 2  # one\n"})
         rid, step = b.vote(copy, **mild), b.tip(copy, "HEAD")
         self.assertNotIn("may settle", land(rid).stderr)
         no(rid)
-        # later on, still not: a high finding, one that is not rated, a second list below a first, a second no without a rating or with
-        # a high one, Claude's own no beside another and alone, a member that is out, a part read
+        # later on, still not: a high finding; one without a rating, however it is numbered; two under one number; a second list below a
+        # first; something that is not there, or no word on that; a second no without a rating, or with a high one; Claude's own no beside
+        # another and alone; a member that is out; a part read
         for i, kw in enumerate((dict(mild, found="FINDINGS:\n1. [medium] a: slow.\n2. [high] b: wrong."),
-                                dict(mild, found="FINDINGS:\n1. app/a.py:1: slow."), dict(mild, found=mild["found"] + "\n2. High: loss."),
+                                dict(mild, found="FINDINGS:\n1. app/a.py:1: slow."), dict(mild, found=mild["found"] + "\n**2.** High: loss."),
+                                dict(mild, found=mild["found"] + "\n2\\. High: loss."),
+                                dict(mild, found=mild["found"] + "\n1. [medium] b: odd."), dict(mild, found="FINDINGS: [medium] a: slow."),
                                 dict(mild, found="FINDINGS:\n1. [high] a: loss.\nFINDINGS (2):\n2. [low] b: a word."),
+                                dict(mild, gone="the export"), dict(mild, gone=None),
                                 dict(mild, gemini="MERGE: no"), dict(mild, gemini="MERGE: no", theirs="FINDINGS:\n1. [high] a: loss."),
                                 dict(mild, claude="MERGE: no"), {"claude": "MERGE: no"}, {"codex": None},
                                 dict(mild, cover=False))):
@@ -1506,12 +1517,23 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.git(copy, "reset", "-q", "--hard", "main")  # another piece of work on the same branch, after one that was given up
         b.commit(copy, {"app/a.py": "a = 5\n"})
         no(b.vote(copy, **mild))
+        # a later vote elsewhere, on the same words and a step of this very work, does not make the first one here a second
+        own, far, copy, pid, log, land, stays = self.shop(b, "elsewhere")
+        old, other = b.tip(copy, "HEAD"), os.path.join(b.root, "other-copy")
+        b.commit(copy, {"app/b.py": "b = 2\n"})
+        rid = b.vote(copy, **mild)
+        b.git(own, "worktree", "add", "-q", "-b", "trio/other", other, old)
+        words = os.path.join(b.trio_home, "projects", pid, "requests", "trio")
+        shutil.copy(os.path.join(words, "fix.md"), os.path.join(words, "other.md"))
+        time.sleep(1.1)
+        b.vote(other, **mild)
+        no(rid)
 
     def test_17_what_claude_may_settle(self):
         b, mild = Box(self), self.MILD
         own, far, copy, pid, log, land, stays = self.shop(b, "settled")
-        no = lambda rid: stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0], "app/a.py")  # noqa: E731
-        # the second vote: one no is left, rated medium. It takes the name of a file that shows why it does not count
+        proof = lambda rid, text: write(os.path.join(b.run_dir(rid), "evidence.md"), text)  # noqa: E731
+        # the second vote: one no is left, rated medium. A line of its own names the file that shows why it does not count
         b.vote(copy, **mild)
         time.sleep(1.1)  # the count from a merge on goes by the runs' IDs, which know seconds; real votes are minutes apart
         b.commit(copy, {"app/a.py": "a = 2  # measured\n"})
@@ -1521,33 +1543,41 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.commit(copy, {"app/a.py": "a = 2  # measured twice\n"})
         later, tip = b.vote(copy, **mild), b.tip(copy, "HEAD")
         b.git(copy, "reset", "-q", "--hard", step)  # only the latest vote says how things stand
-        no(rid)
+        proof(rid, "Codex 1: app/a.py:1\n")
+        stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0])
         b.git(copy, "reset", "-q", "--hard", tip)
         rid = later
         i = stays("which Claude may settle", rid)[0]
-        os.mkdir(os.path.join(b.run_dir(rid), "evidence"))
-        write(os.path.join(b.run_dir(rid), "evidence.txt"), "\n")
-        for want, words in (("has no words with it", " "), ("name the file that shows it", "It is wrong."),
-                            ("name the file that shows it", "see app, app/a.pyc, evidence, evidence.txt and evidence.md")):
-            # a folder, no such file, another folder, an empty file, and one that is not there
-            stays(want, rid, "--claude", i, words)
-        p = land(rid, "--claude", i, "Measured, see app/a.py:1.")
+        stays("Not there: Codex 1", rid, "--claude", i)
+        os.mkdir(os.path.join(b.run_dir(rid), "evidence-b"))
+        write(os.path.join(b.run_dir(rid), "evidence-c.txt"), "\n")
+        for text in ("It is wrong: app/a.py:1.", "Codex 1: it is wrong.", "Codex 1:\nCodex 2: app/a.py:1", "Codex 11: app/a.py:1",
+                     "So is Codex 1: app/a.py:1", "Codex 1: see app, app/a.pyc, evidence.md, evidence-a.txt, evidence-b and evidence-c.txt"):
+            # no line for it, no file, nothing on its line, another point, not the line's own point; then a folder, no such file, the file
+            # itself, one that is not there, another folder and an empty file
+            proof(rid, text + "\n")
+            stays("Not there: Codex 1", rid, "--claude", i)
+        proof(rid, "# Second vote\n\n- **Codex 1**: measured, see app/a.py:1.\n")
+        p = land(rid, "--claude", i)
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("Claude settled a no from Codex (%s); undo: git revert" % rid, p.stdout)
-        self.assertRegex(log(), r"Claude on \S+ into main: Measured, see app/a.py:1. · lets in: a no from Codex\n")
+        self.assertRegex(log(), r"Claude on \S+ into main: - \*\*Codex 1\*\*: measured, see app/a.py:1. · lets in: a no from Codex\n")
         # after a merge the count begins again; what waits for Ethan waits on; a yes beside a medium finding is settled in the same way
         b.git(copy, "merge", "-q", "-m", "on with it", "main")  # the votes before stay in its history
         b.commit(copy, {"app/a.py": "a = 3\n"})
         time.sleep(1.1)
-        no(b.vote(copy, **mild))
+        rid = b.vote(copy, **mild)
+        proof(rid, "Codex 1: app/a.py:1\n")
+        stays("not Claude's to settle", rid, "--claude", stays("from C", rid)[0])
         b.commit(copy, {"app/a.py": "a = 4\n", "CLAUDE.md": "Do more.\n"})
         time.sleep(1.1)
         rid = b.vote(copy, found=mild["found"])
-        write(os.path.join(b.run_dir(rid), "evidence.md"), "$ python3 -c 'print(1)'\n1\n")
+        write(os.path.join(b.run_dir(rid), "evidence-1.txt"), "$ python3 -c 'print(1)'\n1\n")
+        proof(rid, "| Codex 1 | tried: %s |\n" % os.path.join(b.run_dir(rid), "evidence-1.txt"))
         ethans, claudes = stays("no yes from Codex", rid)
-        stays("not Claude's to settle", rid, "--claude", ethans, "evidence.md")
-        stays("for Ethan first: CLAUDE.md", rid, "--claude", claudes, "evidence.md")
-        p = land(rid, "--claude", claudes, os.path.join(b.run_dir(rid), "evidence.md"), "--ethan", ethans, "yes, do")
+        stays("not Claude's to settle", rid, "--claude", ethans)
+        stays("for Ethan first: CLAUDE.md", rid, "--claude", claudes)
+        p = land(rid, "--claude", claudes, "--ethan", ethans, "yes, do")
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("at Ethan's word and Claude settled no yes from Codex", p.stdout)
         # a first vote that ended with a yes beside a medium finding was a vote without agreement, too; and names with marks in them
@@ -1556,9 +1586,10 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         time.sleep(1.1)
         b.commit(copy, {"app/(auth)/my page.tsx": "a\n"})
         rid = b.vote(copy, found=mild["found"])
-        p = land(rid, "--claude", stays("which Claude may settle", rid)[0], "Shown in ./app/(auth)/my page.tsx, line 1.")
+        proof(rid, "Codex 1: shown in ./app/(auth)/my page.tsx, line 1.\n")
+        p = land(rid, "--claude", stays("which Claude may settle", rid)[0])
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
-        # both hold medium points: each no takes a word of its own, and where a member has several, each a line of its own
+        # both hold medium points: each no is settled on its own, and each point has a line of its own; a low one needs none
         own, far, copy, pid, log, land, stays = self.shop(b, "both")
         b.vote(copy, **mild)
         time.sleep(1.1)
@@ -1567,15 +1598,26 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
                      found="FINDINGS:\n1. [medium] a: slow.\n2. [low] b: a word.\n3. [medium] c: odd.")
         self.assertEqual(land(rid).stderr.count("which Claude may settle"), 2)
         codex, gemini = stays("a no from Gemini", rid)
-        proof = os.path.join(b.run_dir(rid), "evidence.md")
-        write(proof, "Codex 1: 5 ms, measured. So is Codex 3: it is not said on a line of its own.\n")
-        stays("Not there: Codex 3", rid, "--claude", codex, "evidence.md, and Codex 3: app/a.py")
-        write(proof, "| Codex 1 | 5 ms, measured |\n| **Codex 3** | app/a.py:1 |\n")
-        self.assertNotIn("a no from Codex", land(rid, "--claude", codex, "evidence.md").stderr)
-        stays("a no from Gemini", rid, "--claude", codex, "evidence.md")  # one of two is not enough
-        p = land(rid, "--claude", codex, "evidence.md", "--claude", gemini, "app/a.py:1")
+        stays("Not there: Codex 1, Codex 3", rid, "--claude", codex)
+        proof(rid, "Codex 1: app/a.py:1\nGemini 1: app/a.py:1\n")
+        stays("Not there: Codex 3", rid, "--claude", codex)
+        proof(rid, "Codex 1: app/a.py:1\nCodex 3: app/b.py:1\nGemini 1: app/a.py:1\n")
+        stays("a no from Gemini", rid, "--claude", codex)  # one of two is not enough
+        p = land(rid, "--claude", codex, "--claude", gemini)
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("Claude settled a no from Codex, a no from Gemini (%s)" % rid, p.stdout)
+        self.assertIn("Codex 1: app/a.py:1 | Codex 3: app/b.py:1 · lets in: a no from Codex", log())
+        # where Ethan lifts one of the two and Claude settles the other, the log says who did which
+        own, far, copy, pid, log, land, stays = self.shop(b, "shared")
+        b.vote(copy, **mild)
+        time.sleep(1.1)
+        b.commit(copy, {"app/a.py": "a = 2  # shared\n"})
+        rid = b.vote(copy, codex="MERGE: no", gemini="MERGE: no", theirs=mild["found"], found=mild["found"])
+        proof(rid, "Codex 1: app/a.py:1\n")
+        codex, gemini = stays("a no from Gemini", rid)
+        p = land(rid, "--claude", codex, "--ethan", gemini, "let it in")
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        self.assertIn("at Ethan's word and Claude settled a no from Codex (%s)" % rid, p.stdout)
 
     def test_15_what_moves_waits_or_fails(self):
         b = Box(self)
@@ -1623,7 +1665,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         for one in ids:
             self.assertEqual(len(stays("(id ", rid, "--ethan", one, "yes, that one")), 1)
         stays("names nothing that stands against exactly this now", rid, "--ethan", "abcdef", "yes")
-        stays("has no words with it", rid, "--ethan", ids[0], " ")
+        stays("has no words of Ethan's with it", rid, "--ethan", ids[0], " ")
         p = land(rid, *sum([["--ethan", x, "go on with %s" % x] for x in ids], []))
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("Ethan on", log())
