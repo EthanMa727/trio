@@ -2,7 +2,7 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State:** S1 and S2 are done (Fri 25 Dec 2026). S3 is in work: Tollgate's settings are in since Sat 26 Dec 2026, and its first job is next. Codex and Gemini have looked at this plan (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's; what was right is in here.
+**State:** S1 and S2 are done (Fri 25 Dec 2026). S3 is in work: Tollgate's settings are in since Sat 26 Dec 2026, and so is its first job, on this Mac only; the push waits for Ethan's word. Codex and Gemini have looked at this plan (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's; what was right is in here.
 
 ## 1. Vision
 
@@ -130,5 +130,6 @@ Nothing in here is worked on before Ethan asks for it or a real case brings it u
 - **Thu 24 Dec:** the size of `trio.py` stays for now (737 lines that are not blank). With S1 and S2 the limit is 1,000.
 - **Fri 25 Dec:** every step leaves a trace; merging and pushing by agreement; one plan, separate folders, faster work; a look at what exists before each step.
 - **Sat 26 Dec:** Tollgate's settings, in `~/.trio/projects/70d1a6ed344a/`. The folders named there take the place of a commit and a file list each time. What Tollgate must and need not withstand was asked of both members first, at Ethan's word.
+- **Sat 26 Dec:** Claude does Tollgate's jobs from the session in which Ethan asks for them, Trio's own included. Ethan changes no session for them.
 
 Everything before that, with Ethan's words and the options not taken: `archive/plan-2026-12-21.md` § Decisions.
