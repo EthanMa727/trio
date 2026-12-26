@@ -1340,7 +1340,9 @@ class Checks(unittest.TestCase):
         for rounds in (2, 3):  # two noes and then three yeses go in; three noes do not, counted from the last merge
             for i in range(rounds):
                 b.commit(copy, {"app/a.py": "a = 2  # %d of %d\n" % (i, rounds)})
-                b.vote(copy, gemini="MERGE: no")
+                said = land(b.vote(copy, gemini="MERGE: no")).stderr
+                self.assertEqual("the third vote without agreement" in said, i == 2, said)  # said when it has happened, not a vote later
+                time.sleep(1.1 * (i + 1 == rounds == 2))
             b.commit(copy, {"app/a.py": "a = 2  # repaired\n" * rounds})
             rid = b.vote(copy)
             if rounds == 2:

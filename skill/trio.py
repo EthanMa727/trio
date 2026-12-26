@@ -1031,7 +1031,8 @@ def cmd_land(a):
            if [r["request"], r["change"]] == [one["request"], one["change"]]}
     done = git(["log", "--format=%P %T", base], top).split("\n")  # what went in, by Git: the log also has what was refused at the remote
     last = max((r["id"] for r, *_ in before if "%s %s" % (r["base"], r["tree"]) in done), default="")
-    if len({(r["request"], r["change"]) for r, _, out in before if out and r["into"] == into and r["id"] > last}) > 2:
+    ended = len({(r["request"], r["change"]) for r, _, out in before if out and r["into"] == into and r["id"] > last})
+    if ended > 2:
         no.add("three votes on this request, or on %s, have ended without agreement since the last merge" % one["branch"])
     # From the second vote on Claude may settle the last no: of one member alone, that saw it all and rates every point, none of them
     # high. The vote before has to be on this very work, so its commit is in this one's history; and this vote is the latest.
@@ -1096,7 +1097,8 @@ def cmd_land(a):
         bad.add("the profile, the request or %s has changed in the meantime" % into)
     if no | bad:
         log(pid, "not merged: %s: %s" % (line, "; ".join(sorted(no | bad))))
-        raise Stop("not agreed, so nothing is merged. %s: %s" % (line, "; ".join(sorted(no | bad))))
+        third = ". This was the third vote without agreement: repair what is in hand, then one message to Ethan, before any fourth"
+        raise Stop("not agreed, so nothing is merged. %s: %s%s" % (line, "; ".join(sorted(no | bad)), third * bool(against and ended == 2 and not last_no)))
     deliver(pid, top, into, new, base, far, rules, "%s as %s, %s (%s); undo: git revert %s%s" % (
         line, new[:12], " and ".join(["at Ethan's word"] * bool(a.ethan) + ["Claude settled " + few5(last_no)] * bool(a.claude)) or
         "all three said yes", one["id"], new[:12],
