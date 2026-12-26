@@ -42,7 +42,7 @@ They come from Ethan's decisions and hold until he changes them.
   - fake clients in tests;
   - the real `codex` and `agy` on synthetic material, with the environment allow-list and the read-only flags;
   - the personal install of the skill into `~/.claude/skills/trio/`, through `install.sh` only.
-- A real project's code goes to OpenAI or Google only for a commit and file list that Ethan has named or approved. In a `/trio run`, the approved scope is the list of folders on the page Ethan said yes to, for that run only. Inside an approved scope, do not ask again.
+- A real project's code goes to OpenAI or Google only within a scope that Ethan has named or approved: the folders under `may send` in that project's settings (Tollgate since Sat 26 Dec 2026), or a commit and file list for one call. Inside an approved scope, do not ask again.
 - Never pass a bypass flag (`--dangerously-bypass-approvals-and-sandbox`, `--dangerously-skip-permissions`, `--skip-permissions` or the like) or a write mode.
 - Never read credential stores or client data: `~/.codex/`, `~/.gemini/`, `~/.local/share/`, the Keychain. Running a client, which reads its own login, is fine.
 - Never set or use API keys. Never change Ethan's client settings or global Claude settings.
