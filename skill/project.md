@@ -50,7 +50,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
 4. **Each judges all three.** Without the web: a second `ask` whose text holds the three plans as A, B and C, in an order that you draw, without names and marked as data: what is wrong or missing in each, what one has that the others lack, and which one to build. Judge them yourself in the same way.
 5. **Take the best one,** with what is better in the others, and note what came from whom.
 6. **One message to Ethan,** a screen at most:
-   - what there will be at the end: the list, in plain words;
+   - what there will be at the end: the list, in plain words. Each item is what a user does and then sees, not a promise for every case ("never", "always"): in each vote both hold the work to every word of it;
    - the parts, who does each and why, and what runs side by side;
    - what gets installed or downloaded, with its source, and its size if it is large, or "nothing";
    - the settings (`work.md`, § 1), if there are none yet, in plain words: what may go to OpenAI and Google, where the work goes in, what is pushed;
@@ -60,6 +60,8 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
    Save it as `proposal.md` beside `project.md` before you send it, and below it the settings line by line, with the duties: the yes may reach another session. It covers all that the message names, and nobody asks for that again. Save the settings then.
 
 Steps 3 and 4 need no yes of their own: by asking for the project Ethan has named their scope. Say it in one line, and run them. Nothing but the folder and its first commit is made before the yes.
+
+**The duties** say who uses it and what it need not withstand. Be generous there with a small tool: each thing that it "must withstand" is looked for in every vote, to the last corner, and costs rounds.
 
 **The settings of a new project:** `may send: /`, `merge into: main`, `checks: bash ~/.trio/projects/<project>/checks.sh`, no `push to`. You write that script, and try it, before the first vote. What `work.md` says of trying it before the yes, and of patterns that name no file, does not hold here yet.
 
@@ -94,17 +96,17 @@ Before you build, ask what could run side by side. Whoever would only wait can u
 5. **A part is in** when its tests pass in the branch and one of the three that did not write it has read it: you, for a member's part. A part of yours that is risky, or that others build on, goes to one member first (`prepare COMMIT`), unless it is the whole milestone. For the rest the vote is enough.
 6. **A milestone** is one to three parts that make something whole. It goes by `work.md`, § 2 and 3, with a copy and a branch of its own (`trio/<name>-a`, then `-b`), up to `land`. Then clear up as § 4 there says, and go on: no report and no question about a push before the end.
    - Its request file holds Ethan's paragraph and, under `Claude wrote, and Ethan answered:`, the items that this milestone makes true, with the yes. If others come later, say so there, or both will miss them.
-   - **If a member wrote a part of it,** your own pass comes from a new sub-agent. Give it the request file, the run's `material/`, the duties from the settings, and step 4 of the review in `SKILL.md`, which says how to write `claude-pass.md`; not a word about the work, or who wrote what. You check its findings like the others', and the vote stays yours. That member votes, too: so two votes are free of whoever wrote it.
+   - **If a member wrote a part of it,** your own pass comes from a new sub-agent. Give it the request file, the run's `material/`, the duties from the settings, and step 4 of the review in `SKILL.md`, which says how to write `claude-pass.md`; not a word about the work, or who wrote what. For the next vote on the same milestone the same one goes on. You check its findings like the others', and the vote stays yours. That member votes, too: so two votes are free of whoever wrote it.
 7. **Go on without Ethan.** A part that stalls waits, with its reason in the file, and another goes on. Change an owner when that helps, and write why. Beside the stops in `SKILL.md` there is one more: your working time or the calls run half as high again as Ethan said yes to.
 
 ## 5. The last check
 
-Once all milestones are in, start a new sub-agent that built none of it. It gets Ethan's paragraph, the list, how to start the thing, an empty place for its data, and this:
+Beside the vote on the last milestone, on the very commit that is voted on, start a new sub-agent that built none of it. If that commit changes afterwards, what has changed is tried again. It gets Ethan's paragraph, the list, how to start the thing, an empty place for its data, and this:
 
-> You have never seen this before. Go through the list as its user would, with the thing itself: a page in a browser, as wide as a desktop and as a phone; a command in a shell. Look at no source and no test. For each item say what you did, what you saw, and PASS or FAIL. Work out by hand what each sum should be before you look. Then try what a user does by mistake: nothing typed, odd input, the same twice, back and reload, stop it and start it again. Say what somebody would stumble on that the list does not name. Change nothing.
+> You have never seen this before. Go through the list as its user would, with the thing itself: a page in a browser, as wide as a desktop and as a phone; a command in a shell. Look at no source and no test. For each item say what you did, what you saw, and PASS or FAIL. Work out by hand what each sum should be before you look. Then try what a user does by mistake: nothing typed, odd input, the same twice, back and reload, stop it and start it again. Say what somebody would stumble on that the list does not name. Change nothing, and name each file that you leave behind, such as a download.
 
 - A FAIL is a piece of work by `work.md`. Then a new agent tries that item again, and those next to it. If something still fails after the second time: one message to Ethan.
-- Tests that pass and three yeses are no last check. If nobody can work the thing as a user would, say in the report what was not tried.
+- Tests that pass and three yeses are no last check. What the sub-agent cannot do (the app's browser opens no file from the disk, is never quit, and chooses no file) you try yourself in another way, or the report says that nobody did.
 
 ## 6. The report
 

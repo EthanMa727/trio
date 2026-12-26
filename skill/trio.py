@@ -77,7 +77,9 @@ which all of this holds:
   that the project's own files describe, or because somebody whom the project must keep out can bring it about;
 - you name the input or the steps that show it.
 
-Rate both high or medium. Rate everything else low: a case that the project nowhere speaks of and that its users are
+Rate either of them high if somebody meets it in ordinary use, or if somebody whom the project must keep out can bring it about.
+Rate it medium if it takes a rare order of events, two actions in the same instant, or input that nobody gives on purpose. Both
+ratings stand against the change. Rate everything else low: a case that the project nowhere speaks of and that its users are
 unlikely to meet, a matter of taste, a gap in the tests (unless the change removes or weakens a test). After the findings,
 say in one sentence why nothing stands against the change, or which findings do. Then end with a line that holds nothing but
 `MERGE: yes` or `MERGE: no`. A yes on a condition is a no.
