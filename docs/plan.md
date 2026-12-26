@@ -2,7 +2,7 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026) are done. S4 is next. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
+**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026) are done. The flow of S4 is there and has gone once through a made-up project; its votes did not end in agreement, so one rule waits for Ethan (Result of S4). Then a real project that Ethan names, and S5. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
 
 ## 1. Vision
 
@@ -26,15 +26,15 @@ What Ethan has asked for since Mon 21 Dec 2026, in Ethan's words where they are 
 |---|---|---|
 | One command moves all three, "不仅仅是审查" | V1, V2 | For a review, a question, a study and one change |
 | Duties set beforehand, and changed on the way | V5 | Works |
-| Claude manages the project from the start, “多个 AI 同时干活，并且管理好它们” | V1, V5 | Two calls give two members different tasks side by side (tried with stand-ins, Sat 26 Dec). Following up, and putting the results together across a project: S4 |
+| Claude manages the project from the start, “多个 AI 同时干活，并且管理好它们” | V1, V5 | Two calls give two members different tasks side by side (tried with stand-ins, Sat 26 Dec). Following up, and putting the results together across a project: works on a made-up project (S4) |
 | It repairs by itself and goes on to the end, or to a real problem | V4, V8 | Within one change: three real ones in Tollgate, two made-up ones to the merge |
 | Web search, deep research, skills and MCP where a task needs them | V3 | Works on made-up material; one question for the web in a real task. Gemini only searches: pages, sub-agents and servers are for Codex and Claude |
-| All three look for material and plan, "再探讨和分析 找到最优解" | V4 | Tried once by hand: S4 |
-| Keep model assessments current as models change | V5 | S4. Trio already records the requested model, the name reported by the client and elapsed time |
-| Assignments based on project needs, task fit, quota and overall model capability | V5 | By hand today: S4 |
+| All three look for material and plan, "再探讨和分析 找到最优解" | V4 | Works on a made-up project (S4) |
+| Keep model assessments current as models change | V5 | `quota.py` prints models and quotas and says what has changed; `~/.trio/models.md` keeps what real work has shown (S4) |
+| Assignments based on project needs, task fit, quota and overall model capability | V5 | By a list of five lines in `skill/project.md` § 3 (S4) |
 | Codex and Gemini do more than reviews, "开发、测试、问题排查" too | V5 | Drafts as text today. Codex writes and runs tests in a copy: S5 |
 | A single job: each alone, what is the same and what differs, then each judges the others | V3 | Works, from any folder (S1) |
-| A talk with the three, a second round, then a plan, then it is built | V3, V4 | The talk and the further round: in the flow since S1, not used yet; the plan and the build: S4 |
+| A talk with the three, a second round, then a plan, then it is built | V3, V4 | The talk and the further round: in the flow since S1, not used yet; the plan and the build: on a made-up project (S4) |
 | "每一步要留痕", "之后有问题可以回溯" | V7 | Works (S2), seen on a made-up project |
 | "不要过度打扰我" | V8 | One yes to a project's settings, then one report for each change (S2) |
 | Merged and pushed when all three agree, a word only when they do not | V6, M1 to M8 | Works: Tollgate's second job took nine minutes and no question (S3) |
@@ -92,16 +92,7 @@ Times are Claude's own work, estimated from the last repair round (about one and
 - **Rules that change with a step:** S1, in research and planning the members see each other's answers once, after all have answered, and never in a review or a vote. Claude's answer goes out with them, so it is written in public terms and scanned; answers to a question with project files never go into a call with the web. S2, `/trio` is typed once in a session, and § 4 takes the place of "never merge, never push". S3, the folders that Ethan names once for a project take the place of a commit and a file list each time (`CLAUDE.md`), and Tollgate's own rule "no pushes for now" ends for `feature/console` only, and that is written in a Tollgate session. S5, Codex alone may write, in its own throw-away copy and nowhere else (`CLAUDE.md`).
 - **When a quota runs out:** (what is left can be read beforehand: `agy usage`, and Codex's own account call) other parts go on, and a merge waits for the member. The app carries the work over Claude's own five-hour limit if "Auto-continue" is ticked. A weekly limit means waiting.
 
-**How S4 runs**
-
-- **One file for the project,** `~/.trio/projects/<id>/project.md`, at most 80 lines: the goal, what must be true at the end, and the parts, each with its owner, what it waits for, its state and its run. A new session goes on from it.
-- **Three plans,** each written alone. They then go into the text of a question, without names, and each member judges them (`ask --after` is for research only). Claude takes the best one, with what is better in the others. Ethan says yes once, to the downloads that it needs as well.
-- **Who does what,** in this order: what a member's tools and the settings allow; what is left of its quota, with the votes kept back; how its last pieces of the same kind went; public evaluations, read only when a model has changed; and where nothing decides, whoever has the most quota. After two pieces of a kind have gone back in a row, somebody else takes the next one.
-- **What is known of the models:** `~/.trio/models.md`, at most 20 lines: the models in use with their effort, the date, and what real work has shown. It changes when a model or a finding does. A small program of its own prints the models and the quotas that the clients report, and "unknown" where they report nothing. No rankings, no test runs, no timetable.
-- **A task for a member** names the goal, the limits, the files, what shows that it is done, and what to hand in. Before Claude reads the draft, `claude-pass.md` says how it will be checked. `land` takes no such answer for a vote.
-- **Parts and milestones.** A part is one piece of work with one owner. It goes into the project's own branch, in Claude's copy, once its tests pass and a member that did not write it has looked at it. One to three parts make a milestone, and only a milestone gets the vote of § 4.
-- **Where a member wrote a part,** it still votes. Claude's own pass on that part then comes from a new sub-agent that has seen nothing of the work: so two votes stay free of whoever wrote it.
-- **The last check:** a new sub-agent that built none of it goes through the list as a user would, in a browser for a web app.
+**How S4 runs** stands in `skill/project.md` since Sat 26 Dec 2026.
 
 **How S5 runs**
 
@@ -116,6 +107,11 @@ Times are Claude's own work, estimated from the last repair round (about one and
 **Result of S3** (Sat 26 Dec 2026). The first job, a client that does not read its answers, went from Ethan's words to the merge in 34 minutes (`9dd9d58`): three votes, which found three faults that the tests had not, and one last no, over 73.1 s and not 72 on an overloaded server, which Ethan had to lift. Since then M3 has a way out. Ethan read the report and said "推送". The second, a budget typed with a comma for the decimals ("修预算", 15:04), was merged and pushed at 15:13 (`1e0be23`) without a question: one vote, three yeses, the checks in four time zones. It was the first vote with Codex at `medium` (20 s) and a Gemini model by its name (95 s). A push starts no CI there, so the project's `checks.sh` is all that stands before it. Not seen in a real job yet: a no that Claude settles, a vote that a member misses.
 
 **Result of the trial** (Sat 26 Dec 2026, under ten minutes, `codex sandbox` of Codex 0.179.0). With its own folder open for writing, a command writes there and nowhere else: not in the home folder, `/tmp`, `~/trio` or a folder beside it, nor through a link. It reads nothing outside either. It reaches no address and no port on this Mac, and cannot open a port of its own. A made-up Python project went from red to green in it. Of Tollgate's front end all 110 unit tests passed in 4 s, 8 failed once a fault was put in, and the type check runs; the dependencies are there in 3 s (`cp -cR`). Not tried: Codex itself at work in it, which is S5.
+
+**Result of S4 so far** (Sat 26 Dec 2026, 15:35 to 17:20; the real project is open). The flow is `skill/project.md`; `skill/quota.py` prints quotas and models; `~/.trio/models.md` keeps what real work has shown. Both looked once at it: 20 points, nearly all taken over. Then a made-up project, a page on which a flat shares its costs, by sessions that knew the skill's texts alone (`.audit/s4-trial-2026-12-26/`):
+- **Worked.** One paragraph, three plans and their judgement, one message after nine minutes, one yes. Codex wrote the sums and Gemini the tests for them while Claude built the page; both were used before the first vote. The first session was cut off with both calls out and the page unsaved: the next one knew after a minute where things stood, and repeated only what had died. Somebody who knew nothing of the work found all three faults that had been put into a copy, past the project's 38 tests. The tool does what was asked for, and the report names what it does not.
+- **Did not work.** The vote: four rounds, all with true faults, each time rarer ones, at the end clicks within milliseconds and characters that nobody sees. A repair that changed the storage brought new ones. So whoever played Ethan was asked twice more after the yes, and 40 minutes became 80.
+- **Changed since.** A vote says what is high and what is medium, and asks how somebody comes to a fault in real use; with the first version of that both rated the rare ones medium at once. The third vote without agreement says so. The smallest repair; what is hard to change later goes to a member before the vote; what is small and still open gets a milestone of its own. **Open, for Ethan:** whether Claude may settle medium points from the second vote on when both members hold some, and not only one.
 
 **Taken over from others** (R9). Ideas so far, no text or code. The earlier comparison is in `.audit/archive/3-new-plan/market-2026-12-25.md`.
 
