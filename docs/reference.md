@@ -22,6 +22,7 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
   - A line that begins with `STOP:` stops every `prepare`, `ask`, `run` and `land` in the project.
   - The profile is stored with each call (`profile.md`), and a change of it is written into `log.md`.
 - One-run overrides (`--set`, duties included as `SEAT.duties=TEXT`) never change the profile.
+- **Model and effort** (Sat 26 Dec 2026). A blank effort is `medium` for Codex, in every call: its own default for `gpt-6.3-astra` is `low`, and 30 of the first 33 calls ran at that. A blank model is the client's default. agy then reports no name (19 of 19 calls), so the profiles name one.
 - Research (`ask --web`) also works outside Git and before a first commit. There `<id>` is `_none`, which no alias can be. A project that exists but cannot be named, such as a shallow clone, still stops it.
 
 ## Material
@@ -100,6 +101,7 @@ Facts about the installed version (`skill/`), for whoever changes it. The plan i
 - **`land` goes in this order:**
   1. It runs only in the change's own copy, on the branch of the vote. HEAD moves there for the checks.
   2. **The votes.** Three yeses. No file that is for Ethan first: `.github/`, `.gitlab-ci.yml`, `.claude/`, `.codex/`, `.gemini/`, `.agents/`, `.agent/`, `.mcp.json`, `CLAUDE*.md`, `AGENTS*.md`, `GEMINI*.md` and `ask first`. No changed file that they did not see. No `--allow` or `--removed-ok`. No earlier no to the very same change and request, wherever the branch stood. Fewer than three votes with a no since the last merge. Each such point gets an ID. `--ethan ID 'words'` lifts that one, for that one vote, and is logged.
+     **The last no** (M3, Sat 26 Dec 2026) Claude may settle with `--claude ID 'what shows it'`, once an earlier vote since the last merge has ended with a no. It has to be the only yes that is missing, from a member whose review is complete and whose findings carry a rating, none of them high. The words name a file of the voted commit, or one whose name begins with `evidence` in the run folder. The helper sees that such a file is there, not that it proves the point: the log and the report leave that to Ethan. It lifts nothing else.
   3. **Nothing has moved:** the request, the profile, BRANCH here and at the remote, and the remote's address. Nothing lifts these.
   4. **The checks,** in `bash -eo pipefail`, on a new commit: the voted tree, BRANCH as its only parent, the message with `Record: <run>`. The copy must be clean before and after. They run as Ethan's user, with the whole environment and without a time limit.
   5. Step 3 once more.
@@ -146,6 +148,7 @@ Verified on Thu 24 Dec 2026 with codex-cli 0.179.0 and agy 1.6.4, on synthetic m
   ```
 
   It runs from the member's folder, which lies in `/private/var/tmp` on the Mac.
+  - **Credits.** The settings also carry `useG1Credits: false`: once the plan's quota is used up, a call fails and does not go on with paid credits. Google's pages do not say whether this wins over the switch "Enable AI credit overages" in the desktop app, which the CLI takes over. So that switch has to be off as well.
   - **Tools.** The agent's file, which Trio writes into the folder, leaves `read_file` (and `manage_task`, which agy keeps); in research also `search_web`. No other switch closes `search_web`.
   - **Reading.** The settings, for this call only, refuse `/Users`, `/Volumes`, `/private/tmp` and `/private/var/folders`, and every write, command, page and MCP call. A rule names a plain folder: `**` in it holds nothing. A refused read is an error that Gemini sees, and it may still answer. Other files in `/private/var/tmp` and the system's own stay readable.
   - The first event, `init`, names the model and confirms plan mode.

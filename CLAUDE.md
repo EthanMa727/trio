@@ -43,7 +43,7 @@ They come from Ethan's decisions and hold until he changes them.
   - the real `codex` and `agy` on synthetic material, with the environment allow-list and the read-only flags;
   - the personal install of the skill into `~/.claude/skills/trio/`, through `install.sh` only.
 - A real project's code goes to OpenAI or Google only within a scope that Ethan has named or approved: the folders under `may send` in that project's settings (Tollgate since Sat 26 Dec 2026), or a commit and file list for one call. Inside an approved scope, do not ask again.
-- Never pass a bypass flag (`--dangerously-bypass-approvals-and-sandbox`, `--dangerously-skip-permissions`, `--skip-permissions` or the like) or a write mode.
+- Never pass a bypass flag (`--dangerously-bypass-approvals-and-sandbox`, `--dangerously-skip-permissions`, `--skip-permissions` or the like) or a write mode. One exception (Ethan, Sat 26 Dec 2026): Codex may write and run tests in a throw-away copy outside every project, by a permission profile that opens that folder alone and no network, never by `--sandbox`. Claude alone changes a project.
 - Never read credential stores or client data: `~/.codex/`, `~/.gemini/`, `~/.local/share/`, the Keychain. Running a client, which reads its own login, is fine.
 - Never set or use API keys. Never change Ethan's client settings or global Claude settings.
 - Nothing may cost money. Subscription quota is fine; report what a run used where the client shows it.
@@ -64,10 +64,10 @@ They come from Ethan's decisions and hold until he changes them.
 
 The trusted interpreter, by absolute path: `/opt/homebrew/opt/python@3.11/bin/python3.11 -I -B`. The helper itself must also run on Python 3.9, macOS's `/usr/bin/python3`.
 
-Offline checks, 15 of them, four at a time: about 35 s on 3.11 and 45 s on 3.9 (one after the other 112 s and 148 s). Each must print `OK`:
+Offline checks, 16 of them, four at a time: about 35 s on 3.11 and 45 s on 3.9 (one after the other 112 s and 148 s). Each must print `OK`:
 
 ```bash
-cd ~/trio && seq 1 15 | xargs -P 4 -I{} /opt/homebrew/opt/python@3.11/bin/python3.11 -I -B -m unittest discover -s tests -q -k test_{}_
+cd ~/trio && seq 1 16 | xargs -P 4 -I{} /opt/homebrew/opt/python@3.11/bin/python3.11 -I -B -m unittest discover -s tests -q -k test_{}_
 ```
 
 - While working, run the one check that the change touches. Run all of them once on each Python before an install.

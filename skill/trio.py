@@ -13,6 +13,7 @@ ALL = dict(SEATS, claude="Claude")
 VENDORS = {"codex": "OpenAI", "gemini": "Google"}
 DUTIES = {"codex": "Correctness, regressions, security and error handling.",
           "gemini": "User-visible behaviour, edge cases, and missing or weak tests."}
+EFFORT = {"codex": "medium", "gemini": ""}  # without a word from Ethan. Codex's own default is low, too little for a vote
 TOOLS = {"codex": "You may run read-only commands, such as Python, to check a claim: give each command and its exit code.",
          "gemini": "Do not run any command, not even ls or cat: use your file-reading tool."}
 SEARCH = {"codex": "Search the web, and open every page you rely on. If the question has separate parts, give each to one "
@@ -52,7 +53,7 @@ READS = {"review": "change.diff, then each listed file under files/ by its exact
 READS_CX = '{":minimal"="read", ":slash_tmp"="deny", "/private/var/tmp"="deny", ":workspace_roots"={"."="read"}%s}'
 NODE = ["/opt/homebrew/" + x for x in ("bin", "opt", "Cellar", "etc/openssl@3")] + ["/System/Library/OpenSSL"]
 MCP = 'mcp_servers.m%d={url="%s", required=true, default_tools_approval_mode="writes"}'  # tools marked as read-only, no others
-SHUT = json.dumps({"agentMode": "", "permissions": {"allow": [], "ask": [], "deny": ["read_file(%s)" % x for x in (
+SHUT = json.dumps({"agentMode": "", "useG1Credits": False, "permissions": {"allow": [], "ask": [], "deny": ["read_file(%s)" % x for x in (
     "/Users", "/Volumes", "/private/tmp", "/private/var/folders")] + [x + "(*)" for x in (
         "write_file", "command", "mcp", "read_url", "execute_url", "download_url")]}})
 AGENT = ("---\nname: trio-reader\ndescription: Reads the listed files and answers.\nmainAgent: true\nsubagent: false\n"
@@ -180,6 +181,7 @@ def team(pid, sets=()):
         if v not in ("", "yes", "y", "true", "1", "no", "n", "false", "0") or not re.fullmatch(  # blank: the default
                 r"(?:[A-Za-z0-9][\w.:/-]{0,63})?", c["model"]) or not re.fullmatch(r"[a-z]*", c["effort"]):
             raise Stop("%s: review %r, model %r or effort %r is not plain; review is yes or no" % (s, v, c["model"], c["effort"]))
+        c["effort"] = c["effort"] or EFFORT[s]
     return t, never, path, digest(text)
 
 
@@ -916,6 +918,12 @@ def cmd_answer(a):
 cmd_note = lambda a: log(project()[0], "note: " + a.text) or print("noted in log.md")  # noqa: E731
 
 
+def rated(d, s):
+    """How a member rates what it found: some of high, medium and low."""
+    text = reply(os.path.join(d, "attempts", s), s)[0]
+    return {x.lower() for x in re.findall(r"(?i)\[\W*(high|medium|low)\W*\]", text[max(text.rfind("\nFINDINGS"), 0):])}
+
+
 def lets(d, s):
     """'yes' or 'no' from the last line of an answer, or of Claude's verdicts; '' if that is not plain. A yes stands alone on its line."""
     text = read(os.path.join(d, "verdicts.md")) if s == "claude" else reply(os.path.join(d, "attempts", s), s)[0]
@@ -923,7 +931,7 @@ def lets(d, s):
     words = [m[1].lower() for m in (re.match(r"(?i)[^\w\n]*MERGE[^\w\n]*[:：][^\w\n]*(yes|no)\b", x) for x in lines) if m]
     if "no" in words:
         return "no"
-    above = s in SEATS and re.search(r"(?i)\[\W*(high|medium)\W*\]", text[max(text.rfind("\nFINDINGS"), 0):])
+    above = s in SEATS and rated(d, s) & {"high", "medium"}
     alone = lines and re.fullmatch(r"(?i)[\s*_`#>-]*MERGE[\s*_`]*[:：][\s*_`]*yes[\s*_`.。]*", lines[-1])  # neither "yes?" nor "yes, if"
     return "yes" if words == ["yes"] and alone and not above else ""
 
@@ -1001,7 +1009,8 @@ def cmd_land(a):
     ref, moved = "refs/heads/" + into, pairs(top, "diff", base, tip)
     first = {p for x in moved for p in names(x) if excluded(p, ask)}
     says = lambda x, r, s: lets(x, s) if s == "claude" or judge(x, r, s)[0] == "complete" else ""  # noqa: E731 · a part says nothing
-    no |= {("a no from " if says(d, one, s) == "no" else "no yes from ") + ALL[s] for s in ALL if says(d, one, s) != "yes"}
+    against = {s: ("a no from " if says(d, one, s) == "no" else "no yes from ") + ALL[s] for s in ALL if says(d, one, s) != "yes"}
+    no |= set(against.values())
     lack = {"%s (%s)" % (x[6], str(dict(one["held"]).get(x[6])).split(":")[0]) for x in moved if x[6] not in one["tokens"]}
     no |= {why + few5(x, len(x)) for why, x in (("for Ethan first: ", first), ("not shown to them: ", lack)) if x}
     no |= {"for Ethan first, as it went out with " + x for x in one["exceptions"]}
@@ -1017,8 +1026,12 @@ def cmd_land(a):
            if [r["request"], r["change"]] == [one["request"], one["change"]]}
     done = git(["log", "--format=%P %T", base], top).split("\n")  # what went in, by Git: the log also has what was refused at the remote
     last = max((r["id"] for r, _ in before if "%s %s" % (r["base"], r["tree"]) in done), default="")
-    if len({(r["request"], r["change"]) for r, who in before if who and r["into"] == into and r["id"] > last}) > 2:
+    rounds = len({(r["request"], r["change"]) for r, who in before if who and r["into"] == into and r["id"] > last})
+    if rounds > 2:
         no.add("three votes on this request, or on %s, have ended without agreement since the last merge" % one["branch"])
+    # From the second vote on Claude may settle the last no: of one member alone, that saw it all and rates nothing high.
+    last_no = {x for s, x in against.items() if rounds and len(against) == 1 and s in SEATS and judge(d, one, s)[0] == "complete"
+               and rated(d, s) and "high" not in rated(d, s)}
     noes = ["%s %s" % (ALL[s], r["id"]) for r, who in sorted(before, key=lambda x: x[0]["id"]) if r["id"] > last for s in who]
     now = lambda: (team(pid)[3], request(pid, one["branch"]), at(top, ref), away(top, rules, ref) if remote else "")  # noqa: E731
     line, (seen, asked, here, far) = "%s..%s into %s" % (base[:7], tip[:7], into), now()  # stops at a line that cannot be read
@@ -1028,12 +1041,20 @@ def cmd_land(a):
     new = next(filter(mine, (here, far, git(["rev-parse", "HEAD"], top).strip())), "") or git(
         ["commit-tree", tip + "^{tree}", "-p", base, "-m", "%s\n\nRecord: %s" % (a.message.strip(), one["id"])], top).strip()
     ids = {digest("\0".join((one["id"], x)))[:6]: x for x in no}  # an ID for each point, good for exactly these votes
-    for i, words in a.ethan:
+    shows = {y for x in glob.glob(os.path.join(glob.escape(d), "evidence*")) for y in (x, os.path.basename(x))} | set(
+        git(["ls-tree", "-r", "--name-only", "-z", tip], top).split("\0")[:-1])
+    for who, i, words in [("Ethan", *x) for x in a.ethan] + [("Claude", *x) for x in a.claude]:
         if i not in ids or not words.strip():
-            raise Stop("%s names nothing that stands against exactly this now, or has no words of Ethan's with it: run land "
-                       "without --ethan, and see what does" % i)
-        log(pid, "Ethan on %s: %s · lets in: %s" % (line, words, ids.pop(i)))
-    no = {"%s (id %s)" % (x, i) for i, x in ids.items()}
+            raise Stop("%s names nothing that stands against exactly this now, or has no words with it: run land without --ethan "
+                       "and --claude, and see what does" % i)
+        if who == "Claude" and ids[i] not in last_no:
+            raise Stop("%s is not Claude's to settle: only the last no is, from the second vote on, of one member that rates nothing "
+                       "high, with a yes from the other and from Claude" % i)
+        if who == "Claude" and shows.isdisjoint(re.split(r"[\s,;:'\"`()]+|\.(?=\s|$)", words)):
+            raise Stop("name the file that shows it: a test or another file of the project, or evidence.md in %s, with the command "
+                       "and its output" % d)
+        log(pid, "%s on %s: %s · lets in: %s" % (who, line, words, ids.pop(i)))
+    no = {"%s (id %s)%s" % (x, i, ", which Claude may settle" if x in last_no else "") for i, x in ids.items()}
     if new not in (here, far) and [asked, seen] != [one["request"], one["profile"]]:  # else a call that was cut off goes on
         bad.add("what was asked for, or the profile, has changed since the vote: ask again")
     if here not in (base, new) and not (far in (base, new) and older(top, here, base)):  # what the remote has already comes along
@@ -1070,7 +1091,8 @@ def cmd_land(a):
         log(pid, "not merged: %s: %s" % (line, "; ".join(sorted(no | bad))))
         raise Stop("not agreed, so nothing is merged. %s: %s" % (line, "; ".join(sorted(no | bad))))
     deliver(pid, top, into, new, base, far, rules, "%s as %s, %s (%s); undo: git revert %s%s" % (
-        line, new[:12], "at Ethan's word" if a.ethan else "all three said yes", one["id"], new[:12],
+        line, new[:12], "at Ethan's word" if a.ethan else "Claude settled %s" % few5(last_no) if a.claude else "all three said yes",
+        one["id"], new[:12],
         "; before it a no from " + ", ".join(noes) if noes else ""))
 
 
@@ -1104,6 +1126,7 @@ def main():
     p.add_argument("run")
     p.add_argument("--message", required=True, help="the message of the one commit that goes in")
     p.add_argument("--ethan", nargs=2, action="append", default=[], metavar=("ID", "WORDS"), help="Ethan's words on one point against it")
+    p.add_argument("--claude", nargs=2, action="append", default=[], metavar=("ID", "EVIDENCE"), help="the last no, settled by what shows it")
     for name in ("run", "status", "answer"):
         sub.add_parser(name).add_argument("run")
     sub.choices["run"].add_argument("--timeout", type=float, default=600)

@@ -887,11 +887,14 @@ class Checks(unittest.TestCase):
         self.assertNotIn("--sandbox", cx["argv"])  # it would drop the profile without a word
         for x in ('-c default_permissions="trio"', '-c permissions.trio.filesystem={":minimal"="read", ":slash_tmp"="deny", '
                   '"/private/var/tmp"="deny", ":workspace_roots"={"."="read"}, "%s"="read"' % os.path.realpath(cx["argv"][0]),
-                  '-c web_search="disabled"', "--no-subagents", "-c mcp_servers={}", "--disable image_generation"):
+                  '-c web_search="disabled"', "--no-subagents", "-c mcp_servers={}", "--disable image_generation",
+                  '-c model_reasoning_effort="medium"'):  # without a setting: Codex's own default would be low
             self.assertIn(x, argv)
         self.assertEqual([cx["argv"][0], os.path.realpath(cx["argv"][-2])], [os.path.realpath(cx["argv"][0]), cx["cwd"]])
         self.assertEqual(gm["argv"][gm["argv"].index("--agent") + 1], "trio-reader")
-        deny = json.loads(gm["argv"][gm["argv"].index("--settings") + 1])["permissions"]
+        given = json.loads(gm["argv"][gm["argv"].index("--settings") + 1])
+        self.assertIs(given["useG1Credits"], False)  # no paid credits once the plan's quota is used up
+        deny = given["permissions"]
         self.assertEqual((deny["allow"], deny["ask"]), ([], []))
         for x in ("read_file(/Users)", "read_file(/Volumes)", "read_file(/private/tmp)", "read_file(/private/var/folders)",
                   "write_file(*)", "command(*)", "mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"):
@@ -1404,6 +1407,50 @@ class Checks(unittest.TestCase):
         self.assertEqual(land(rid).returncode, 0)
         self.assertEqual((b.tip(own), b.tip(own, "main^{tree}")), (b.tip(far), b.tip(own, base + "^{tree}")))
 
+    def test_16_the_last_no_that_claude_may_settle(self):
+        b = Box(self)
+        mild = {"codex": "MERGE: no", "found": "FINDINGS:\n1. [medium] app/a.py:1: slow."}
+        own, far, copy, pid, log, land, stays = self.shop(b, "first")
+        no = lambda rid, *what: stays("not Claude's to settle", rid, "--claude", stays("from Codex", rid)[0], *what or ["app/a.py"])  # noqa: E731
+        # the first no in a piece of work gets a repair or a test, and another vote
+        rid = b.vote(copy, **mild)
+        self.assertNotIn("may settle", land(rid).stderr)
+        no(rid)
+        # later on, still not: a high finding, a no that is not rated, two against it, Claude's own no, a member that is out, a part read
+        for i, kw in enumerate((dict(mild, found="FINDINGS:\n1. [medium] a: slow.\n2. [high] b: wrong."),
+                                dict(mild, found="FINDINGS:\n1. app/a.py:1: slow."), dict(mild, gemini="MERGE: no"),
+                                dict(mild, claude="MERGE: no"), {"codex": None}, dict(mild, cover=False))):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % i, "app/c.py": "c = 1\n"})
+            no(b.vote(copy, **kw))
+        # the second vote: one no is left, rated medium. It takes the name of a file that shows why it does not count
+        own, far, copy, pid, log, land, stays = self.shop(b, "settled")
+        b.vote(copy, **mild)
+        time.sleep(1.1)  # the count from a merge on goes by the runs' IDs, which know seconds; real votes are minutes apart
+        b.commit(copy, {"app/a.py": "a = 2  # measured\n"})
+        rid = b.vote(copy, **mild)
+        i = stays("which Claude may settle", rid)[0]
+        for want, words in (("has no words with it", " "), ("name the file that shows it", "It is wrong."),
+                            ("name the file that shows it", "see app, and evidence.md")):  # a folder, and a file that is not there
+            stays(want, rid, "--claude", i, words)
+        p = land(rid, "--claude", i, "Measured, see app/a.py:1.")
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        self.assertIn("Claude settled a no from Codex (%s); undo: git revert" % rid, p.stdout)
+        self.assertRegex(log(), r"Claude on \S+ into main: Measured, see app/a.py:1. · lets in: a no from Codex\n")
+        # after a merge the count begins again; what waits for Ethan waits on; a yes beside a medium finding is settled in the same way
+        b.git(copy, "reset", "-q", "--hard", "main")
+        b.commit(copy, {"app/a.py": "a = 3\n"})
+        no(b.vote(copy, **mild))
+        b.commit(copy, {"app/a.py": "a = 4\n", "CLAUDE.md": "Do more.\n"})
+        rid = b.vote(copy, found=mild["found"])
+        write(os.path.join(b.run_dir(rid), "evidence.md"), "$ python3 -c 'print(1)'\n1\n")
+        stays("for Ethan first: CLAUDE.md", rid, "--claude", stays("no yes from Codex", rid)[1], "evidence.md")
+        b.git(copy, "rm", "-q", "CLAUDE.md")
+        b.git(copy, "commit", "-q", "-m", "without it")
+        rid = b.vote(copy, found=mild["found"])
+        write(os.path.join(b.run_dir(rid), "evidence.md"), "$ python3 -c 'print(1)'\n1\n")
+        p = land(rid, "--claude", stays("no yes from Codex", rid)[0], os.path.join(b.run_dir(rid), "evidence.md"))
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+
     def test_15_what_moves_waits_or_fails(self):
         b = Box(self)
         # M1: a yes is for one commit on the branch as it stood
@@ -1450,7 +1497,7 @@ class Checks(unittest.TestCase):
         for one in ids:
             self.assertEqual(len(stays("(id ", rid, "--ethan", one, "yes, that one")), 1)
         stays("names nothing that stands against exactly this now", rid, "--ethan", "abcdef", "yes")
-        stays("has no words of Ethan's", rid, "--ethan", ids[0], " ")
+        stays("has no words with it", rid, "--ethan", ids[0], " ")
         p = land(rid, *sum([["--ethan", x, "go on with %s" % x] for x in ids], []))
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("Ethan on", log())

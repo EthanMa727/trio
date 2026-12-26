@@ -33,7 +33,7 @@ Ethan types `/trio` once in a session. From then on plain words do:
 **Different in such work,** and only there:
 - The project's settings say once what may be sent and where a change may go. They cover every `prepare` and `ask` whose `next:` line begins `the profile's 'may send' covers this scope`: give the scope in one short line, and go on. On any other line start nothing, and ask.
 - A question for the web needs no yes either, in public terms and with nothing of the project in it. A skill or a server goes along only if Ethan named it.
-- You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what all three let in.
+- You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what all three let in, or all but one last no that you may settle (`work.md`, § 3).
 - Never quote or describe a file that is held back, nor in a commit's subject, which goes out too.
 
 **Stop and ask only for these.** You decide everything else, and list it in the report.
@@ -56,9 +56,9 @@ One message: what happened, your view, one question. What does not hang on it go
 
    ```
    codex.model:
-   codex.effort: high
+   codex.effort: medium
    codex.review: yes
-   gemini.model: gemini-helium-high
+   gemini.model: gemini-4-neon-high
    gemini.effort:
    gemini.review: yes
    never send: private/, *.sqlite
@@ -70,9 +70,9 @@ One message: what happened, your view, one question. What does not hang on it go
    Duties in prose.
    ```
 
-   - Leave a model or effort blank for the client's default.
+   - A blank model is the client's default. Name Gemini's: without a name nobody learns which model answered. A blank effort is `medium` for Codex.
    - Codex takes the model Ethan names (default `gpt-6.3-astra`) and the effort low, medium, high or xhigh.
-   - Gemini's models come from `agy models`. The effort is part of the ID, as in `gemini-helium-high`.
+   - Gemini's models come from `agy models`. The effort is part of the ID, as in `gemini-4-neon-high`.
    - The lines on what may be sent and where a change may go (`may send`, `merge into` and the rest) are in `work.md`, § 1. No member ever gets a write mode. The helper reads only these keys and the two duty sections. Keep the keys above the first `##` heading, one per line and each once, as shown. The helper stops on any other line there, on a key under a heading, and on a heading other than `## Codex` and `## Gemini`. In `never send`, put commas between patterns. A name (`*.sqlite`) or a folder (`private/`) counts at any depth. A path with a slash inside (`config/local.json`, `private/data/`) counts from the project's root, or in every folder after `**/`. Write brackets as they are (`app/[id]/`), and `?` for a space, `#`, comma or Chinese mark in a name. Braces, backslashes and `[^` stop the helper; an absolute path holds nothing.
 3. A later change ("Gemini checks accessibility too", "Codex at high effort") is an edit to that file. Ethan's sentence is the yes, also in the middle of work: make the change, say it back in one line, go on. What you think of yourself, you show and ask.
 4. A fork or second copy that needs its own team, or a project Ethan names, gets an alias: `trio.py alias <name>`. The profile path then changes; run `trio.py project` again and show it. An alias belongs to this folder and its Git worktrees: once the folder is renamed, its profile does not apply, `never send` included.

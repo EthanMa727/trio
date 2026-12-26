@@ -5,7 +5,7 @@ A Claude Code skill for one person's three-member AI team.
 - **Codex and Gemini** take the duties set for each project. They work through their own command-line clients (`codex`, `agy`) and use only the owner's existing subscriptions.
 
 It runs on the Mac. What Trio is to become, and the next steps, are in `docs/plan.md`.
-- **Plain words.** After one `/trio` in a session Ethan says what is needed, such as "fix this". Claude builds it in a copy of its own. Codex and Gemini see the whole change and Ethan's words, and all three vote. If all say yes and the project's own checks pass, it is merged and pushed, and Ethan gets one report. If they do not agree, Ethan gets one message with one question. "Take it back" undoes it.
+- **Plain words.** After one `/trio` in a session Ethan says what is needed, such as "fix this". Claude builds it in a copy of its own. Codex and Gemini see the whole change and Ethan's words, and all three vote. If all say yes and the project's own checks pass, it is merged and pushed, and Ethan gets one report. From the second vote on Claude may settle the last no of one member, unless it is rated high, by naming the test or the file that shows it; the report says so first. If they do not agree, Ethan gets one message with one question. "Take it back" undoes it.
 - **`/trio`** alone shows or sets the team and the settings of the current Git project: each member's duties, model and effort, the folders that may be sent, the branch that changes go into, and the checks that must pass. Ethan approves them once.
 - **`/trio review [commit]`** reviews one commit, by default the latest. A merge commit is refused: name one of the commits it brought in. The steps:
   1. Claude writes its own pass first.
