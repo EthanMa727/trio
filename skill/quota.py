@@ -6,6 +6,7 @@ versions are kept in ~/.trio/models.json (or TRIO_HOME), so that a change is see
 """
 import calendar, contextlib, importlib.util, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 
+sys.dont_write_bytecode = True  # nothing comes into the skill's folder
 spec = importlib.util.spec_from_file_location("trio", os.path.join(os.path.dirname(os.path.abspath(__file__)), "trio.py"))
 trio = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(trio)

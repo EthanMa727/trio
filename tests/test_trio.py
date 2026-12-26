@@ -1443,9 +1443,10 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
                                                               "resets": "time.time() + 60", "more": None, "models": ["gpt-9", "gpt-8"]}, **kw))),
                                ("gemini", agy.format(python=sys.executable, broken=broken))):
                 write(os.path.join(b.root, "fake-" + seat), text)
-            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(os.path.dirname(TRIO), "quota.py"), limit], env=b.env(),
+            p = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(TRIO), "quota.py"), limit], env=b.env(),
                                capture_output=True, text=True, timeout=60)
             self.assertEqual((p.returncode, p.stderr), (0, ""))
+            self.assertFalse(os.path.exists(os.path.join(os.path.dirname(TRIO), "__pycache__")))
             return p.stdout
 
         out = look()
