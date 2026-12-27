@@ -950,7 +950,8 @@ def rated(d, s):
 def missing(d, s):
     """What a member says is not there of what was asked for: 'nothing', something, or '' if it does not say."""
     lines = re.findall(r"(?im)^\W*MISSING\W*?[:：](.*)", reply(os.path.join(d, "attempts", s), s)[0])
-    return "" if not lines else "nothing" if all(re.fullmatch(r"(?i)\W*(?:nothing|none|no|无|没有)\W*", x) for x in lines) else "something"
+    return "" if not lines else "nothing" if all(re.fullmatch(
+        r"(?i)\W*(?:nothing(?: is missing| that was asked for| of what was asked for)?|none|no|无|没有)\W*", x) for x in lines) else "something"
 
 
 def lets(d, s):
@@ -1049,9 +1050,7 @@ def cmd_land(a):
         if x != d and r.get("request") and (r["request"] == one["request"] or r["branch"] == one["branch"]):
             whole = all(judge(x, r, s)[0] == "complete" for s in SEATS)  # else Claude's no may only mean that a member was out
             who = [s for s in ALL if says(x, r, s) == "no" and (whole or s in SEATS)]
-            before.append((r, who, who or [s for s in SEATS if judge(x, r, s)[0] == "complete" and says(x, r, s) != "yes"], whole, x))
-    no |= {"%s has said no to exactly this before" % ALL[s] for r, who, *_ in before for s in who  # asking until a yes comes is no check
-           if s not in against and [r["request"], r["change"]] == [one["request"], one["change"]]}
+            before.append((r, who, {*who, *[s for s in SEATS if judge(x, r, s)[0] == "complete" and says(x, r, s) != "yes"]}, whole, x))
     done = git(["log", "--format=%P %T", base], top).split("\n")  # what went in, by Git: the log also has what was refused at the remote
     last = max((r["id"] for r, *_ in before if "%s %s" % (r["base"], r["tree"]) in done), default="")
     # The votes on this very work that both members gave in full and that ended with a member against it, since the last merge: their
@@ -1059,24 +1058,26 @@ def cmd_land(a):
     # are against it are members that saw it all, miss nothing that was asked for, and rate every point, none of them high. After three on
     # the same words Claude finishes it, high points too: the third vote itself, or a later step of the same work, made to repair them,
     # that nobody is asked about. There the last vote's answers count, and what it did not see, if all but the change stands as it did.
-    over = [(r, x) for r, _, out, whole, x in before if whole and {*out} & {*SEATS} and r["into"] == into and r["id"] > last
+    over = [(r, x) for r, _, out, whole, x in before if whole and out & {*SEATS} and r["into"] == into and r["id"] > last
             and older(top, r["commit"], tip)]
     steps, went = len({r["change"] for r, _ in over if r["request"] == one["request"]}), os.path.isdir(os.path.join(d, "attempts"))
     latest = max(((r["id"], r, x) for r, *_, x in before if {judge(x, r, s)[0] for s in SEATS} & {"complete", "partial"}),
                  key=lambda x: x[0], default=("", None, None))
     second = bool(over) and latest[0] < one["id"]
-    vote, place, final = one, d, second and went and steps > 1
+    vote, place, final = one, d, second and steps > 1 and all(judge(d, one, s)[0] == "complete" for s in SEATS)
     if second and not went and steps > 2 and latest[1:] in over and all(latest[1][k] == one[k] for k in ("request", "profile", "base")):
         (_, vote, place), final = latest, True
     lack = {"%s (%s)" % (x[6], str(dict(v["held"]).get(x[6])).split(":")[0]) for v in (one, vote) for x in pairs(top, "diff", base, v["commit"])
-            if x[6] not in v["tokens"] and (v is one or x[6] not in one["held"])}
+            if x[6] not in v["tokens"] and (v is one or x[6] not in dict(one["held"]))}  # under another name it would be unseen still
     no |= {why + few5(x, len(x)) for why, x in (("for Ethan first: ", first), ("not shown to them: ", lack)) if x}
     no |= {"for Ethan first, as it went out with " + x for v in (one, vote) for x in v["exceptions"]}
+    no |= set() if final else {"%s has said no to exactly this before" % ALL[s] for r, who, *_ in before for s in who
+                               if s not in against and [r["request"], r["change"]] == [one["request"], one["change"]]}  # asking on till a yes
     fair = lambda s: judge(place, vote, s)[0] == "complete" and missing(place, s) == "nothing" and (  # noqa: E731
         lets(place, s) == "yes" or set() < rated(place, s)[0] <= {"medium", "low", *["high"] * final})
     mild = {x: s for s, x in against.items() if s in SEATS and fair(s)} if final or second and went else {}
     # by a later step, also where Claude says no here; but not if there is something that only Ethan can lift
-    finish = final and len(mild) == len([s for s in against if s in SEATS]) and no <= set(against.values())
+    finish = final and len(mild) == len({*against} & {*SEATS}) and no <= set(against.values())
     mild = mild if len(mild) == len(against) else {}
     noes = ["%s %s" % (ALL[s], r["id"]) for r, who, *_ in sorted(before, key=lambda x: x[0]["id"]) if r["id"] > last for s in who]
     now = lambda: (team(pid)[3], request(pid, one["branch"]), at(top, ref), away(top, rules, ref) if remote else "")  # noqa: E731
@@ -1106,7 +1107,8 @@ def cmd_land(a):
                        "and after the third vote high ones too, there or in a later step that nobody is asked about" % i)
         s = mild[ids[i]]
         _, points, high = rated(place, s) if lets(place, s) != "yes" else ("", (), ())
-        ok = lambda n: beside + [y for y in files if n not in high or y in since and re.search(r"(?i)test|spec", y)]  # noqa: E731
+        test = lambda y: re.search(r"(?i)(?<![a-z])(tests?|specs?)(?![a-z])", y) or re.search(r"[a-z]Tests?\.|\bTest[A-Z]", y)  # noqa: E731
+        ok = lambda n: beside + [y for y in files if n not in high or y in since and test(y)]  # noqa: E731
         said = {"%s %s" % (SEATS[s], n): [x.strip() for x in read(proof).splitlines() if re.match(r"(?i)\W*%s\W{0,3}%s\b\W+\w" % (SEATS[s], n), x)
                                          and named(x, ok(n))] for n in points}
         if [x for x in said if not said[x]]:
@@ -1152,10 +1154,11 @@ def cmd_land(a):
         bad.add("the profile, the request or %s has changed in the meantime" % into)
     if no | bad:
         log(pid, "not merged: %s: %s" % (line, "; ".join(sorted(no | bad))))
-        hint = "" if not against else (". Nobody was asked about this, and Claude may not finish it: that takes three whole votes on this "
-                                       "work and these words, and the last of them with BRANCH and the settings as they are") if not (
-            went or final) else "" if not final else ". Three votes have ended without agreement: " + (
-            "nobody is asked again, Claude finishes it" if finish else "repair what is in hand, then one message to Ethan")
+        hint = "" if bad or not {*against} & {*SEATS} else (
+            ". Nobody was asked about this, and Claude may not finish it: that takes three whole votes on this work and these words, and "
+            "the last of them with BRANCH and the settings as they are") if not (went or final) else "" if not final else (
+            ". Three votes have ended without agreement: " + ("nobody is asked again, Claude finishes it" if finish else "what was missing "
+            "is built, and all three vote once more; what else Claude cannot finish is Ethan's: one message"))
         raise Stop("not agreed, so nothing is merged. %s: %s%s" % (line, "; ".join(sorted(no | bad)), hint))
     deliver(pid, top, into, new, base, far, rules, "%s as %s, %s (%s); undo: git revert %s%s%s" % (
         line, new[:12], " and ".join(["at Ethan's word"] * bool(a.ethan) + ["Claude settled " + few5(settled)] * bool(settled)) or
