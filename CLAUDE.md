@@ -64,10 +64,10 @@ They come from Ethan's decisions and hold until he changes them.
 
 The trusted interpreter, by absolute path: `/opt/homebrew/opt/python@3.11/bin/python3.11 -I -B`. The helper itself must also run on Python 3.9, macOS's `/usr/bin/python3`.
 
-Offline checks, 19 of them, eight at a time (12 cores): about 40 s on 3.11 and 50 s on 3.9. Each must print `OK`:
+Offline checks, 21 of them, eight at a time (12 cores): about 40 s on 3.11 and 50 s on 3.9. Each must print `OK`:
 
 ```bash
-cd ~/trio && seq 1 19 | xargs -P 8 -I{} /opt/homebrew/opt/python@3.11/bin/python3.11 -I -B -m unittest discover -s tests -q -k test_{}_
+cd ~/trio && seq 1 21 | xargs -P 8 -I{} /opt/homebrew/opt/python@3.11/bin/python3.11 -I -B -m unittest discover -s tests -q -k test_{}_
 ```
 
 - While working, run the one check that the change touches. Run all of them once on each Python before an install.

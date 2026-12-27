@@ -31,6 +31,7 @@ A pattern that names no file is a slip: count with `git ls-files` before you ask
 
 1. **The words.** Pick a short name. Write what Ethan asked for into `~/.trio/projects/<project>/requests/trio/<name>.md`, word for word, and nothing of yours. Both members get it with the vote, and judge the change by it.
    - Ethan's later words on this work go below, with the time. Words that only let a change in as it is do not: they go with `--ethan` (§ 3), as another request needs another vote.
+   - Between two votes leave the file as it is, unless Ethan says something new: three votes count only on the same words (§ 3). What else the members should know goes into the change, as a comment or a line in its docs.
    - Where they answer something that you wrote ("yes, the second one"), add the sentences that they answer, under the line `Claude wrote, and Ethan answered:`. So write such a sentence as a need in use, without a number from the code: the members hold the change to every word of it.
    - `[secret]` stands in for a secret. What Ethan did not ask for, such as the repair of a merge of yours, begins with `Not asked for by Ethan:` and the reason.
 2. **More than one change?** If they belong together, it is a project: `project.md`. If the need takes several that each stand alone, end the turn with the list, each item as the text that it will be judged by, and one question. After Ethan's yes each is a piece of work of its own. Its file holds that item and the yes, not the whole need, or both would miss the rest.
@@ -54,8 +55,9 @@ A pattern that names no file is a slip: count with `git ls-files` before you ask
 | `no yes from …`, and the member failed or read only a part | Look at `status` for the reason, write it into that run's `verdicts.md` without a vote of yours, and prepare once more. After a second failure in a row, or with a member at its limit, this merge waits, and other work goes on |
 | `…, which Claude may settle`, in the second vote: you say yes, and whoever is against it, one or both, misses nothing that was asked for and rates nothing high | **Worth it:** repair it and vote again; or, if it is small and rare, settle it and make it a small piece of work right after this one. **You can show** that a point is wrong, or that nobody meets it: write `evidence.md` in the run folder, a line for each medium point, such as `Codex 2: nobody is that fast, 5 ms measured: test/page.test.js`. Each names what shows it: a test or another file of the project by its path from the root, or an `evidence-….txt` beside it with the command and its output. Then `trio.py land <run> --message '…' --claude ID`, once for each of the two that is against it. **Neither:** one message to Ethan. What was asked for and is not there is never yours to settle |
 | `has said no to exactly this before` | Nobody is asked again until a yes comes. It takes a new commit, or Ethan |
-| `the third vote without agreement: nobody is asked again, Claude finishes it` | You finish it, as below. No fourth vote |
-| `the third vote without agreement: repair what is in hand, …`, `three votes … have ended without agreement`, `for Ethan first`, `not shown to them` | One message to Ethan. What is right and small is repaired first, so that the word lets in the better version |
+| `Three votes have ended without agreement: nobody is asked again, Claude finishes it` | You finish it, as below |
+| `Nobody was asked about this, and Claude may not finish it` | BRANCH, Ethan's words or the settings have changed since the last vote, or a member was out in it: `run` this one after all |
+| `Three votes have ended without agreement: repair what is in hand, …`, `for Ethan first`, `not shown to them` | One message to Ethan. What is right and small is repaired first, so that the word lets in the better version |
 | `the project's checks fail` | The output is in `checks.txt` in the run folder. Repair, and vote again. If they fail without your change too, that is a piece of work of its own, or Ethan's |
 | `this folder is not a clean copy of …`, or `the checks changed what they checked` | See `git status` there. Commit what belongs to the change and vote again; take away what a try or the checks left, and give the same `land` again. If the checks leave it each time, the line in the settings needs a change, with Ethan's yes, and then a new vote |
 | `has moved since` | Merge BRANCH into yours, run the checks, and vote again: `prepare BRANCH..HEAD` |
@@ -65,15 +67,17 @@ A pattern that names no file is a slip: count with `git ls-files` before you ask
 | `… is not on BRANCH here`: the remote refused, or is out of reach | Nothing went in, here either. The same `land` later. Never force, and never push by hand |
 | `… is at origin, but not on BRANCH here` | It is pushed. See what holds Ethan's folder, and give the same `land` again: it finishes with the same commit |
 
-**After the third vote you finish it** (Ethan, Sun 27 Dec 2026). Go through every point of that vote that stands against the change:
-- **Rated high:** repair it, with a test that fails without the repair. It may stay only if it has nothing to do with what was asked for *and* is no worse than before the change: try the same on the old version and on the new, and put both outputs into `evidence-1.txt`.
+**After the third vote you finish it** (Ethan, Sun 27 Dec 2026). This goes before each row above that says "vote again". Go through every point of that vote that stands against the change:
+- **Rated high:** repair it, with a test that fails without the repair. It may stay only if it has nothing to do with what was asked for *and* is no worse than before the change: try the same on the old version and on the new, and put both outputs into an `evidence-1.txt`.
 - **Rated medium:** the same, or show that nobody meets it.
-- **You can do neither,** or it is about what was asked for: one message to Ethan after all.
+- **Neither will do:** one message to Ethan after all.
+- **Something that was asked for is missing:** build it, and all three vote once more, as somebody has to see that it is there. What cannot be built is Ethan's.
 
-Take the smallest repairs and walk them through by hand. As neither member sees them, let the sub-agent that voted in your place, or a new one, look at these last steps alone. Then:
-1. **With repairs:** commit, `prepare BRANCH..HEAD`, and no `run`. In the new run folder write `claude-pass.md` and `verdicts.md` as always, and `evidence.md` with a line for each point of the last vote, such as `Codex 1: repaired: tests/test_x.py`. For a high point the file has to be new, or changed since that vote. **Without:** `evidence.md` goes into the folder of the third vote itself, and a high point needs an `evidence-….txt`.
-2. `trio.py land <run> --message '…' --claude ID`, once for each ID that it marks as yours. If BRANCH, Ethan's words or the settings have changed since that vote, all three vote again instead.
-3. The report begins with it: who was against it; each point in a line, and what shows otherwise or how it is repaired; and which files have changed since the last vote, as only you and the tests have seen that. `land` names them.
+Take the smallest repairs, put nothing else in, and walk them through by hand. As neither member sees them, let the sub-agent that voted in your place, or a new one, look at these last steps alone. Then:
+1. **With a repair:** commit, and `prepare` with BRANCH written as for that vote (`origin/BRANCH`, if it was that), but no `run`, whatever its last line says. **With none:** stay with the run of the third vote; your own vote in it has to be a yes now.
+2. In that run folder: `claude-pass.md` and `verdicts.md` as always, and `evidence.md` with a line for each point of the last vote, such as `Codex 1: repaired: tests/test_x.py`. For a high point that is a test, new or changed since that vote, or an `evidence-….txt` in the same folder.
+3. `trio.py land <run> --message '…'` once, to see the IDs, and then with `--claude ID` for each that it marks as yours, also for a member that said yes.
+4. The report begins with it: who was against it; each point in a line, and what shows otherwise or how it is repaired; and the files that have changed since the last vote, which only you and the tests have seen. `land` names them.
 
 **One message to Ethan:** what was asked for; each point against it in a line, with who said it and on which evidence; your view; one question. Work that does not hang on it goes on. Then:
 - The answer changes what is asked: it goes into the request file, and all three vote again.
