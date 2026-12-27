@@ -2,7 +2,7 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026), and S4 (Sun 27 Dec 2026) are done. The flow of S4 has gone through a made-up project and through a piece of Tollgate where a mistake is costly; in neither did the votes end in agreement. S6 (Sun 27 Dec 2026) has cut the rounds to two and given levels to what is found; the next real project measures it. S5 is shelved, so no step is open. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
+**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026), and S4 (Sun 27 Dec 2026) are done. The flow of S4 has gone through a made-up project and through a piece of Tollgate where a mistake is costly; in neither did the votes end in agreement. S6 (Sun 27 Dec 2026) has cut the rounds to two and given levels to what is found; a second real project has measured it (Mon 28 Dec 2026, § 5): it holds, and it is not faster. S5 is shelved, so no step is open. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
 
 ## 1. Vision
 
@@ -36,9 +36,9 @@ What Ethan has asked for since Mon 21 Dec 2026, in Ethan's words where they are 
 | A single job: each alone, what is the same and what differs, then each judges the others | V3 | Works, from any folder (S1) |
 | A talk with the three, a second round, then a plan, then it is built | V3, V4 | The talk and the further round: in the flow since S1, not used yet; the plan and the build work (S4) |
 | "每一步要留痕", "之后有问题可以回溯" | V7 | Works (S2) |
-| "只有high再进行报告或者停止 其余的都保留到集体审计的时候"; audits by all three only at a project's start, in research and at the end of a big node | V4, M3 | In the rules and in `trio.py` since S6; not measured in a real project yet |
+| "只有high再进行报告或者停止 其余的都保留到集体审计的时候"; audits by all three only at a project's start, in research and at the end of a big node | V4, M3 | In the rules and in `trio.py` since S6; held in a real project (28 Dec): nothing stopped the work in between, and four nodes went in by it |
 | "不要过度打扰我" | V8 | One yes to a project's settings, then one report for each change (S2) |
-| Merged and pushed when all three agree, a word only when they do not | V6, M1 to M8 | Works for small changes: Tollgate's second job took nine minutes and no question (S3). The two large ones of S4 each needed a word after three votes; since S6 there are two rounds and no such question |
+| Merged and pushed when all three agree, a word only when they do not | V6, M1 to M8 | Works for small changes: Tollgate's second job took nine minutes and no question (S3). The two large ones of S4 each needed a word after three votes; since S6 there are two rounds, and no question about the content |
 | Tests in the background | V1, R4 | Works |
 | One clear plan, separate folders, faster work | R1 to R8 | S0 |
 | Look at what the market has, "不能闭门造车" | R9 | Before each step, since Fri 25 Dec |
@@ -126,7 +126,12 @@ Times are Claude's own work, estimated from the last repair round (about one and
 - **Looked at once by both:** 21 points, all true, 20 of them repaired. Four of Codex's were ways past `land`: the same version asked again until a yes comes, a look with a file held back, a high point of the look that nobody answers, and what Claude alone finds missing.
 - **Tried by a sub-agent** that built none of it, on the version after that: in eight minutes nine more ways in and nine places where an honest session is stuck. Most of the ways in were a point that is asked away, by another vote, another look or a step back. Eight of the nine are closed. The ninth, a no that is forgotten when a blank line in the file with Ethan's words has changed, and the rarer of the others stand in `reference.md` § Open findings. Its own tests were the acceptance. Neither member has seen these repairs.
 - **Tried with the real members** on a made-up till (`.audit/s6-trial-2026-12-27/`). A change with a test taken out went in after one vote: both named it, medium, and said yes. One with two faults in its sums took two votes, each with true high points, the second one brought in by the repair; Claude repaired it, both looked at that, and it went in.
-- **Not known yet:** what it saves in a real project, and whether Trio is faster than Claude alone. The next one writes it down.
+- **Measured in a real project** (Sun 27 and Mon 28 Dec 2026): a workspace's own provider keys in Tollgate, `528505e` to `90aabaf`. Detail: `~/.trio/projects/70d1a6ed344a/project.md`.
+  - **Time.** Two hours and 17 minutes of work, where two hours had been said, and four hours of waiting for one word of Ethan's. The first whole version, with the parts of all in it, passed every test after 32 minutes. Nine votes and four looks took 70 minutes, four merges 14, repairs with nothing else beside them 20.
+  - **What the votes brought.** 24 high points that hold, such as a pasted key stored in the clear, a provider's account details told to callers, and a deletion that went on after Cancel. Six of them had come in by the repair before. Three did not hold: both members knew Anthropic's API only as it was before October, and Codex twice took a step of the work for the version that is deployed.
+  - **Agreement.** In none of the four nodes: Codex said no nine times of nine, each time with something true in it; Gemini yes eight times. Claude finished all four by the rule of S6. Ethan was asked nothing about the content, but twice for more calls: Codex 16 and Gemini 15, where at most 12 had been said.
+  - **What slowed it.** The 250,000 characters: three nodes came within 2 % of them, one had to be cut in two, and six times words had to go so that a repair would fit. And Gemini: a vote takes as long as Gemini does, 4½ to 6 minutes, and it found no high point that Codex or the sub-agent had not.
+  - **What helped.** Four parts at once, back within 24 minutes. Codex's 73 tests from the list alone passed at the first go. The sub-agents that try the running thing: one found that a cancelled deletion goes on, one as a user that the page jumps.
 
 **Taken over from others** (R9). Ideas so far, no text or code. The earlier comparison is in `.audit/archive/3-new-plan/market-2026-12-25.md`.
 
@@ -163,6 +168,7 @@ None is used whole. In what was read, none sends approved files only, holds back
 
 Nothing in here is worked on before Ethan asks for it or a real case brings it up. The open findings on today's version are in `reference.md`.
 
+- After S6's real project, for Ethan to decide: nodes of at most 150,000 characters at their first vote, so that repairs fit; Gemini asked only about pages and texts; the number of calls said for each node (four for each member), not for the whole.
 - S5, Codex at work in a copy of its own (§ 5). The trial of its sandbox stands.
 - Windows (`archive/windows.md`).
 - A second branch or a second Mac.
