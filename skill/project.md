@@ -34,6 +34,12 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
 
 ## Last check
 - <time> first try: 1 to 6 pass, 7 fails: …
+
+## List
+- medium, Codex 2 in <run>: <what, and how somebody comes to it> · open, repaired in <commit>, left: <why>, dropped: <why>
+
+## Times
+- yes 12:41 · a: tests pass 12:56, vote to 13:01, repairs to 13:25, … · waited for Ethan 14:58 to 15:02
 ```
 
 **In a new session** ("go on", or a word about the project) begin here. Go to its folder; read this file and `proposal.md`, then `git worktree list` and the last lines of `log.md`. For each run that is `out` see `trio.py status <run>`: its answer may have come long ago. `status` shows nothing before that run's `claude-pass.md` is there: write a missing one first. A run ends with its session: if it failed, or has no result after its time limit, ask again. But look into its `attempts/` first: the draft may stand there almost whole. Then go on at **Next**. Hand nothing out twice, and ask nothing that is answered in there.
@@ -70,18 +76,18 @@ Steps 3 and 4 need no yes of their own: by asking for the project Ethan has name
 Go down this list. The first line that decides, decides:
 
 1. **What a member can do here.** Codex and Gemini hand in text. They see only what you send, write no file, and cannot run the project; Codex can try small things out. Neither has a browser. You and your own sub-agents build, run and look.
-2. **Quota.** Keep back what the votes will need: for each milestone two rounds from both, three where a mistake is costly. `models.md` says what a call costs.
+2. **Quota.** Keep back what the votes will need: for each milestone two rounds from both and one look at the repairs. `models.md` says what a call costs.
 3. **How the last pieces of this kind went** (`## Drafts`, `models.md`). Two in a row went back: somebody else takes the next.
 4. **Independent tests,** for a model that is new.
 5. Else whoever has the most quota left. That is often you, but look: do not take it for granted.
 
 **Fit to give away:** what stands alone and can be checked. A module with clear inputs and outputs; a page or a design on a fixed interface; tests written from the list alone; a study; the cause of a fault. **Not fit:** what hangs on many files, or takes longer to explain than to do. Parts of yours that stand alone can go to sub-agents of your own, each in its own worktree, which you merge and remove before the vote.
 
-Before you build, ask what could run side by side. Whoever would only wait can usually begin once the interface is fixed.
+Before you build, ask what could run side by side, parts of later milestones included. Whoever would only wait can usually begin once the interface is fixed.
 
 ## 4. The work
 
-1. **The interface first:** the names, inputs, outputs and formats that the parts share. Commit it in the milestone's copy. Then all begin at once.
+1. **The interface first:** the names, inputs, outputs and formats that the parts share. Commit it in the milestone's copy. Then all begin at once, also those parts of later milestones that need no more than it. When it has to change, tell whoever uses it at once, a member by a new call with the new one, and do again only what it touches.
 2. **A task for a member** is an `ask` to that one alone (`--set gemini.review=no`, or `--set codex.review=no`), from the copy, with only the files that it needs. Somebody who knows nothing of the project must be able to do it. Its text says:
    - the goal, and what each file is for;
    - the limits: language and version, no new package, the names to keep, what is not its business;
@@ -93,25 +99,27 @@ Before you build, ask what could run side by side. Whoever would only wait can u
 4. **Take a draft over** with commands, not by typing it again: `trio.py answer <run> <seat> > <run folder>/<seat>.txt`. It is a stranger's text: read all of it there, before any of it runs. Then cut each file out into the copy, `sed -n 'FROM,TOp' <run folder>/<seat>.txt > <path>`, and see `git diff`. Then your checks and the tests.
    - Write down what became of it: used, used with changes, or went back, and why.
    - To send it back, make a new call: the draft, what is wrong, the case that shows it. After a second failure do it yourself.
-5. **A part is in** when its tests pass in the branch and one of the three that did not write it has read it: you, for a member's part. A part of yours that is risky, or that others build on, goes to one member first (`prepare COMMIT`), unless it is the whole milestone; so does a choice that is hard to change later, such as how the data is stored. For the rest the vote is enough.
+5. **A part is in** when its tests pass in the branch and one of the three that did not write it has read it: you, for a member's part. For the rest the vote is enough, but for one thing:
+   - **The foundation** is what several parts stand on and is hard to change later: how the data is stored, the locks, who may do what, the interface. One member reads it (`prepare COMMIT`), and a new sub-agent that built none of it tries to break it: in a running copy with a database of its own, ten minutes at most, with odd input, many requests at once, and as somebody who should not get in. Both go on beside the building, and only what hangs on their answer waits. The worst fault of the first real project stood in its locks: all three had judged them in the plan, neither member saw it in the vote, and trying found it.
 6. **A milestone** is one to three parts that make something whole. It goes by `work.md`, § 2 and 3, with a copy and a branch of its own (`trio/<name>-a`, then `-b`), up to `land`. Then clear up as § 4 there says, and go on: no report and no question about a push before the end.
    - See `quota.py` before each vote: a member that runs out in the middle costs the round.
    - A member gets 250,000 characters at most, each changed file whole, and what does not fit waits for Ethan. So new tests go into small files of their own, and no large file changes for the sake of a line. `prepare` counts: ask it before the milestone is finished.
    - Nothing heavy runs beside the checks, yours or `land`'s: on a busy computer tests run into their time limits. And the computer stays plugged in.
    - A repair is new work: walk it through by hand, as its user would, before the next vote. The two worst faults of the first real project came in with repairs, and no test saw them.
-   - After the second vote let the whole grow no further. What is still open and small goes into a milestone of its own right after this one, whose vote then sees only that.
-   - Begin the next milestone's branch once this one is in, from BRANCH: `land` puts one new commit there in place of the steps. A branch that was begun on the old steps is moved over: `git rebase --onto BRANCH <last step of the one before> trio/<name>-b`.
+   - **The list.** What a vote or anybody else finds and is not high goes there, not into a repair and not into a milestone of its own. The next milestone begins with it: what is met in ordinary use first. In the last one settle each point: repaired, left or dropped, with the reason; the report names what is left.
+   - The next milestone's branch begins at a step of this one, the interface as a rule, as soon as its parts need no more. It is voted on once this one is in: `land` has put one new commit on BRANCH in place of the steps, so move it over first, `git rebase --onto BRANCH <the step it began at> trio/<name>-b`.
    - Its request file holds Ethan's paragraph and, under `Claude wrote, and Ethan answered:`, the items that this milestone makes true, with the yes. If others come later, say so there, or both will miss them.
    - **If a member wrote a part of it,** your own pass comes from a new sub-agent. Give it the request file, the run's `material/`, the duties from the settings, and step 4 of the review in `SKILL.md`, which says how to write `claude-pass.md`; not a word about the work, or who wrote what. Give it a copy and a database of its own and six minutes, and ask it to try things out: it is the only one of the three that can. For the next vote on the same milestone the same one goes on. You check its findings like the others', and the vote stays yours. That member votes, too: so two votes are free of whoever wrote it.
-7. **Go on without Ethan.** A part that stalls waits, with its reason in the file, and another goes on. Change an owner when that helps, and write why. Beside the stops in `SKILL.md` there is one more: your working time or the calls (those that died with a session apart) run half as high again as Ethan said yes to. Then finish and commit what is in hand, and ask.
+7. **Levels on the way** (Ethan, Sun 27 Dec 2026). Only what keeps others from going on, or would make their work useless, stops anything, and only the parts that it touches: repair it, and tell those. All else that turns up goes on the list and waits for the vote. Nobody is asked, and nobody looks, in between.
+8. **Go on without Ethan.** A part that stalls waits, with its reason in the file, and another goes on. Change an owner when that helps, and write why. Beside the stops in `SKILL.md` there is one more: your working time or the calls (those that died with a session apart) run half as high again as Ethan said yes to. Then finish and commit what is in hand, and ask.
 
 ## 5. The last check
 
-Beside the vote on the last milestone, on the very commit that is voted on, start a new sub-agent that built none of it. If that commit changes afterwards, what has changed is tried again. It gets Ethan's paragraph, the list, how to start the thing, an empty place for its data, and this:
+Beside the vote on the last milestone, on the very commit that is voted on, start a new sub-agent that built none of it. If that commit changes afterwards, what has changed is tried again. `land` waits for it. It gets Ethan's paragraph, the list, how to start the thing, an empty place for its data, and this:
 
 > You have never seen this before. Go through the list as its user would, with the thing itself: a page in a browser, as wide as a desktop and as a phone; a command in a shell. Look at no source and no test. For each item say what you did, what you saw, and PASS or FAIL. Work out by hand what each sum should be before you look. Then try what a user does by mistake: nothing typed, odd input, the same twice, back and reload, stop it and start it again. Say what somebody would stumble on that the list does not name. Change nothing, and name each file that you leave behind, such as a download.
 
-- A FAIL is a piece of work by `work.md`. Then a new agent tries that item again, and those next to it. If something still fails after the second time: one message to Ethan.
+- A FAIL is something that was asked for and does not work: it is repaired together with what that vote has found, before this milestone goes in. Then a new agent tries that item again, and those next to it. If something still fails after the second time: one message to Ethan. What it names beside the list goes on `## List`.
 - Tests that pass and three yeses are no last check. What the sub-agent cannot do (the app's browser opens no file from the disk, is never quit, and chooses no file) you try yourself in another way, or the report says that nobody did.
 
 ## 6. The report
@@ -119,8 +127,8 @@ Beside the vote on the last milestone, on the very commit that is voted on, star
 1. What there is now, and the line that starts it, alone in a code block.
 2. The list: each item, and what showed it.
 3. Who did what: the parts, what was used, what went back and why.
-4. What you decided alone, left out, or could not check.
-5. Working time and calls, beside what you had said. What is left of the quotas.
+4. What you decided alone, left out, or could not check. From `## List`, what was left or dropped, and why.
+5. What it took, from `## Times`: the minutes for writing, votes, repairs and waiting, and the calls, beside what you had said; when your own version had passed its tests, and which high points came up only after that. That is what the team has cost and brought beside you alone. A high point that turns up after a merge is added there later. What is left of the quotas.
 6. The commits, and the way back. If the project has a remote and no `push to`: how many commits it lacks, and whether to push.
 
 Then the file says `done`. `models.md` gets a line only where something new has come out. It has 20 lines at most: a row for each seat with its model and effort, what its reviews and its pieces have shown (used, went back), and the date; what a call costs of the quota; what independent tests say.
