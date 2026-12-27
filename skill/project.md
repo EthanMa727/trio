@@ -61,7 +61,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
 
 Steps 3 and 4 need no yes of their own: by asking for the project Ethan has named their scope. Say it in one line, and run them. Nothing but the folder and its first commit is made before the yes.
 
-**The duties** say who uses it and what it need not withstand. Be generous there with a small tool: each thing that it "must withstand" is looked for in every vote, to the last corner, and costs rounds.
+**The duties** say who uses it, where it runs, and what it need not withstand: if nothing of it is deployed yet, that no older version ever runs beside a new one. Be generous there with a small tool: each thing that it "must withstand" is looked for in every vote, to the last corner, and costs rounds.
 
 **The settings of a new project:** `may send: /`, `merge into: main`, `checks: bash ~/.trio/projects/<project>/checks.sh`, no `push to`. You write that script, and try it, before the first vote. What `work.md` says of trying it before the yes, and of patterns that name no file, does not hold here yet.
 
@@ -70,7 +70,7 @@ Steps 3 and 4 need no yes of their own: by asking for the project Ethan has name
 Go down this list. The first line that decides, decides:
 
 1. **What a member can do here.** Codex and Gemini hand in text. They see only what you send, write no file, and cannot run the project; Codex can try small things out. Neither has a browser. You and your own sub-agents build, run and look.
-2. **Quota.** Keep back what the votes will need: for each milestone two rounds from both. `models.md` says what a call costs.
+2. **Quota.** Keep back what the votes will need: for each milestone two rounds from both, three where a mistake is costly. `models.md` says what a call costs.
 3. **How the last pieces of this kind went** (`## Drafts`, `models.md`). Two in a row went back: somebody else takes the next.
 4. **Independent tests,** for a model that is new.
 5. Else whoever has the most quota left. That is often you, but look: do not take it for granted.
@@ -96,10 +96,13 @@ Before you build, ask what could run side by side. Whoever would only wait can u
 5. **A part is in** when its tests pass in the branch and one of the three that did not write it has read it: you, for a member's part. A part of yours that is risky, or that others build on, goes to one member first (`prepare COMMIT`), unless it is the whole milestone; so does a choice that is hard to change later, such as how the data is stored. For the rest the vote is enough.
 6. **A milestone** is one to three parts that make something whole. It goes by `work.md`, § 2 and 3, with a copy and a branch of its own (`trio/<name>-a`, then `-b`), up to `land`. Then clear up as § 4 there says, and go on: no report and no question about a push before the end.
    - See `quota.py` before each vote: a member that runs out in the middle costs the round.
+   - A member gets 250,000 characters at most, each changed file whole, and what does not fit waits for Ethan. So new tests go into small files of their own, and no large file changes for the sake of a line. `prepare` counts: ask it before the milestone is finished.
+   - Nothing heavy runs beside the checks, yours or `land`'s: on a busy computer tests run into their time limits. And the computer stays plugged in.
+   - A repair is new work: walk it through by hand, as its user would, before the next vote. The two worst faults of the first real project came in with repairs, and no test saw them.
    - After the second vote let the whole grow no further. What is still open and small goes into a milestone of its own right after this one, whose vote then sees only that.
    - Begin the next milestone's branch once this one is in, from BRANCH: `land` puts one new commit there in place of the steps. A branch that was begun on the old steps is moved over: `git rebase --onto BRANCH <last step of the one before> trio/<name>-b`.
    - Its request file holds Ethan's paragraph and, under `Claude wrote, and Ethan answered:`, the items that this milestone makes true, with the yes. If others come later, say so there, or both will miss them.
-   - **If a member wrote a part of it,** your own pass comes from a new sub-agent. Give it the request file, the run's `material/`, the duties from the settings, and step 4 of the review in `SKILL.md`, which says how to write `claude-pass.md`; not a word about the work, or who wrote what. For the next vote on the same milestone the same one goes on. You check its findings like the others', and the vote stays yours. That member votes, too: so two votes are free of whoever wrote it.
+   - **If a member wrote a part of it,** your own pass comes from a new sub-agent. Give it the request file, the run's `material/`, the duties from the settings, and step 4 of the review in `SKILL.md`, which says how to write `claude-pass.md`; not a word about the work, or who wrote what. Give it a copy and a database of its own and six minutes, and ask it to try things out: it is the only one of the three that can. For the next vote on the same milestone the same one goes on. You check its findings like the others', and the vote stays yours. That member votes, too: so two votes are free of whoever wrote it.
 7. **Go on without Ethan.** A part that stalls waits, with its reason in the file, and another goes on. Change an owner when that helps, and write why. Beside the stops in `SKILL.md` there is one more: your working time or the calls (those that died with a session apart) run half as high again as Ethan said yes to. Then finish and commit what is in hand, and ask.
 
 ## 5. The last check
