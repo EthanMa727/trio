@@ -35,7 +35,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
 ## Last check
 - <time> first try: 1 to 6 pass, 7 fails: …
 
-## List
+## Later
 - medium, Codex 2 in <run>: <what, and how somebody comes to it> · open, repaired in <commit>, left: <why>, dropped: <why>
 
 ## Times
@@ -100,26 +100,26 @@ Before you build, ask what could run side by side, parts of later milestones inc
    - Write down what became of it: used, used with changes, or went back, and why.
    - To send it back, make a new call: the draft, what is wrong, the case that shows it. After a second failure do it yourself.
 5. **A part is in** when its tests pass in the branch and one of the three that did not write it has read it: you, for a member's part. For the rest the vote is enough, but for one thing:
-   - **The foundation** is what several parts stand on and is hard to change later: how the data is stored, the locks, who may do what, the interface. One member reads it (`prepare COMMIT`), and a new sub-agent that built none of it tries to break it: in a running copy with a database of its own, ten minutes at most, with odd input, many requests at once, and as somebody who should not get in. Both go on beside the building, and only what hangs on their answer waits. The worst fault of the first real project stood in its locks: all three had judged them in the plan, neither member saw it in the vote, and trying found it.
+   - **The foundation** is what several parts stand on and is hard to change later: how the data is stored, the locks, who may do what, the interface. One member reads it (`prepare COMMIT --set gemini.review=no`, or the other way round; `<hash before it>..HEAD` for several steps), and what became of its points goes into that run's `verdicts.md`, or no vote starts. And a new sub-agent that built none of it tries to break it: in a running copy with a database of its own, ten minutes at most, with odd input, many requests at once, and as somebody who should not get in. Both go on beside the building, and only what hangs on their answer waits. What they find and is high (`work.md`, § 2.6) is repaired before the vote. The worst fault of the first real project stood in its locks: all three had judged them in the plan, neither member saw it in the vote, and trying found it.
 6. **A milestone** is one to three parts that make something whole. It goes by `work.md`, § 2 and 3, with a copy and a branch of its own (`trio/<name>-a`, then `-b`), up to `land`. Then clear up as § 4 there says, and go on: no report and no question about a push before the end.
    - See `quota.py` before each vote: a member that runs out in the middle costs the round.
    - A member gets 250,000 characters at most, each changed file whole, and what does not fit waits for Ethan. So new tests go into small files of their own, and no large file changes for the sake of a line. `prepare` counts: ask it before the milestone is finished.
    - Nothing heavy runs beside the checks, yours or `land`'s: on a busy computer tests run into their time limits. And the computer stays plugged in.
    - A repair is new work: walk it through by hand, as its user would, before the next vote. The two worst faults of the first real project came in with repairs, and no test saw them.
-   - **The list.** What a vote or anybody else finds and is not high goes there, not into a repair and not into a milestone of its own. The next milestone begins with it: what is met in ordinary use first. In the last one settle each point: repaired, left or dropped, with the reason; the report names what is left.
+   - **`## Later`.** What a vote or anybody else finds and is not high goes there, not into a milestone of its own, and into a repair only as `work.md`, § 2.6 says. The next milestone begins with it: what is met in ordinary use first. In the last one settle each point: repaired, left or dropped, with the reason; the report names what is left.
    - The next milestone's branch begins at a step of this one, the interface as a rule, as soon as its parts need no more. It is voted on once this one is in: `land` has put one new commit on BRANCH in place of the steps, so move it over first, `git rebase --onto BRANCH <the step it began at> trio/<name>-b`.
    - Its request file holds Ethan's paragraph and, under `Claude wrote, and Ethan answered:`, the items that this milestone makes true, with the yes. If others come later, say so there, or both will miss them.
    - **If a member wrote a part of it,** your own pass comes from a new sub-agent. Give it the request file, the run's `material/`, the duties from the settings, and step 4 of the review in `SKILL.md`, which says how to write `claude-pass.md`; not a word about the work, or who wrote what. Give it a copy and a database of its own and six minutes, and ask it to try things out: it is the only one of the three that can. For the next vote on the same milestone the same one goes on. You check its findings like the others', and the vote stays yours. That member votes, too: so two votes are free of whoever wrote it.
-7. **Levels on the way** (Ethan, Sun 27 Dec 2026). Only what keeps others from going on, or would make their work useless, stops anything, and only the parts that it touches: repair it, and tell those. All else that turns up goes on the list and waits for the vote. Nobody is asked, and nobody looks, in between.
+7. **Levels on the way** (Ethan, Sun 27 Dec 2026). Only what keeps others from going on, or would make their work useless, stops anything, and only the parts that it touches: repair it, and tell those. What else is high is repaired before the vote, without stopping anybody; the rest goes under `## Later`. But for the foundation nobody is asked, and nobody looks, in between.
 8. **Go on without Ethan.** A part that stalls waits, with its reason in the file, and another goes on. Change an owner when that helps, and write why. Beside the stops in `SKILL.md` there is one more: your working time or the calls (those that died with a session apart) run half as high again as Ethan said yes to. Then finish and commit what is in hand, and ask.
 
 ## 5. The last check
 
-Beside the vote on the last milestone, on the very commit that is voted on, start a new sub-agent that built none of it. If that commit changes afterwards, what has changed is tried again. `land` waits for it. It gets Ethan's paragraph, the list, how to start the thing, an empty place for its data, and this:
+Beside the vote on the last milestone, on the very commit that is voted on, start a new sub-agent that built none of it. If that commit changes afterwards, what has changed is tried again. Give no `land` for that milestone before it has ended: the helper knows nothing of it. It gets Ethan's paragraph, the list, how to start the thing, an empty place for its data, and this:
 
 > You have never seen this before. Go through the list as its user would, with the thing itself: a page in a browser, as wide as a desktop and as a phone; a command in a shell. Look at no source and no test. For each item say what you did, what you saw, and PASS or FAIL. Work out by hand what each sum should be before you look. Then try what a user does by mistake: nothing typed, odd input, the same twice, back and reload, stop it and start it again. Say what somebody would stumble on that the list does not name. Change nothing, and name each file that you leave behind, such as a download.
 
-- A FAIL is something that was asked for and does not work: it is repaired together with what that vote has found, before this milestone goes in. Then a new agent tries that item again, and those next to it. If something still fails after the second time: one message to Ethan. What it names beside the list goes on `## List`.
+- A FAIL is something that was asked for and does not work: it is repaired together with what that vote has found, before this milestone goes in. Then a new agent tries that item again, and those next to it. If something still fails after the second time: one message to Ethan. What it names beside the list is measured like a vote's points: what is high is repaired first, the rest goes under `## Later`.
 - Tests that pass and three yeses are no last check. What the sub-agent cannot do (the app's browser opens no file from the disk, is never quit, and chooses no file) you try yourself in another way, or the report says that nobody did.
 
 ## 6. The report
@@ -127,7 +127,7 @@ Beside the vote on the last milestone, on the very commit that is voted on, star
 1. What there is now, and the line that starts it, alone in a code block.
 2. The list: each item, and what showed it.
 3. Who did what: the parts, what was used, what went back and why.
-4. What you decided alone, left out, or could not check. From `## List`, what was left or dropped, and why.
+4. What you decided alone, left out, or could not check. From `## Later`, what was left or dropped, and why.
 5. What it took, from `## Times`: the minutes for writing, votes, repairs and waiting, and the calls, beside what you had said; when your own version had passed its tests, and which high points came up only after that. That is what the team has cost and brought beside you alone. A high point that turns up after a merge is added there later. What is left of the quotas.
 6. The commits, and the way back. If the project has a remote and no `push to`: how many commits it lacks, and whether to push.
 

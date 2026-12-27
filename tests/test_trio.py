@@ -1322,6 +1322,7 @@ class Checks(unittest.TestCase):
         b.git(own, "switch", "-q", "main")
         for i, (want, kw) in enumerate((("a no from Codex", {"codex": "MERGE: no"}), ("no yes from Gemini", {"gemini": None}),
                                         ("a no from Claude", {"claude": "MERGE: no"}), ("no yes from Claude", {"claude": ""}),
+                                        ("no yes from Claude", {"claude": "MISSING: the export\nMERGE: yes"}),
                                         ("no yes from Codex", {"codex": "MERGE: yes, once it has a test"}),
                                         ("a no from Codex", {"codex": "MERGE: yes\nMERGE: no"}),
                                         ("no yes from Gemini", {"gemini": "MERGE: yes?"}), ("no yes from Gemini", {"gemini": "MERGE: ~~yes~~"}),
@@ -1345,13 +1346,19 @@ class Checks(unittest.TestCase):
         self.assertEqual(land(b.vote(copy, gone="nothing that was asked for.")).returncode, 0)
         b.git(copy, "reset", "-q", "--hard", "main")
         b.commit(copy, {"app/a.py": "a = 2  # slow\n"})  # what is medium or low goes on a list, and holds nothing up
-        p = land(b.vote(copy, found="FINDINGS:\n1. [medium] app/a.py:1: slow.\n2. [low] a: a word.", theirs="FINDINGS:\n1. [medium] a: odd."))
+        p = land(b.vote(copy, found="FINDINGS:\n1. [medium] app/a.py:1: slow.\n   1. Open it.\n   2. Press it.\n2. [low] a: a word.",
+                        theirs="FINDINGS:\n1. [medium] a: odd."))
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("all three said yes", p.stdout)
         b.git(copy, "reset", "-q", "--hard", "main")
         # M3: the same change is not asked again until a yes comes; three yeses let another one in, whatever came before
-        b.commit(copy, {"app/a.py": "a = 2  # once more\n"})
-        stays("Codex has said no to exactly this before", [b.vote(copy, codex="MERGE: no"), b.vote(copy)][1])
+        for i, kw in enumerate((self.HARD, dict(self.HARD, codex="MERGE: yes"), {"gone": "the export"})):  # a yes beside such a point is none
+            b.git(copy, "reset", "-q", "--hard", "main")  # each is a first vote: after two versions Claude could finish it
+            b.commit(copy, {"app/a.py": "a = 2  # once more, %d\n" % i})
+            rid = [b.vote(copy, **kw), b.vote(copy)][1]
+            stays("not Claude's to settle", rid, "--claude", stays("Codex has said no to exactly this before", rid)[0])
+        b.commit(copy, {"app/a.py": "a = 2  # a slip in the form is no no\n"})
+        self.assertEqual(land([b.vote(copy, codex="MERGE: yes, all is well"), b.vote(copy)][1]).returncode, 0)
         own, far, copy, pid, log, land, stays = self.shop(b, "rounds")
         for rounds in (2, 3):  # two noes or three, and then three yeses
             for i in range(rounds):
@@ -1643,18 +1650,18 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         """Two votes on one piece of work, the second a step further, and in each a no with a high point."""
         shop = self.shop(b, name)
         for n in range(2):
-            b.commit(shop[2], {"app/a.py": "a = 2  # %d\n" % n})
+            b.commit(shop[2], {"app/a.py": "a = 2  # %d\n" % n, "app/test_b.py": "assert b\n"})
             rid = b.vote(shop[2], **self.HARD)
             if not n:
                 time.sleep(1.1)  # votes are told apart by their IDs, which know seconds
                 self.assertNotIn("may settle", shop[5](rid).stderr)  # not in the first
         return rid, *shop
 
-    def look(self, b, copy, vote, *only, gemini="Read."):
-        """One look by both at what has changed since a vote. It is no vote."""
-        rid, out = b.prepare(copy, b.run(vote)["commit"] + "..HEAD", *only)
+    def look(self, b, copy, vote, *only, gemini="Read.", found="FINDINGS:\n1. [low] app/a.py:1: a word."):
+        """One look by both at what has changed since a vote, or since a commit. It is no vote."""
+        rid, out = b.prepare(copy, (vote if vote.startswith("HEAD") else b.run(vote)["commit"]) + "..HEAD", *only)
         self.assertNotIn("for a vote", out)
-        b.answer(rid, "codex", "Read.", found="FINDINGS:\n1. [low] app/a.py:1: a word.")
+        b.answer(rid, "codex", "Read.", found=found)
         b.answer(rid, "gemini", gemini)
         b.blind_pass(rid)
         write(os.path.join(b.run_dir(rid), "verdicts.md"), "Codex 1: left.\n")
@@ -1711,26 +1718,51 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertNotIn("two whole votes", land(last).stderr)
         both = [x for i in ids[:2] for x in ("--claude", i)]
         stays("not Claude's to settle", last, "--claude", ids[2])
-        for rid in (self.look(b, copy, vote, "--only", "app/a.py"), self.look(b, copy, vote, gemini=None)):
-            stays("needs one look by both", last, *both)
+        step = b.tip(copy, "HEAD")
+        b.commit(copy, {"app/big.py": "# %s\n" % ("n" * 21000)})
+        big, tip = self.unasked(b, copy), b.tip(copy, "HEAD")  # no look: a part of it, the last step alone, a file held back, one that
+        proof(big, self.GOOD)  # gives no answer or no rating, and one at a step that was given up
+        for kw in ({"only": ("--only", "app/a.py")}, {"vote": "HEAD^"}, {"only": ("--max-chars", "5000")}, {"gemini": None},
+                   {"found": "FINDINGS:\n1. app/a.py:1: loss."}, {"found": "FINDINGS: [high] a: loss."}):
+            kw = dict({"vote": vote, "only": ()}, **kw)
+            rid = self.look(b, copy, kw.pop("vote"), *kw.pop("only"), **kw)
+            stays("needs one look by both", big, *[x for i in stays("needs one look by both", big)[:2] for x in ("--claude", i)])
             shutil.rmtree(b.run_dir(rid))
+        self.look(b, copy, vote, found="FINDINGS:\n1. [high] app/big.py:1: loss.")
+        self.assertNotIn("needs one look by both", land(big).stderr)
+        b.git(copy, "reset", "-q", "--hard", step)  # this one is given up, and its look with it
+        stays("needs one look by both", last, *both)
         rid = self.look(b, copy, vote)
         ids = stays("no yes from Gemini", last)
         self.assertEqual((len(ids), land(last).stderr.count("which Claude may settle")), (2, 2))
-        for text in ("app/b.py", "app/a.py", "app/latest.py"):  # a file that is as it was, and two that are new, but no tests
+        for text in ("app/b.py", "app/a.py", "app/latest.py", "app/test_b.py"):  # one as it was, two that are new, but no tests; an old test
             proof(last, self.GOOD.replace("app/test_a.py", text))
             stays("Not there: Codex 1", last, "--claude", ids[0])
         proof(last, self.GOOD)
         stays("no yes from", last, "--claude", ids[0])  # a yes in the last vote was for what stood then
-        more = {"app/n%d.py" % n: "n = 1\n" for n in range(6)}
-        b.commit(copy, more)
+        # after a look that rates nothing high there is nothing to repair, so what comes then needs a look, too
+        b.commit(copy, {"app/more.py": "n = 1\n"})
         rid = self.unasked(b, copy)
         proof(rid, self.GOOD)
-        i = stays("which Claude may settle", rid)
+        stays("needs one look by both", rid, *[x for i in stays("needs one look by both", rid)[:2] for x in ("--claude", i)])
+        # what the look rates high is repaired, with a test that is new since; looking once more takes nothing back
+        self.look(b, copy, vote, found="FINDINGS:\n1. [medium] app/a.py:1: slow.\n2. [high] app/more.py:1: loss.")
+        time.sleep(1.1)
+        self.look(b, copy, vote)
+        more = {"app/n%d.py" % n: "n = 1\n" for n in range(6)}
+        b.commit(copy, dict(more, **{"app/test_c.py": "assert True\n"}))
+        rid = self.unasked(b, copy)
+        i = stays("no yes from Codex, high in the look: 2", rid)
+        for text, want in (("", "Not there: Look, Codex 2"), ("Codex 2: app/test_c.py\n", "Not there: Look, Codex 2"),
+                           ("Look, Codex 2: app/test_a.py\n", "Not there: Look, Codex 2"),
+                           ("Look, Codex 2: repaired: app/test_c.py\n", "no yes from Gemini")):
+            proof(rid, self.GOOD + text)
+            stays(want, rid, "--claude", i[0])
         self.unasked(b, copy)  # what is only prepared stands in nobody's way
         p = land(rid, "--claude", i[0], "--claude", i[1])
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
-        self.assertIn("changed since both last looked, and seen by Claude alone: %s; before it a no from Codex" % ", ".join(sorted(more)), p.stdout)
+        self.assertIn("changed since both last looked, and seen by Claude alone: %s, app/test_c.py; before it a no from Codex" % ", ".join(sorted(more)), p.stdout)
+        self.assertRegex(p.stdout, r"\(%s, after the vote %s and the look \S+\)" % (rid, vote))
         self.assertRegex(log(), r"Codex 1: repaired, with app/test_a.py \| Codex 2: app/b.py:1 · lets in: no yes from Codex\n")
         self.assertIn("a yes in %s · lets in: no yes from Gemini" % os.path.basename(seen), log())
         # with nothing after the look, all of it has been seen; and Ethan can let it in without one
@@ -1783,6 +1815,11 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         write(verdicts, "MERGE: no\n")
         no()
         write(verdicts, "MERGE: yes\n")
+        was = slurp(os.path.join(seen, "verdicts.md"))  # nor what Claude itself has missed in the last vote, though both let it in
+        write(os.path.join(seen, "verdicts.md"), "The export is not there.\nMISSING: the export\nMERGE: no\n")
+        no()
+        self.assertIn("what was missing is built, and all three vote once more", land(last).stderr)
+        write(os.path.join(seen, "verdicts.md"), was)
         # nor when Ethan's words or the settings are others than in the last vote, though this run was prepared with them
         write(request, words + "\nAnd b, too.\n")
         rid = self.unasked(b, copy)
@@ -1814,6 +1851,15 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.commit(copy, {"app/a.py": "a = 2\n"})
         no(self.unasked(b, copy))
         b.git(copy, "reset", "-q", "--hard", step)
+        # nor a version that has had a no already, though the last vote was on another one
+        b.commit(copy, {"app/a.py": "a = 2  # 0\n"}, remove=["app/test_a.py"])
+        self.look(b, copy, os.path.basename(seen))
+        rid = self.unasked(b, copy)
+        write(os.path.join(b.run_dir(rid), "evidence-1.txt"), "old: 3, new: 3\n")
+        proof(rid, "Codex 1: as before: evidence-1.txt\nCodex 2: app/b.py:1\n")
+        ids = stays("exactly this had a no before the last vote", rid)
+        stays("not Claude's to settle", rid, "--claude", ids[0])
+        b.git(copy, "reset", "-q", "--hard", step)
         # nor what comes after a third vote that all let in, or beside one that did not
         b.commit(copy, {"app/a.py": "a = 2  # three\n"})
         time.sleep(1.1)
@@ -1828,6 +1874,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.git(copy, "reset", "-q", "--hard", step)
         # what is for Ethan first stays with Ethan
         b.commit(copy, {"CLAUDE.md": "Do more.\n"})
+        self.look(b, copy, os.path.basename(seen))
         rid = self.unasked(b, copy)
         proof(rid, self.GOOD)
         i = stays("for Ethan first: CLAUDE.md", rid)
@@ -1858,8 +1905,8 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.commit(copy, {"app/a.py": "a = 6\n", "app/test_a.py": "assert True\n"})
         self.assertEqual(land(self.unasked(b, copy)).stderr.count("which Claude may settle"), 2)
         # two votes, the first with a no of Claude's alone, whose sub-agent has found something: both members have seen the whole, so it
-        # counts; the second with a yes beside a high point and a no of Claude's: it counts, too. With a no of Claude's alone there it is
-        # no matter for Claude to finish; the next vote on the same change, as BRANCH has moved, lets it in with three yeses after all
+        # counts; the second with a yes beside a high point and a no of Claude's, or with a no of Claude's alone: it counts, too. Then
+        # BRANCH has moved, so the same change is voted on again: a yes does not undo the no before
         own, far, copy, pid, log, land, stays = self.shop(b, "moved")
         for n, kw in enumerate(({}, dict(self.HARD, codex="MERGE: yes"))):
             b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n})
@@ -1868,15 +1915,45 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertIn("there is no third, Claude finishes it", land(rid).stderr)
         self.assertEqual(land(self.unasked(b, copy)).stderr.count("which Claude may settle"), 2)
         b.answer(rid, "codex", "MERGE: yes")
-        self.assertNotIn("Two votes have ended", land(rid).stderr)
+        self.assertIn("there is no third, Claude finishes it", land(rid).stderr)
+        self.assertEqual(land(self.unasked(b, copy)).stderr.count("which Claude may settle"), 2)
         b.answer(rid, "codex", self.HARD["codex"], found=self.HARD["found"])
         b.commit(own, {"notes.md": "more\n"})
         b.git(own, "push", "-q", "origin", "main")
         self.assertNotIn("Two votes have ended", land(rid).stderr)  # first it has to stand on what BRANCH is now
         b.git(copy, "merge", "-q", "-m", "on with it", "main")
         time.sleep(1.1)
-        p = land(b.vote(copy))
+        rid = b.vote(copy)
+        i, = stays("Codex has said no to exactly this before", rid)
+        stays("Not there: Codex 1, Codex 2", rid, "--claude", i)
+        write(os.path.join(b.run_dir(rid), "evidence-1.txt"), "old: 3, new: 3\n")
+        write(os.path.join(b.run_dir(rid), "evidence.md"), "Codex 1: as before: evidence-1.txt\nCodex 2: app/b.py:1\n")
+        p = land(rid, "--claude", i)
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        # what Claude alone was against needs a line, too
+        own, far, copy, pid, log, land, stays = self.shop(b, "own")
+        for n in range(2):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n})
+            rid = b.vote(copy, claude="1. A member cannot be removed.\nMERGE: no")
+            time.sleep(1.1)
+        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
+        self.look(b, copy, rid)
+        rid = self.unasked(b, copy)
+        i = stays("which Claude may settle", rid)
+        stays("Not there: Claude 1", rid, "--claude", i[0], "--claude", i[1])
+        write(os.path.join(b.run_dir(rid), "evidence.md"), "Claude 1: repaired: app/test_a.py\n")
+        p = land(rid, "--claude", i[0], "--claude", i[1])
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        # the same change is the same, though BRANCH has moved in a file that it renames
+        own, far, copy, pid, log, land, stays = self.shop(b, "renamed")
+        text = "".join("line_%d = %d\n" % (i, i) for i in range(40))
+        b.commit(own, {"app/long.py": text})
+        b.git(copy, "reset", "-q", "--hard", "main")
+        b.commit(copy, {"app/moved.py": text.replace("line_20 = 20", "line_20 = 21")}, remove=["app/long.py"])
+        rid, _ = b.prepare(copy, "main..HEAD")
+        b.commit(own, {"app/long.py": "".join("head_%d = %d\n" % (i, i) for i in range(30)) + text})
+        b.git(copy, "merge", "-q", "-m", "on with it", "main")
+        self.assertEqual(b.run(rid)["change"], b.run(b.prepare(copy, "main..HEAD")[0])["change"])
         # a file that the last vote did not see is Ethan's, though it could be shown by now, also under another name
         rid, own, far, copy, pid, log, land, stays = self.twice(b, "unseen")
         b.commit(copy, {"app/pic.py": "\0\1\n"})
