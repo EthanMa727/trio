@@ -2,7 +2,7 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026) are done. The flow of S4 is there and has gone once through a made-up project; its votes did not end in agreement, and M3 is wider since then. What is left of S4 is a real project that Ethan names. Then comes S5. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
+**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026) are done. The flow of S4 is there and has gone once through a made-up project; its votes did not end in agreement, and M3 is wider since then. What is left of S4 is a real project: since Sun 27 Dec 2026 a piece of Tollgate where a mistake is costly. S5 is shelved. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
 
 ## 1. Vision
 
@@ -32,7 +32,7 @@ What Ethan has asked for since Mon 21 Dec 2026, in Ethan's words where they are 
 | All three look for material and plan, "再探讨和分析 找到最优解" | V4 | Works on a made-up project (S4) |
 | Keep model assessments current as models change | V5 | `quota.py` prints models and quotas and says what has changed; `~/.trio/models.md` keeps what real work has shown (S4) |
 | Assignments based on project needs, task fit, quota and overall model capability | V5 | By a list of five lines in `skill/project.md` § 3 (S4) |
-| Codex and Gemini do more than reviews, "开发、测试、问题排查" too | V5 | Drafts as text today. Codex writes and runs tests in a copy: S5 |
+| Codex and Gemini do more than reviews, "开发、测试、问题排查" too | V5 | Drafts as text. Codex writing and running tests in a copy: S5, shelved |
 | A single job: each alone, what is the same and what differs, then each judges the others | V3 | Works, from any folder (S1) |
 | A talk with the three, a second round, then a plan, then it is built | V3, V4 | The talk and the further round: in the flow since S1, not used yet; the plan and the build: on a made-up project (S4) |
 | "每一步要留痕", "之后有问题可以回溯" | V7 | Works (S2), seen on a made-up project |
@@ -85,7 +85,7 @@ Times are Claude's own work, estimated from the last repair round (about one and
 | **S3 Tollgate** (done) | One message with the settings, the script for its tests and the number of commits that already wait on the branch, since the first push takes them along; Ethan says yes and names the first job. Only `feature/console`. Before the second job: Codex at `medium`, Gemini's model by its name, and a way out of the last no (M3) | 1 h, cap 1 h, then the job | Sat 26 Dec 2026: the second job went in and out without a word from Ethan |
 | **Trial of Codex's sandbox** (done) | Can Codex write in its own copy and nowhere else, without a network, and which of a project's tests run there? No model is called | cap 20 min | Sat 26 Dec 2026: it can, and S5 is on |
 | **S4 A whole project** | A small project from one paragraph to its end: three plans, one yes, different tasks side by side, a vote on each milestone, and at the end a check by an agent that built none of it | 2 to 2½ h, cap 2½ h, then the project | A made-up project: one paragraph in, one yes, one report out. Before the first review each member has handed in a different piece, and it is written down what was used and what went back. A new session goes on and repeats nothing. The last check finds a fault that was put in on purpose. Then a real project that Ethan names |
-| **S5 Codex writes and tests in a copy** | Codex writes code and runs tests in a throw-away copy, and hands in a patch. Claude scans it, reads it and puts it in | 2 to 3 h, cap 3 h | In such a copy a failing test that needs no database is made to pass. A write outside it and a connection are refused. Fewer drafts go back than in S4 |
+| **S5 Codex writes and tests in a copy** (shelved) | Not before Ethan asks for it, or Claude's quota runs short. Codex writes code and runs tests in a throw-away copy, and hands in a patch. Claude scans it, reads it and puts it in | 2 to 3 h, cap 3 h | In such a copy a failing test that needs no database is made to pass. A write outside it and a connection are refused. Fewer drafts go back than in S4 |
 
 - **What Ethan does:** at S4 names the real project and says yes to its plan.
 - **What goes to Codex and Gemini:** Trio's own code once for each step (R4). From S3 on, the folders of a project that Ethan has named once for it.
@@ -94,7 +94,7 @@ Times are Claude's own work, estimated from the last repair round (about one and
 
 **How S4 runs** stands in `skill/project.md` since Sat 26 Dec 2026.
 
-**How S5 runs**
+**How S5 runs,** once it is taken up again
 
 - By a permission profile that opens Codex's own folder for writing, and nothing else. Never by `--sandbox`: that drops the limits on reading.
 - The approved files go in as they are, without Trio's marks at their end, which would stop a program, and with the dependencies.
@@ -142,6 +142,7 @@ None is used whole. In what was read, none sends approved files only, holds back
 
 Nothing in here is worked on before Ethan asks for it or a real case brings it up. The open findings on today's version are in `reference.md`.
 
+- S5, Codex at work in a copy of its own (§ 5). The trial of its sandbox stands.
 - Windows (`archive/windows.md`).
 - A second branch or a second Mac.
 - Gemini writing files; a member that goes on with what it knows from the last call (`resume`); agy's quota for Claude and GPT models, not used so far.
@@ -161,5 +162,6 @@ Nothing in here is worked on before Ethan asks for it or a real case brings it u
 - **Sat 26 Dec 2026, the merged plan** ("按合并版来"). S3.5 goes into S4, and the S4 to S6 of the draft become S4 and S5. From the second vote on Claude may settle the last no of one member (M3); what is rated high, keys, and the files that say what the AIs or the CI may do stay with Ethan. Codex may write and run tests in a throw-away copy, after a trial of its sandbox; Claude alone changes a project. Codex votes at `medium`, Gemini with `gemini-4-neon-high`. `trio.py` may have 1,100 lines, and the reading of quotas gets a small file of its own.
 - **Sat 26 Dec 2026, 15:27.** Codex works at `high` in place of `medium`, and at `ultra` where a call needs it ("默认用high 有需要了再用ultra"). When that is, stands in `skill/SKILL.md`.
 - **Sat 26 Dec 2026, 17:48.** Claude may settle medium points also when both members hold some ("可以放行"): from the second vote on, each point with what shows it. What is high, and what was asked for and is not there, stays with Ethan. This widens M3 as decided at 14:55, for one member alone.
+- **Sun 27 Dec 2026.** S4's real project is a piece of Tollgate where a mistake is costly, plan first; S5 is shelved ("拿 Tollgate 试 … S5 先搁置"). The reason, measured on Sat 26 Dec: the time goes into waiting for votes and into repairs, not into writing. Four votes took 30 of 88 minutes, and a member needs five minutes for tests that Claude writes in one.
 
 Everything before that, with Ethan's words and the options not taken: `archive/plan-2026-12-21.md` § Decisions.
