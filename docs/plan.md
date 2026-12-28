@@ -2,16 +2,16 @@
 
 The only plan: what Trio is for, how Claude works on it, and the next steps in their order. What is not in here is not done. Ethan asked for it on Fri 25 Dec 2026: one clear plan, the wrong turns cut, faster work, and a plan that is also the rule for each next step.
 
-**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026), and S4 (Sun 27 Dec 2026) are done. The flow of S4 has gone through a made-up project and through a piece of Tollgate where a mistake is costly; in neither did the votes end in agreement. S6 (Sun 27 Dec 2026) has cut the rounds to two and given levels to what is found; a second real project has measured it (Mon 28 Dec 2026, § 5): it holds, and it is not faster. S5 is shelved, so no step is open. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
+**State:** S1 and S2 (Fri 25 Dec 2026), S3 and the trial of Codex's sandbox (Sat 26 Dec 2026), and S4 (Sun 27 Dec 2026) are done. The flow of S4 has gone through a made-up project and through a piece of Tollgate where a mistake is costly; in neither did the votes end in agreement. S6 (Sun 27 Dec 2026) has cut the rounds to two and given levels to what is found; a second real project has measured it (Mon 28 Dec 2026, § 5): it holds, and it is not faster. S7 (Mon 28 Dec 2026) is meant to make it so: smaller first votes, and Gemini on pages and texts alone; no real project has measured it yet. S5 is shelved, so no step is open. What comes after S3 was planned anew on Sat 26 Dec 2026, from a draft of Codex's and two reviews of it, Claude's and agy's; Ethan chose the merged version. Both members had looked at the plan before it (`86e8e2e`): five points each, none in the way, none against a wish of Ethan's.
 
 ## 1. Vision
 
 - **V1 · Claude manages the team.** From the first request Claude works out what this project needs, divides the work and starts useful independent tasks together. Claude tracks progress, resolves blockers, verifies and integrates the results. Ethan carries no papers between them and opens no sessions for tests.
 - **V2 · Two kinds of work.** A single job, such as a study, a question or a review; or a whole project. Ethan types `/trio` once in a session, and plain words do from there.
 - **V3 · Research.** All three search, each alone: on the web, in depth where the question needs it, with the skills and servers (MCP) that Ethan names. Ethan gets what they agree on and where they differ. Then each reads the other two and says what is wrong or better there. Ethan talks it over with them, or sends them for another round. What comes of it can become a project.
-- **V4 · A project.** All three look for material and write a plan, each alone. They read each other's plans and argue them out, and Claude takes the best one, with what is better in the others. Ethan says yes once. Then it is built in big nodes: the parts of one at the same time, each alone, without votes in between, and at its end all three review the whole of it. So it goes on until it is done or a real problem stops it.
+- **V4 · A project.** All three look for material and write a plan, each alone. They read each other's plans and argue them out, and Claude takes the best one, with what is better in the others. Ethan says yes once. Then it is built in big nodes: the parts of one at the same time, each alone, without votes in between, and at its end the three review the whole of it, Gemini its pages and texts. So it goes on until it is done or a real problem stops it.
 - **V5 · Choose roles for each project.** Within Ethan's instructions, Claude weighs the project's goals, risks and dependencies, each model's fit for the task, its overall capability and the quota available. Claude usually has more quota. Any member can own research, design, diagnosis, tests or implementation drafts. Claude applies changes. The share of work and the choice of member can change as the project progresses. Ethan can set or change duties in plain words.
-- **V6 · Merged and pushed without a question** when all three agree. Ethan hears of it only when they do not.
+- **V6 · Merged and pushed without a question** when all three agree, each on what it is asked about (M1). Ethan hears of it only when they do not.
 - **V7 · Every step leaves a trace:** from a line of code back to who asked for it, who said what, what was tested, who agreed, and how to undo it. The commit message carries the number of the record.
 - **V8 · Little disturbance.** One yes at the start of a project, one report at its end. In between only money, an account, a real key, data that would be deleted, a disagreement that Claude cannot settle, or no way on.
 - **V9 · No extra cost.** The three subscriptions that Ethan has; no API keys.
@@ -39,6 +39,7 @@ What Ethan has asked for since Mon 21 Dec 2026, in Ethan's words where they are 
 | "只有high再进行报告或者停止 其余的都保留到集体审计的时候"; audits by all three only at a project's start, in research and at the end of a big node | V4, M3 | In the rules and in `trio.py` since S6; held in a real project (28 Dec): nothing stopped the work in between, and four nodes went in by it |
 | "不要过度打扰我" | V8 | One yes to a project's settings, then one report for each change (S2) |
 | Merged and pushed when all three agree, a word only when they do not | V6, M1 to M8 | Works for small changes: Tollgate's second job took nine minutes and no question (S3). The two large ones of S4 each needed a word after three votes; since S6 there are two rounds, and no question about the content |
+| "每块首审最多 15 万字符，Gemini 只看页面和文字" | M1, M9 | In `trio.py` and the rules since S7 (28 Dec); not used in a real project yet |
 | Tests in the background | V1, R4 | Works |
 | One clear plan, separate folders, faster work | R1 to R8 | S0 |
 | Look at what the market has, "不能闭门造车" | R9 | Before each step, since Fri 25 Dec |
@@ -63,7 +64,7 @@ The hard rules of `CLAUDE.md` stay: subscriptions only, no bypass flags, no keys
 
 In force from S2 on.
 
-- **M1 · What a yes is.** Codex, Gemini and Claude have each seen the whole change and Ethan's request word for word, and each says yes (one exception: M3). A member that is out, at its limit for instance, is not a yes: that merge waits, and other parts go on. A yes counts for one exact commit on the branch as it then stood: when either moves, the tests run again and all three vote again. A change that they did not see whole, because a file was held back or left out, waits for Ethan.
+- **M1 · What a yes is.** Codex and Claude have each seen the whole change, Gemini its pages and texts, all with Ethan's request word for word, and each says yes (one exception: M3). A change that has neither a page nor a text needs no yes of Gemini's (Ethan, Mon 28 Dec 2026). A member that is out, at its limit for instance, is not a yes: that merge waits, and other parts go on. A yes counts for one exact commit on the branch as it then stood: when either moves, the tests run again and all three vote again. A change that they did not see whole, because a file was held back or left out, waits for Ethan.
 - **M2 · The project's own tests** pass on exactly what goes in.
 - **M3 · What stands against a change,** from the first vote on (Ethan, Sun 27 Dec 2026):
   - something that was asked for and is not there, or does not work in ordinary use;
@@ -71,13 +72,14 @@ In force from S2 on.
 
   Everything else is medium or low, holds nothing up and goes on a list, older faults too, the harmful ones first. The next node begins with the list; at the last one each point is repaired, left or dropped, and the report names what is left. If a member says no all the same over a medium point, Claude may settle it, with what shows that it does not count.
   - **After a no** Claude repairs the point, or shows by a test that it is wrong, and all three vote again. Nobody is asked again without a new change or new evidence; if it happens, the no stands, with its points.
-  - **Two rounds at most.** After the second Claude finishes it. What is rated high is repaired, with a test; it may stay only if it has nothing to do with what was asked for and is no worse than before the change, and Claude has tried that. Then both look once at what has changed since that vote. It is no vote; what it rates high Claude repairs, with a test, and nobody looks at that; after a look that rates nothing high nothing more is changed. The report begins with all this, and names what nobody but Claude has seen.
+  - **Two rounds at most.** After the second Claude finishes it. What is rated high is repaired, with a test; it may stay only if it has nothing to do with what was asked for and is no worse than before the change, and Claude has tried that. Then Codex, and Gemini where a page or a text is in it, looks once at what has changed since that vote. It is no vote; what it rates high Claude repairs, with a test, and nobody looks at that; after a look that rates nothing high nothing more is changed. The report begins with all this, and names what nobody but Claude has seen.
   - **With Ethan stay** what was asked for and is not there (if it is built after the second vote, all three vote once more, as somebody has to see it), a possible credential, M4 and M5, and a high point that Claude can neither repair nor show to be no worse.
 - **M4 · Ethan is asked first, even when all agree,** about the files that say what the AIs or the CI may do, such as `CLAUDE.md` and `.github/`.
 - **M5 · A branch that changes something live** stays with Ethan. In Tollgate that is `main`.
 - **M6 · The remote first.** If it refuses, nothing is merged here either. Nothing is ever forced.
 - **M7 · The way back** is a small change like any other, with the same vote; Ethan's word alone is enough, too.
 - **M8 · The first real job stays on this Mac.** Ethan reads its report and says "push". From the next one on it goes by itself.
+- **M9 · A first vote holds 150,000 characters at most,** a later one 250,000, so that the repairs fit (Ethan, Mon 28 Dec 2026). What is larger is cut into two that each work alone; what cannot be cut is Ethan's.
 
 M4, M5 and M8 are Claude's additions to Ethan's words. Each can be struck out.
 
@@ -95,6 +97,7 @@ Times are Claude's own work, estimated from the last repair round (about one and
 | **S4 A whole project** (done) | A small project from one paragraph to its end: three plans, one yes, different tasks side by side, a vote on each milestone, and at the end a check by an agent that built none of it | 2 to 2½ h, cap 2½ h, then the project | A made-up project: one paragraph in, one yes, one report out. Before the first review each member has handed in a different piece, and it is written down what was used and what went back. A new session goes on and repeats nothing. The last check finds a fault that was put in on purpose. Then a real project that Ethan names |
 | **S5 Codex writes and tests in a copy** (shelved) | Not before Ethan asks for it, or Claude's quota runs short. Codex writes code and runs tests in a throw-away copy, and hands in a patch. Claude scans it, reads it and puts it in | 2 to 3 h, cap 3 h | In such a copy a failing test that needs no database is made to pass. A write outside it and a connection are refused. Fewer drafts go back than in S4 |
 | **S6 Fewer rounds, and levels** (done) | What stands against a change, and what goes on a list; two rounds and one look at the repairs; levels on the way through a stage; the foundation tried out beside the building; later stages begin once the interface is fixed; what a project's time went into | 50 min, cap 75 min | Sun 27 Dec 2026: the real members let a made-up change with a medium fault in at once, and stop one with a high fault. Then the next real project is measured |
+| **S7 Smaller first votes, Gemini on pages and texts** (done) | `prepare` refuses a first vote over 150,000 characters; of a change Gemini gets the pages and texts, and is not asked where there are none | 30 min | Mon 28 Dec 2026: the real members vote on a made-up till, and Gemini calls nothing missing that it was not sent. Then the next real project is measured |
 
 - **What Ethan does:** names a project, and says yes to its plan.
 - **What goes to Codex and Gemini:** Trio's own code once for each step (R4). From S3 on, the folders of a project that Ethan has named once for it.
@@ -133,6 +136,11 @@ Times are Claude's own work, estimated from the last repair round (about one and
   - **What slowed it.** The 250,000 characters: three nodes came within 2 % of them, one had to be cut in two, and six times words had to go so that a repair would fit. And Gemini: a vote takes as long as Gemini does, 4½ to 6 minutes, and it found no high point that Codex or the sub-agent had not.
   - **What helped.** Four parts at once, back within 24 minutes. Codex's 73 tests from the list alone passed at the first go. The sub-agents that try the running thing: one found that a cancelled deletion goes on, one as a user that the page jumps.
 
+**Result of S7** (Mon 28 Dec 2026, 13:12 to 13:40). `prepare` refuses a first vote over 150,000 characters. Of a change Gemini gets the pages and the texts, by a list of file kinds in `trio.py` or by the project's own line `gemini.sees`; where there are none it is not asked, and `land` needs Codex's yes and Claude's. The words of a vote moved into `skill/vote.md`, which kept `trio.py` at 1,100 lines.
+- **Looked at once:** Codex at the program, 8 points, all true, 6 repaired; Gemini at the texts, 10 points, all true, all repaired. The one that counted most: what Gemini rates high in the look was lost where the vote had held nothing for it. Only Claude and the tests have seen the repairs.
+- **Tried with the real members** on a made-up till. A change with a page went in after one vote, and Gemini called nothing missing that it had not been sent. One whose page and README lacked something was stopped by both. One of a program alone took two votes and a look by Codex, about 30 s each, and Claude finished it.
+- **Reckoned back on S6's real project:** 8 of the 13 calls that Gemini had there held neither a page nor a text, so waiting for votes would have taken about 35 minutes and not 68. Against that, three of its four nodes began over 150,000 characters: about seven nodes in place of four, each with votes and a merge of its own. The whole may therefore save little, perhaps ten minutes; the next real project will say.
+
 **Taken over from others** (R9). Ideas so far, no text or code. The earlier comparison is in `.audit/archive/3-new-plan/market-2026-12-25.md`.
 
 | Step | From | What |
@@ -168,7 +176,7 @@ None is used whole. In what was read, none sends approved files only, holds back
 
 Nothing in here is worked on before Ethan asks for it or a real case brings it up. The open findings on today's version are in `reference.md`.
 
-- After S6's real project, for Ethan to decide: nodes of at most 150,000 characters at their first vote, so that repairs fit; Gemini asked only about pages and texts; the number of calls said for each node (four for each member), not for the whole.
+- From S6's real project, for Ethan to decide: the number of calls said for each node (four for each member), not for the whole. The two others are S7.
 - S5, Codex at work in a copy of its own (§ 5). The trial of its sandbox stands.
 - Windows (`archive/windows.md`).
 - A second branch or a second Mac.
@@ -192,5 +200,7 @@ Nothing in here is worked on before Ethan asks for it or a real case brings it u
 - **Sun 27 Dec 2026.** S4's real project is a piece of Tollgate where a mistake is costly, plan first; S5 is shelved ("拿 Tollgate 试 … S5 先搁置"). The reason, measured on Sat 26 Dec: the time goes into waiting for votes and into repairs, not into writing. Four votes took 30 of 88 minutes, and a member needs five minutes for tests that Claude writes in one.
 - **Sun 27 Dec 2026, 15:57.** After three votes without agreement Claude finishes a change and no longer asks first ("不用，你来收尾"). Since the next line it is two votes. The reason: both halves of S4's real project ended so, and Ethan let both in as Claude advised. The price: nobody but Claude and the tests sees the last repairs.
 - **Sun 27 Dec 2026, about 17:18.** Two rounds, levels and a list, as M3 says now ("按修订版改 / 五处一起改，两轮封顶"). It takes the place of the three votes in the line above, and of "from the second vote on" in the line of Sat 26 Dec, 17:48. Ethan's aim: audits by all three only at a project's start, in research and at the end of a big node; in between different agents work alone and at the same time, and only what is high stops anything. The reasons, measured on 16 votes: 14 ended without agreement; of 36 high and medium points from the second vote on 33 stood within twelve lines of a repair; five votes were a third or a fourth, and one of them found something that counts. Codex and Gemini audited the first version of this plan (both: it reaches the aim in part) and named most of what is in it now. Codex would have kept three rounds.
+
+- **Mon 28 Dec 2026, 13:12.** A first vote holds 150,000 characters at most, and Gemini sees pages and texts alone ("收紧 Trio 规则 / 每块首审最多 15 万字符，Gemini 只看页面和文字"). The reasons, from S6's real project: three of four nodes came within 2 % of the 250,000, so that repairs did not fit; each vote took as long as Gemini did, and it found no high point that others had not. The price: of a program without a page only Codex, Claude and the tests see anything.
 
 Everything before that, with Ethan's words and the options not taken: `archive/plan-2026-12-21.md` § Decisions.

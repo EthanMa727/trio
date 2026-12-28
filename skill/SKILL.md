@@ -34,12 +34,12 @@ Ethan types `/trio` once in a session. From then on plain words do:
 **Different in such work,** and only there:
 - The project's settings say once what may be sent and where a change may go. They cover every `prepare` and `ask` whose `next:` line begins `the profile's 'may send' covers this scope`: give the scope in one short line, and go on. On any other line start nothing, and ask; the two questions of a project's plan are the exception (`project.md`, § 2).
 - A question for the web needs no yes either, in public terms and with nothing of the project in it. A skill or a server goes along only if Ethan named it.
-- You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what each of the three that was asked lets in, less what you may settle (`work.md`, § 3).
+- You choose the files, write the questions, build, repair and commit without being asked, in a copy of its own. Only `trio.py land` merges and pushes, and only what you and each member that was asked let in, less what you may settle (`work.md`, § 3).
 - Never quote or describe a file that is held back, nor in a commit's subject, which goes out too.
 
 **Stop and ask only for these.** You decide everything else, and list it in the report.
 1. **Money, an account, a key, a download:** a paid service; a dependency or any other download that Ethan's words do not name.
-2. **A real credential** in the code. `--allow` and `--removed-ok` need Ethan's word too.
+2. **A real credential** in the code. `--allow`, `--removed-ok` and `--max-chars` need Ethan's word too.
 3. **No way back, or outward:** deleting data, changing a database other than the one for tests, a message, a push that the settings do not name.
 4. **The words:** what was asked for cannot be built as asked, clashes with a duty or a rule that Ethan set earlier, or leaves open a choice about the product that neither the project nor a measurement settles and that is hard to change later. A small one is yours, such as how many days "the coming days" are: take the plain reading, or make it an argument, and say so in the report.
 5. **No agreement:** `land` says that a point is for Ethan (`work.md`, § 3).
@@ -52,7 +52,7 @@ One message: what happened, your view, one question. What does not hang on it go
 1. Run `trio.py project`. Show Ethan:
    - the project ID and its source (an alias, or the root commit);
    - the profile path;
-   - the effective team: each member's duties, model and effort, and whether it reviews.
+   - the effective team: each member's duties, model and effort, whether it reviews, and what Gemini sees.
 2. If Ethan describes a team, draft the profile in this shape. Show it, and save it to the profile path only on Ethan's yes:
 
    ```
@@ -75,7 +75,7 @@ One message: what happened, your view, one question. What does not hang on it go
    - A blank model is the client's default. Name Gemini's: without a name nobody learns which model answered. A blank effort is `high` for Codex.
    - Codex takes the model Ethan names (default `gpt-6.3-astra`) and the effort low, medium, high, xhigh, max or ultra. **`ultra`** is for a single call that needs it: a study with several separate parts, a step that can lose data, money or access, a fault whose cause is still open after a first try. Give `--set codex.effort=ultra`, then `run … --timeout 1800`, and name it in the report. A vote takes no `--set`: have the step that needs it reviewed at `ultra` before it.
    - Gemini's models come from `agy models`. The effort is part of the ID, as in `gemini-4-neon-high`.
-   - **`gemini.sees`** (Ethan, Mon 28 Dec 2026): Gemini reviews pages and texts alone, and is not asked about a change that has neither. Blank means the usual kinds of file, such as `*.html`, `*.css`, `*.tsx` and `*.md`; `trio.py project` prints those that this project has. Where its pages or texts have other names, such as a plain `.js` that draws a page, write the whole list, with patterns as in `never send`. The line counts for reviews and votes; a question, a study or a task (`ask`) goes to Gemini as before.
+   - **`gemini.sees`** (Ethan, Mon 28 Dec 2026): Gemini reviews pages and texts alone, and is not asked about a change that has neither. Blank means a list of the usual kinds, such as `*.html`, `*.css`, `*.tsx` and `*.md`: `SEES`, near the top of `trio.py`. Where a project's pages or texts have other names, such as a plain `.js` that draws a page, write the line, with patterns as in `never send`. It takes the place of that list, so name the usual kinds in it, too. `trio.py project` prints how many files each pattern names today. The line counts for reviews and votes; a question, a study or a task (`ask`) goes to Gemini as before.
    - The lines on what may be sent and where a change may go (`may send`, `merge into` and the rest) are in `work.md`, § 1. No member ever gets a write mode. The helper reads only these keys and the two duty sections. Keep the keys above the first `##` heading, one per line and each once, as shown. The helper stops on any other line there, on a key under a heading, and on a heading other than `## Codex` and `## Gemini`. In `never send`, put commas between patterns. A name (`*.sqlite`) or a folder (`private/`) counts at any depth. A path with a slash inside (`config/local.json`, `private/data/`) counts from the project's root, or in every folder after `**/`. Write brackets as they are (`app/[id]/`), and `?` for a space, `#`, comma or Chinese mark in a name. Braces, backslashes and `[^` stop the helper; an absolute path holds nothing.
 3. A later change ("Gemini checks accessibility too", "Codex at high effort") is an edit to that file. Ethan's sentence is the yes, also in the middle of work: make the change, say it back in one line, go on. What you think of yourself, you show and ask.
 4. A fork or second copy that needs its own team, or a project Ethan names, gets an alias: `trio.py alias <name>`. The profile path then changes; run `trio.py project` again and show it. An alias belongs to this folder and its Git worktrees: once the folder is renamed, its profile does not apply, `never send` included.
@@ -115,7 +115,7 @@ One message: what happened, your view, one question. What does not hang on it go
 5. **Status.** When the run ends, run `trio.py status <id>`. Its first line is the report's header.
    - The helper counts a member only if its headings come in order, each file sent to it stands under COVERAGE with its path beside its own token, and the findings section has words in it. That count is provisional until step 6.
 6. **Read and verify.** For each member that is complete or partial, run `trio.py answer <id> <seat>`, where the seat is `codex` or `gemini`. Then:
-   - **Coverage.** The files under COVERAGE should be the files sent. A member that did not engage with the material counts as no review, even if the helper says complete. Examples: generic text, other files, findings that cite no real line. Lower the count in the header and say why.
+   - **Coverage.** The files under COVERAGE should be the files sent to it (`prepare` lists Gemini's). A member that did not engage with the material counts as no review, even if the helper says complete. Examples: generic text, other files, findings that cite no real line. Lower the count in the header and say why.
    - **Each finding.** Check it against the reviewed commit. Mark it one of three ways:
      - confirmed: you read or reproduced it;
      - not confirmed, with the reason;
@@ -124,7 +124,7 @@ One message: what happened, your view, one question. What does not hang on it go
    - **Form.** Also read a member the helper did not count for its form: `no answer outline` or `read none of the files`. It stays uncounted, but check its findings as leads, and tell Ethan how its form differed.
 7. **Report** to Ethan, in this order:
    1. The header from `status`, adjusted if you rejected a review. For example: `Claude done · Codex complete · Gemini failed (usage limit, exit 1) · external reviews 1/2`.
-   2. The scope, in one line: the project folder, the commit, the files sent, the recipients, and how many files were held back.
+   2. The scope, in one line: the project folder, the commit, which files went to whom, and how many were held back.
    3. A table of findings: severity, file:line, the problem, who found it (Claude, Codex, Gemini), and whether it is verified. Confirmed findings come first.
    4. What a member got wrong, briefly.
    5. For each missing or partial member, the short reason from `status`, never the raw log. Say so if `status` reports "cleanup unconfirmed".

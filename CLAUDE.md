@@ -64,13 +64,13 @@ They come from Ethan's decisions and hold until he changes them.
 
 The trusted interpreter, by absolute path: `/opt/homebrew/opt/python@3.11/bin/python3.11 -I -B`. The helper itself must also run on Python 3.9, macOS's `/usr/bin/python3`.
 
-Offline checks, 21 of them, eight at a time (12 cores): about 50 s on 3.11 and 60 s on 3.9. Each must print `OK`:
+Offline checks, 24 of them, on both Pythons at once, twelve at a time (12 cores) and the longest first: about 90 s. Each line must end in `OK`, 48 of them:
 
 ```bash
-cd ~/trio && seq 1 21 | xargs -P 8 -I{} /opt/homebrew/opt/python@3.11/bin/python3.11 -I -B -m unittest discover -s tests -q -k test_{}_
+cd ~/trio && for n in 13 19 21 20 16 24 17 15 22 4 18 5 9 11 12 6 1 14 10 7 3 2 8 23; do for p in /usr/bin/python3 /opt/homebrew/opt/python@3.11/bin/python3.11; do echo $p $n; done; done | xargs -P 12 -L1 sh -c '"$0" -I -B -m unittest discover -s tests -q -k test_$1_ 2>&1 | tail -1 | sed "s|^|$0 $1 |"'
 ```
 
-- While working, run the one check that the change touches. Run all of them once on each Python before an install.
+- While working, run the one check that the change touches. Run all of them before an install.
 - `skill/` is the source, and `./install.sh` copies it (`./install.sh --remove` takes it out). Never edit `~/.claude/skills/trio/` by hand; after an install, `diff -r skill ~/.claude/skills/trio` prints nothing.
 - Trials run in the background, in a temporary copy of `.audit/synth-repo` outside `~/trio`: a session anywhere under `~/trio` loads this file, so a run there is not a user's run.
 - After an update of `codex` or `agy`, run `tools/smoke.py`, then name the new version in `docs/reference.md` § Clients.

@@ -410,7 +410,7 @@ def cmd_prepare(a):
         token = secrets.token_hex(4).upper()
         body = hunks(top, a_sha, b_sha, a_text, b_text) if a_sha else "The file is new: files/%s has all of it.\n" % new
         body = "#trio-file %s · %s\n%s" % (new, label, tagged(body, token) if part or not b_sha else body)
-        items.append((new, " (%s)" % label, token, [("change.diff, section %s," % new, body)] + [
+        items.append((new, old if st == "R" else new, " (%s)" % label, token, [("change.diff, section %s," % new, body)] + [
             ("files/" + new, tagged(b_text, token))] * bool(b_sha and not part)))
     into = first.removeprefix(rules["push to"] + "/") if span else ""  # by its name: two branches may stand at one commit
     into = into if into in rules["merge into"] and base in [at(top, "refs/heads/" + into), at(top, "refs/remotes/%s/%s" % (
@@ -422,8 +422,8 @@ def cmd_prepare(a):
                    "can go along from there")
     branch = git(["rev-parse", "--abbrev-ref", "HEAD"], top).strip()
     asked = request(pid, branch) if into else ""
-    opens = into and not any(r.get("into") and r["branch"] == branch and os.path.isdir(os.path.join(x, "attempts")) and older(
-        top, r["commit"], commit) for x, r in runs_of(pid))  # the first vote on this work
+    opens = into and not any(r.get("into") and r["branch"] == branch and older(top, r["commit"], commit) and {judge(x, r, s)[0] for s in SEATS} & {
+        "complete", "partial"} for x, r in runs_of(pid))  # nobody has answered a vote on this work yet
     lines = git(["diff", "-U0", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", base, commit], top, raw=True)
     make_run("review", a, pid, source, top, t, pats, items, held, {"commit": commit, "base": base, "subject": subject,
              "profile": seen, "rest": len(entries) - len(todo), "into": into, "request": asked, "branch": branch, "first": bool(opens),
@@ -498,7 +498,7 @@ def cmd_ask(a):
         if why:
             held.append([p, why])
         else:
-            items.append((p, "", token, [("files/" + p, tagged(text, token))]))
+            items.append((p, p, "", token, [("files/" + p, tagged(text, token))]))
     make_run("research" if a.web else "ask", a, pid, source, top, t, pats, items, held,
              dict({"commit": commit, "question": a.question.strip(), "profile": seen}, **{"look": 2, "after": a.after, "letters": {
                  k: s for k, (s, _) in a.answers.items()}} if a.after else {"look": 1, "set": a.set or []} if a.web else {}),
@@ -550,8 +550,8 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
     for u in mcp:
         if not re.fullmatch(r"https://[\w.-]+(?::\d+)?(?:/[\w./~-]*)?", u, re.A):
             raise Stop("%r: name an MCP server by its https:// address, with no user, key or query in it" % u)
-    tokens, sent, hits, lines, may = {}, {}, [], {}, goes(pid)["may send"]
-    for path, label, token, texts in items:
+    tokens, sent, hits, lines, page, may = {}, {}, [], {}, listed(t["gemini"]["sees"]), goes(pid)["may send"]
+    for path, was, label, token, texts in items:
         found = [x for x in scan(fields["commit"], texts, a.allow) if path not in TAME or "(assigned secret," not in x]
         if may and found:  # then a hit holds back its file, and nothing else
             held.append([path, "possible credential: " + few(found)])
@@ -561,13 +561,12 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
     if not tokens and (kind == "review" or held) and not (held and fields.get("into")):  # a picture alone: a vote for Ethan to lift
         raise Stop("nothing to send from %s: %s" % (fields["commit"][:12], "every file was held back: " + ", ".join(
             "%r (%s)" % tuple(x) for x in held) if held else "it changes no file"))
-    sees = {"gemini": [p for p in tokens if excluded(p, listed(t["gemini"]["sees"]))]} if kind == "review" else {}
+    sees = {"gemini": [p for p, was, *_ in items if p in tokens and (excluded(p, page) or excluded(was, page))]} if kind == "review" else {}
     t["gemini"]["review"] = "no" if sees.get("gemini") == [] else t["gemini"]["review"]  # nothing for it: `land` needs no yes from it
     asked = [s for s in SEATS if t[s]["review"] == "yes"]
-    if not asked:
-        raise Stop("no member is asked: review is set to no, or this has neither a page nor a text, which is all that Gemini sees")
-    if (mcp or own) and "codex" not in asked:
-        raise Stop("an MCP server, or a skill without a folder, is for Codex, which is not asked")
+    if not asked or (mcp or own) and "codex" not in asked:
+        raise Stop("an MCP server, or a skill without a folder, is for Codex, which is not asked" if asked else "no member is asked: review "
+                   "is set to no, or this has neither a page nor a text, which is all that Gemini sees")
     more, extra = extras(a, pid, held, top, pats, kind == "research")
 
     def pack(paths):  # what a member gets: these files, their sections of the diff, and what goes in beside them
@@ -776,8 +775,8 @@ def judged(d, r):
 def cmd_run(a):
     d, r = rundir(a.run)
     seats = [s for s in SEATS if r["team"][s]["review"] == "yes"]
-    if team(r["project"])[3] != r.get("profile") or r["project"] != "_none" and project(r["checkout"])[0] != r["project"]:  # an alias
-        raise Stop("the profile changed after this was prepared, so its scope is out of date: prepare again")
+    if "sees" not in r or team(r["project"])[3] != r.get("profile") or r["project"] != "_none" and project(r["checkout"])[0] != r["project"]:  # an alias
+        raise Stop("the profile, or Trio itself, changed after this was prepared, so its scope is out of date: prepare again")
     since, most = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 86400)), int(goes(r["project"])["calls a day"])
     for s in seats:  # a loop must not use up a member's week, and that week is one for all projects
         used = [x for x in glob.glob(os.path.join(HOME, "runs", "*", "*", "attempts", s + ".out")) if x.split(os.sep)[-3] > since]
@@ -798,7 +797,7 @@ def cmd_run(a):
         raise Stop("run %s was started before; a run is used once, so prepare again" % r["id"])
     log(r["project"], "%s %s %r to %s: %s; %s" % (
         "vote" if r.get("into") else r["kind"], "..".join(x[:7] for x in (r.get("base"), r["commit"]) if x), (r.get("subject") or
-        r["question"])[:120], " and ".join(SEATS[s] + "".join(" (%d of them)" % len(x) for x in [r["sees"].get(s, r["tokens"])] if len(x) < len(r["tokens"])) for s in seats),
+        r["question"])[:120], " and ".join("%s (%d)" % (SEATS[s], len(r["sees"].get(s, r["tokens"]))) for s in seats),
         ", ".join([*r["tokens"], *r["exceptions"]]) or "no file", d))
     threads = [threading.Thread(target=attempt, args=(d, r, s, a.timeout), daemon=True) for s in seats]
     for n in [getattr(signal, x) for x in ("SIGTERM", "SIGHUP") if hasattr(signal, x)]:  # Windows has no hang-up
@@ -1063,7 +1062,8 @@ def cmd_land(a):
     vote, place, final, unseen, look = one, d, fresh and len(steps | {one["change"]}) > 1 and full(d, one), set(), None
     if fresh and not went and len(steps) > 1 and latest[1:] in over and all(latest[1][k] == one[k] for k in ("request", "profile", "base")):
         (_, vote, place), final = latest, True
-        looks = sorted((r["id"], r["commit"], {s: rated(x, s)[2] for s in SEATS}) for x, r in runs if r.get("base") == vote["commit"]
+        looks = sorted((r["id"], r["commit"], {s: rated(x, s)[2] for s in SEATS}) for x, r in runs if r.get("base") == vote["commit"] and r[
+                       "team"]["gemini"].get("sees") == one["team"]["gemini"].get("sees")  # by the project's own word on what is a page
                        and older(top, r["commit"], tip) and not r["rest"] and {*dict(r["held"])} <= {*dict(one["held"])} and full(x, r)
                        and not {"", "?"} & (rated(x, "codex")[0] | rated(x, "gemini")[0]))
         look = next((x for x in looks if any(x[2].values())), (looks or [None])[-1])  # what one rates high no other one takes back
@@ -1076,15 +1076,15 @@ def cmd_land(a):
     no |= {why + few5(x, len(x)) for why, x in (("for Ethan first: ", first), ("not shown to them: ", lack)) if x}
     no |= {"for Ethan first, as it went out with " + x for v in (one, vote) for x in v["exceptions"]}
     # Asking on until a yes comes is no check: a member that has said no to exactly this is held to that, and to its points there.
-    need = [*asks(vote), "claude"]  # whose yes it takes
-    spot = {s: max([(r["id"], x, r) for r, *_, x in before if firm(x, r, s) and (s not in need or lets(place, s) == "yes") and [r["request"], r[
+    need = [s for s in SEATS if s in asks(vote) or look and look[2][s]] + ["claude"]  # whose yes it takes, or an answer to what it rates high
+    spot = {s: max([(r["id"], x, r) for r, *_, x in before if firm(x, r, s) and (s not in asks(vote) or lets(place, s) == "yes") and [r["request"], r[
         "change"]] == [vote["request"], vote["change"]]] or [("", place, vote)], key=lambda x: x[0])[1:] for s in SEATS}
     against = {s: ALL[s] + " has said no to exactly this before" if s not in need or says(d, one, s) == "yes" else ("a no from " if says(
         d, one, s) == "no" else "no yes from ") + ALL[s] + (", high in the look: " + ", ".join(look[2][s]) if look and look[2].get(s) else "")
                for s in ALL if s in need and says(d, one, s) != "yes" or s in SEATS and spot[s][0] != place}
     no |= set(against.values())
-    fair = lambda s, x, r: judge(x, r, s)[0] == "complete" and missing(x, s) == "nothing" and missing(place, "claude") != "something" and (
-        lets(x, s) == "yes" or set() < rated(x, s)[0] <= {"medium", "low", *["high"] * final})  # noqa: E731
+    fair = lambda s, x, r: missing(place, "claude") != "something" and (s not in asks(r) or judge(x, r, s)[0] == "complete" and missing(  # noqa: E731
+        x, s) == "nothing" and (lets(x, s) == "yes" or set() < rated(x, s)[0] <= {"medium", "low", *["high"] * final}))
     mild = {x: s for s, x in against.items() if s in SEATS and fair(s, *spot[s])} if fresh else {}
     # by a later step, also where Claude says no here; but not if there is something that only Ethan can lift
     finish = final and len(mild) == len({*against} & {*SEATS}) and no <= {*against.values(), LOOK % vote["commit"][:12]}
@@ -1119,7 +1119,7 @@ def cmd_land(a):
             re.search(r"(?i)(?<![a-z])(tests?|specs?)(?![a-z])", y) or re.search(r"[a-z]Tests?\.|\bTest[A-Z]", y))]
         due = {"%s %s" % (SEATS[s], n): tests(since(vote["commit"])) if n in high else files for n in points}
         due.update({"Look, %s %s" % (SEATS[s], n): tests(unseen) for n in (look[2][s] if look else ())})
-        due.update({"Claude 1": tests(since(vote["commit"]))} if place != d and all(lets(place, x) == "yes" for x in need[:-1]) else {})
+        due.update({"Claude 1": tests(since(vote["commit"]))} if place != d and all(lets(place, x) == "yes" for x in asks(vote)) else {})
         said = {k: [x.strip() for x in read(proof).splitlines() if re.match(r"(?i)\W*%s\b\W+\w" % r"\W{0,3}".join(k.split()), x)
                     and named(x, beside + ys)] for k, ys in due.items()}
         if [x for x in said if not said[x]]:
@@ -1168,9 +1168,9 @@ def cmd_land(a):
             ". Nobody was asked about this, and Claude may not finish it: that takes two whole votes on it, by these words and settings") if not (
             went or final) else "" if not final else (
             ". Two votes have ended without agreement: " + ("there is no third, Claude finishes it" if finish else "what was missing "
-            "is built, and all three vote once more; what else Claude cannot finish is Ethan's: one message"))
+            "is built and voted on once more; what else Claude cannot finish is Ethan's: one message"))
         raise Stop("not agreed, so nothing is merged. %s: %s%s" % (line, "; ".join(sorted(no | bad)), hint))
-    yes = "all three said yes" if len(need) > 2 else "Codex and Claude said yes, Gemini was not asked" + none_of(vote["sees"], "gemini")
+    yes = "all three said yes" if len(asks(vote)) > 1 else "Codex and Claude said yes, Gemini was not asked" + none_of(vote["sees"], "gemini")
     deliver(pid, top, into, new, base, far, rules, "%s as %s, %s (%s); undo: git revert %s%s%s" % (
         line, new[:12], " and ".join(["at Ethan's word"] * bool(a.ethan) + ["Claude settled " + few5(settled)] * bool(settled)) or
         yes, one["id"] + (", after the vote %s and the look %s" % (vote["id"], look[0] if look else "that Ethan let go")

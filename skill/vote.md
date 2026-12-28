@@ -21,5 +21,6 @@ everything else low: a case that the project nowhere speaks of and that its user
 the tests. Medium and low points do not stand against the change: they go on a list and are dealt with later. After the findings,
 say in one sentence why nothing stands against the change, or which findings do, by their numbers alone. Then a line
 `MISSING: nothing`, in these words, or `MISSING:` and what was asked for and is not there at all: what is there, and fails in some
-case, is a finding and does not belong here. Then end with a line that holds nothing but `MERGE: yes` or `MERGE: no`: no, if you
-have rated a point high or named something as missing, else yes. A yes on a condition is a no.
+case, is a finding and does not belong here. Where this brief names files of the change that you did not get, what belongs in those
+is neither missing nor yours to rate high: somebody else reads them. Then end with a line that holds nothing but `MERGE: yes` or
+`MERGE: no`: no, if you have rated a point high or named something as missing, else yes. A yes on a condition is a no.

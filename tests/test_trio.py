@@ -1091,8 +1091,9 @@ class Checks(unittest.TestCase):
         self.assertEqual(b.trio(r, "prepare").returncode, 3)
         say()
         kept = b.run(asked)
-        write(os.path.join(b.run_dir(asked), "run.json"), json.dumps({k: v for k, v in kept.items() if k != "profile"}))
-        no("prepare again", "run", asked)  # made by a helper that did not note the profile
+        for old in ("profile", "sees"):  # made by a helper that did not note it
+            write(os.path.join(b.run_dir(asked), "run.json"), json.dumps({k: v for k, v in kept.items() if k != old}))
+            no("prepare again", "run", asked)
         write(os.path.join(b.run_dir(asked), "run.json"), json.dumps(kept))
         self.assertEqual(b.trio(r, "run", asked).returncode, 0)  # not started till now, and the profile is as it was
         self.assertEqual(slurp(os.path.join(b.run_dir(asked), "profile.md")).count("\n"), 3)  # as it stood at the call
@@ -1414,7 +1415,7 @@ class Checks(unittest.TestCase):
         self.assertEqual(slurp(os.path.join(own, "app", "a.py")), "a = 2\n")
         self.assertIn("not finished", slurp(os.path.join(own, "notes.md")))
         self.assertEqual((b.tip(own, "refs/trio/" + rid), b.git(far, "for-each-ref", "--format=%(refname)")), (step, "refs/heads/main"))
-        for want in ("vote %s..%s 'step 1' to Codex and Gemini: app/a.py" % (base[:7], step[:7]),
+        for want in ("vote %s..%s 'step 1' to Codex (1) and Gemini (1): app/a.py" % (base[:7], step[:7]),
                      "as %s, all three said yes (%s); undo: git revert %s" % (new[:12], rid, new[:12]), "pushed to origin"):
             self.assertIn(want, log())
         # the same call from Ethan's folder, where main is: HEAD would move there for the checks
@@ -1830,7 +1831,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         was = slurp(os.path.join(seen, "verdicts.md"))  # nor what Claude itself has missed in the last vote, though both let it in
         write(os.path.join(seen, "verdicts.md"), "The export is not there.\nMISSING: the export\nMERGE: no\n")
         no()
-        self.assertIn("what was missing is built, and all three vote once more", land(last).stderr)
+        self.assertIn("what was missing is built and voted on once more", land(last).stderr)
         write(os.path.join(seen, "verdicts.md"), was)
         # nor when Ethan's words or the settings are others than in the last vote, though this run was prepared with them
         write(request, words + "\nAnd b, too.\n")
@@ -2009,7 +2010,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertNotIn("more file(s)", cx["brief"])
         b.blind_pass(rid)
         self.assertIn("Codex complete · Gemini complete · external reviews 2/2", b.trio(copy, "status", rid).stdout)
-        self.assertIn(" to Codex and Gemini (2 of them): app/a.py, ", log())
+        self.assertIn(" to Codex (4) and Gemini (2): app/a.py, ", log())
         write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: yes\n")
         self.assertIn("all three said yes", land(rid).stdout)
         # its no counts as before, and so does its silence
@@ -2029,39 +2030,20 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertIn("Codex complete · Gemini not asked: %s · external reviews 1/1" % not_asked, b.trio(copy, "status", rid).stdout)
         write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: no\n")
         self.assertEqual(len(stays("a no from Claude", rid)), 1)
+        for want, kw in (("a no from Codex", {"codex": "MERGE: no"}), ("no yes from Codex", {"codex": None}), ("no yes from Codex", {"cover": False})):
+            b.commit(copy, {"app/a.py": "a = 5  # %s\n" % kw})
+            stays(want, b.vote(copy, **kw))
+        b.git(copy, "reset", "-q", "--hard", b.run(rid)["commit"])
         write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: yes\n")
         self.assertIn("Codex and Claude said yes, Gemini was not asked: %s (%s)" % (not_asked, rid), land(rid).stdout)
-        # after two votes on a program: the look asks Gemini about the text that has come in since, and what it rates high there needs an answer
-        own, far, copy, pid, log, land, stays = self.shop(b, "text")
-        for n in range(2):
-            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n})
-            rid = b.vote(copy, **self.HARD)
-            time.sleep(1.1)  # votes are told apart by their IDs, which know seconds
-        self.assertEqual(len(stays("there is no third, Claude finishes it", rid)), 1)
-        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n", "docs/use.md": "It is 3.\n"})
-        look = self.look(b, copy, rid)
-        self.assertEqual((b.run(look)["sees"], b.run(rid)["sees"]), ({"gemini": ["docs/use.md"]}, {"gemini": []}))
-        last = self.unasked(b, copy)
-        write(os.path.join(b.run_dir(last), "evidence.md"), self.GOOD)
-        i, = stays("no yes from Codex", last)
-        b.answer(look, "gemini", None)  # a look that it was asked in and gave no answer to is none
-        stays("needs one look, which is no vote", last, "--claude", i)
-        b.answer(look, "gemini", "Read.")
-        p = land(last, "--claude", i)
-        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
-        # and where the repair is in the program alone, the look is Codex's, while Gemini's yes of the vote needs an ID as ever
-        own, far, copy, pid, log, land, stays = self.shop(b, "code")
-        for n in range(2):
-            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n, "docs/use.md": "It is 2.\n"})
-            rid = b.vote(copy, **self.HARD)
-            time.sleep(1.1)
-        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
-        self.assertEqual(b.run(self.look(b, copy, rid))["sees"], {"gemini": []})
-        last = self.unasked(b, copy)
-        write(os.path.join(b.run_dir(last), "evidence.md"), self.GOOD)
-        i = stays("no yes from Gemini", last)
-        p = land(last, "--claude", i[0], "--claude", i[1])
-        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        # a page that becomes a program, or the other way round, is Gemini's to see by either name
+        text = "".join("line %d\n" % i for i in range(30))
+        b.git(copy, "reset", "-q", "--hard", "main")
+        b.commit(copy, {"app/x.py": text, "app/y.md": text.replace("line", "word")})
+        b.git(copy, "mv", "app/x.py", "app/x.md")
+        b.git(copy, "mv", "app/y.md", "app/y.py")
+        b.commit(copy, {"app/b.py": "b = 3\n"})
+        self.assertEqual(b.run(b.prepare(copy, "HEAD")[0])["sees"], {"gemini": ["app/x.md", "app/y.py"]})
         # a project says for itself what is a page or a text; a line that would not be read as meant stops every call, and Codex sees all
         own, far, copy, pid, log, land, stays = self.shop(b, "own", **{"gemini.sees": "app/, *.txt"})
         self.assertIn("gemini.sees: app/ (2), *.txt (names no file today)\n", b.trio(own, "project").stdout)
@@ -2081,6 +2063,70 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.refused(b.trio(copy, "prepare", "HEAD", "--set", "codex.review=no"), "neither a page nor a text, which is all that Gemini sees")
         self.assertIn("Gemini: reviews · model", b.trio(copy, "prepare", "HEAD", "--set", "gemini.sees=*").stdout)
 
+    def test_24_what_gemini_has_to_say_after_the_second_vote(self):
+        b = Box(self)
+        b.helper = os.path.join(SKILL, "trio.py")
+        # after two votes on a program: the look asks Gemini about the text that has come in since, and what it rates high there needs an answer
+        own, far, copy, pid, log, land, stays = self.shop(b, "text")
+        for n in range(2):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n})
+            rid = b.vote(copy, **self.HARD)
+            time.sleep(1.1)  # votes are told apart by their IDs, which know seconds
+        self.assertEqual(len(stays("there is no third, Claude finishes it", rid)), 1)
+        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n", "docs/use.md": "It is 3.\n"})
+        look = self.look(b, copy, rid)
+        self.assertEqual((b.run(look)["sees"], b.run(rid)["sees"]), ({"gemini": ["docs/use.md"]}, {"gemini": []}))
+        last = self.unasked(b, copy)
+        write(os.path.join(b.run_dir(last), "evidence.md"), self.GOOD)
+        i, = stays("no yes from Codex", last)
+        b.answer(look, "gemini", None)  # a look that it was asked in and gave no answer to is none; nor is one with another list of pages
+        stays("needs one look, which is no vote", last, "--claude", i)
+        shutil.rmtree(b.run_dir(look))
+        look = self.look(b, copy, rid, "--set", "gemini.sees=*.rst")
+        stays("needs one look, which is no vote", last, "--claude", i)
+        shutil.rmtree(b.run_dir(look))
+        look = self.look(b, copy, rid)
+        b.answer(look, "gemini", "Read.", found="FINDINGS:\n1. [high] docs/use.md:1: it tells them to delete it all.")
+        ids = stays("no yes from Gemini, high in the look: 1", last)  # it had nothing to see in the vote, but this it has said
+        stays("no yes from Gemini, high in the look: 1", last, "--claude", ids[0])
+        stays("Not there: Look, Gemini 1", last, "--claude", ids[0], "--claude", ids[1])
+        b.commit(copy, {"docs/use.md": "It is 2.\n"})
+        last = self.unasked(b, copy)
+        write(os.path.join(b.run_dir(last), "evidence-1.txt"), "$ cat docs/use.md\nIt is 2.\n")
+        write(os.path.join(b.run_dir(last), "evidence.md"), self.GOOD + "Look, Gemini 1: repaired: evidence-1.txt\n")
+        ids = stays("no yes from Gemini, high in the look: 1", last)
+        i = ids[0]
+        p = land(last, "--claude", i, "--claude", ids[1])
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        self.assertIn("seen by Claude alone: docs/use.md", p.stdout)
+        # and where the repair is in the program alone, the look is Codex's, while Gemini's yes of the vote needs an ID as ever
+        own, far, copy, pid, log, land, stays = self.shop(b, "code")
+        for n in range(2):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n, "docs/use.md": "It is 2.\n"})
+            rid = b.vote(copy, **self.HARD)
+            time.sleep(1.1)
+        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
+        self.assertEqual(b.run(self.look(b, copy, rid))["sees"], {"gemini": []})
+        last = self.unasked(b, copy)
+        write(os.path.join(b.run_dir(last), "evidence.md"), self.GOOD)
+        i = stays("no yes from Gemini", last)
+        p = land(last, "--claude", i[0], "--claude", i[1])
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        # where Claude alone was against the last vote on a program, its own point needs a line, too
+        own, far, copy, pid, log, land, stays = self.shop(b, "alone")
+        for n in range(2):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n})
+            rid = b.vote(copy, claude="1. A member cannot be removed.\nMERGE: no")
+            time.sleep(1.1)
+        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
+        self.look(b, copy, rid)
+        last = self.unasked(b, copy)
+        i, = stays("no yes from Codex", last)
+        stays("Not there: Claude 1", last, "--claude", i)
+        write(os.path.join(b.run_dir(last), "evidence.md"), "Claude 1: repaired: app/test_a.py\n")
+        p = land(last, "--claude", i)
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+
     def test_23_a_first_vote_leaves_room_for_the_repairs(self):
         b = Box(self)
         own, far, copy, pid, log, land, stays = self.shop(b, "size")
@@ -2097,9 +2143,10 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: yes\n")
         self.assertEqual(len(stays("for Ethan first, as it went out with --max-chars 250000", rid)), 1)
         shutil.rmtree(b.run_dir(rid))
-        # once a vote on this work has been held, the next one takes 250,000 and no more; one that was only prepared, or one elsewhere, is none
+        # once a vote on this work has been held, the next one takes 250,000 and no more; one that was only prepared, that nobody has answered, or elsewhere, is none
         b.git(copy, "reset", "-q", "--hard", small)
         b.prepare(copy, "main..HEAD")
+        b.vote(copy, codex=None, gemini=None)
         b.commit(copy, step(160000))
         self.refused(b.trio(copy, "prepare", "main..HEAD"), "over the limit of 150000")
         b.git(copy, "reset", "-q", "--hard", small)
