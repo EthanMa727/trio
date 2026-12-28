@@ -1,9 +1,19 @@
 """Offline checks for skill/trio.py with fake clients: no real client, no real ~/.trio, no network."""
-import argparse, contextlib, glob, importlib.util, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading
+import argparse, atexit, contextlib, glob, importlib.util, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading
 import time, unittest, warnings
 from unittest import mock
 
-TRIO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skill", "trio.py")
+SKILL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skill")
+# Nearly all checks are on both members, so in their copy of the skill Gemini sees every file. test_22 has the skill as it is.
+COPY = tempfile.mkdtemp(prefix="trio-skill-")
+atexit.register(shutil.rmtree, COPY, True)
+shutil.copytree(SKILL, COPY, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+TRIO = os.path.join(COPY, "trio.py")
+with open(TRIO, encoding="utf-8") as f:
+    text, n = re.subn(r'(?m)^SEES = \((?:"[^"]*"\s*)+\)', 'SEES = "*"', f.read())
+assert n == 1
+with open(TRIO, "w", encoding="utf-8") as f:
+    f.write(text)
 
 # A fake client. The helper's allow-list passes HOME, so the fake writes what it received there.
 FAKE = r'''#!{python}
@@ -94,7 +104,7 @@ class Box:
     def __init__(self, test, codex="good", gemini="good"):
         self.root = tempfile.mkdtemp(prefix="trio-test-")
         test.addCleanup(shutil.rmtree, self.root, True)
-        self.home, self.trio_home = os.path.join(self.root, "home"), os.path.join(self.root, "trio")
+        self.home, self.trio_home, self.helper = os.path.join(self.root, "home"), os.path.join(self.root, "trio"), TRIO
         os.makedirs(self.home)
         os.makedirs(os.path.join(self.root, "tmp"))
         self.fakes(codex, gemini)
@@ -116,7 +126,7 @@ class Box:
                 "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
 
     def trio(self, cwd, *args):
-        return subprocess.run([sys.executable, "-I", TRIO, *args], cwd=cwd, env=self.env(), capture_output=True,
+        return subprocess.run([sys.executable, "-I", self.helper, *args], cwd=cwd, env=self.env(), capture_output=True,
                               text=True, timeout=60)
 
     def git(self, cwd, *args):
@@ -165,7 +175,9 @@ class Box:
     def answer(self, rid, seat, end, cover=True, found="NO FINDINGS: I read it all.", gone="nothing"):
         """What a member would have left behind, without starting a client; None: its client failed."""
         r, base = self.run(rid), os.path.join(self.run_dir(rid), "attempts", seat)
-        toks = "".join("%s %s\n" % x for x in list(r["tokens"].items())[0 if cover else 1:])
+        if r["team"][seat]["review"] == "no":  # it was asked nothing
+            return
+        toks = "".join("%s %s\n" % x for x in [x for x in r["tokens"].items() if x[0] in r["sees"].get(seat, r["tokens"])][0 if cover else 1:])
         text = "ASSIGNMENT: x.\nCOVERAGE:\n%s%s\n%s%s\n" % (toks, found, "" if gone is None else "MISSING: %s\n" % gone, end)
         write(base + ".out", text if seat == "codex" else json.dumps({"result": {"status": "SUCCESS", "response": text}}))
         write(base + ".err", "")
@@ -1712,7 +1724,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n", "app/latest.py": "n = 1\n"})
         last = self.unasked(b, copy)
         proof(last, self.GOOD)
-        ids = stays("needs one look by both", last)
+        ids = stays("needs one look, which is no vote", last)
         self.assertEqual((len(ids), land(last).stderr.count("which Claude may settle")), (3, 2))
         self.assertIn("there is no third, Claude finishes it", land(last).stderr)
         self.assertNotIn("two whole votes", land(last).stderr)
@@ -1726,12 +1738,12 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
                    {"found": "FINDINGS:\n1. app/a.py:1: loss."}, {"found": "FINDINGS: [high] a: loss."}):
             kw = dict({"vote": vote, "only": ()}, **kw)
             rid = self.look(b, copy, kw.pop("vote"), *kw.pop("only"), **kw)
-            stays("needs one look by both", big, *[x for i in stays("needs one look by both", big)[:2] for x in ("--claude", i)])
+            stays("needs one look, which is no vote", big, *[x for i in stays("needs one look, which is no vote", big)[:2] for x in ("--claude", i)])
             shutil.rmtree(b.run_dir(rid))
         self.look(b, copy, vote, found="FINDINGS:\n1. [high] app/big.py:1: loss.")
-        self.assertNotIn("needs one look by both", land(big).stderr)
+        self.assertNotIn("needs one look, which is no vote", land(big).stderr)
         b.git(copy, "reset", "-q", "--hard", step)  # this one is given up, and its look with it
-        stays("needs one look by both", last, *both)
+        stays("needs one look, which is no vote", last, *both)
         rid = self.look(b, copy, vote)
         ids = stays("no yes from Gemini", last)
         self.assertEqual((len(ids), land(last).stderr.count("which Claude may settle")), (2, 2))
@@ -1744,7 +1756,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.commit(copy, {"app/more.py": "n = 1\n"})
         rid = self.unasked(b, copy)
         proof(rid, self.GOOD)
-        stays("needs one look by both", rid, *[x for i in stays("needs one look by both", rid)[:2] for x in ("--claude", i)])
+        stays("needs one look, which is no vote", rid, *[x for i in stays("needs one look, which is no vote", rid)[:2] for x in ("--claude", i)])
         # what the look rates high is repaired, with a test that is new since; looking once more takes nothing back
         self.look(b, copy, vote, found="FINDINGS:\n1. [medium] app/a.py:1: slow.\n2. [high] app/more.py:1: loss.")
         time.sleep(1.1)
@@ -1976,6 +1988,130 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         p = b.trio(copy, "run", old, "--timeout", "30")
         self.assertEqual(p.returncode, 3)
         self.assertIn("prepared later has had its vote already: prepare again", p.stderr)
+
+    def test_22_gemini_sees_pages_and_texts(self):
+        b, not_asked = Box(self), "neither a page nor a text in it"
+        b.helper = os.path.join(SKILL, "trio.py")  # with its own list of what is a page or a text
+        own, far, copy, pid, log, land, stays = self.shop(b, "parts")
+        self.assertIn("gemini.sees (by default): *.md (1)\n", b.trio(own, "project").stdout)
+        # of a change with a program in it Gemini gets the page and the text, whole, and is told what else there is; Codex gets it all
+        b.commit(copy, {"app/page.tsx": "<b>2</b>\n", "docs/use.md": "It is 2.\n", "app/b.py": "b = 'MARK-B'\n"})
+        rid, out = b.prepare(copy, "main..HEAD")
+        self.assertIn("Gemini: reviews 2 of these: app/page.tsx, docs/use.md · model", out)
+        self.assertEqual(b.trio(copy, "run", rid, "--timeout", "30").returncode, 0)
+        cx, gm = b.capture("codex"), b.capture("gemini")
+        self.assertEqual((sorted(cx["files"]), sorted(gm["files"])), (["files/app/a.py", "files/app/b.py", "files/app/page.tsx", "files/docs/use.md"],
+                                                                     ["files/app/page.tsx", "files/docs/use.md"]))
+        self.assertEqual([x["diff"].count("#trio-file ") for x in (cx, gm)], [4, 2])
+        self.assertFalse("MARK-B" in json.dumps(gm))
+        self.assertIn("\n- 2 more file(s) of this change, neither pages nor texts: `app/a.py`, `app/b.py`. Others on the team read these.", gm["brief"])
+        self.assertNotIn("- `app/a.py`", gm["brief"])
+        self.assertNotIn("more file(s)", cx["brief"])
+        b.blind_pass(rid)
+        self.assertIn("Codex complete · Gemini complete · external reviews 2/2", b.trio(copy, "status", rid).stdout)
+        self.assertIn(" to Codex and Gemini (2 of them): app/a.py, ", log())
+        write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: yes\n")
+        self.assertIn("all three said yes", land(rid).stdout)
+        # its no counts as before, and so does its silence
+        b.git(copy, "reset", "-q", "--hard", "main")
+        for n, (want, kw) in enumerate((("a no from Gemini", {"gemini": "MERGE: no"}), ("no yes from Gemini", {"gemini": None}))):
+            b.git(copy, "reset", "-q", "--hard", "main")
+            b.commit(copy, {"app/a.py": "a = 3\n", "docs/use.md": "It is 3, %d.\n" % n})
+            stays(want, b.vote(copy, **kw))
+        # a program alone: Gemini is asked nothing, and the yes of the two others is enough, but not without Codex
+        b.git(copy, "reset", "-q", "--hard", "main")
+        b.commit(copy, {"app/a.py": "a = 4\n"})
+        rid, out = b.prepare(copy, "main..HEAD")
+        self.assertIn("Gemini: not asked: %s · model" % not_asked, out)
+        self.assertIn("recipients: OpenAI (Codex)\n", out)
+        self.assertEqual(b.trio(copy, "run", rid, "--timeout", "30").returncode, 0)
+        b.blind_pass(rid)
+        self.assertIn("Codex complete · Gemini not asked: %s · external reviews 1/1" % not_asked, b.trio(copy, "status", rid).stdout)
+        write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: no\n")
+        self.assertEqual(len(stays("a no from Claude", rid)), 1)
+        write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: yes\n")
+        self.assertIn("Codex and Claude said yes, Gemini was not asked: %s (%s)" % (not_asked, rid), land(rid).stdout)
+        # after two votes on a program: the look asks Gemini about the text that has come in since, and what it rates high there needs an answer
+        own, far, copy, pid, log, land, stays = self.shop(b, "text")
+        for n in range(2):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n})
+            rid = b.vote(copy, **self.HARD)
+            time.sleep(1.1)  # votes are told apart by their IDs, which know seconds
+        self.assertEqual(len(stays("there is no third, Claude finishes it", rid)), 1)
+        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n", "docs/use.md": "It is 3.\n"})
+        look = self.look(b, copy, rid)
+        self.assertEqual((b.run(look)["sees"], b.run(rid)["sees"]), ({"gemini": ["docs/use.md"]}, {"gemini": []}))
+        last = self.unasked(b, copy)
+        write(os.path.join(b.run_dir(last), "evidence.md"), self.GOOD)
+        i, = stays("no yes from Codex", last)
+        b.answer(look, "gemini", None)  # a look that it was asked in and gave no answer to is none
+        stays("needs one look, which is no vote", last, "--claude", i)
+        b.answer(look, "gemini", "Read.")
+        p = land(last, "--claude", i)
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        # and where the repair is in the program alone, the look is Codex's, while Gemini's yes of the vote needs an ID as ever
+        own, far, copy, pid, log, land, stays = self.shop(b, "code")
+        for n in range(2):
+            b.commit(copy, {"app/a.py": "a = 2  # %d\n" % n, "docs/use.md": "It is 2.\n"})
+            rid = b.vote(copy, **self.HARD)
+            time.sleep(1.1)
+        b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
+        self.assertEqual(b.run(self.look(b, copy, rid))["sees"], {"gemini": []})
+        last = self.unasked(b, copy)
+        write(os.path.join(b.run_dir(last), "evidence.md"), self.GOOD)
+        i = stays("no yes from Gemini", last)
+        p = land(last, "--claude", i[0], "--claude", i[1])
+        self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
+        # a project says for itself what is a page or a text; a line that would not be read as meant stops every call, and Codex sees all
+        own, far, copy, pid, log, land, stays = self.shop(b, "own", **{"gemini.sees": "app/, *.txt"})
+        self.assertIn("gemini.sees: app/ (2), *.txt (names no file today)\n", b.trio(own, "project").stdout)
+        rid = b.vote(copy, gemini="MERGE: no", theirs="FINDINGS:\n1. [high] app/a.py:1: loss.")
+        stays("no from Gemini", rid)
+        profile = os.path.join(b.trio_home, "projects", pid, "team.md")
+        was = slurp(profile)
+        for bad, want in (("gemini.sees: *.{md,txt}", "is not plain"), ("gemini.sees: *.md docs/", "is not plain"), ("codex.sees: *.md", "cannot read")):
+            write(profile, was.replace("gemini.sees: app/, *.txt", bad))
+            self.refused(b.trio(copy, "prepare", "HEAD"), want)
+        # other settings do not take back what it has said of exactly this
+        write(profile, was.replace("gemini.sees: app/, *.txt", "gemini.sees:"))
+        time.sleep(1.1)
+        i, = stays("Gemini has said no to exactly this before", b.vote(copy))
+        # for one plain review Ethan can ask it about the program, too
+        self.refused(b.trio(copy, "prepare", "HEAD", "--set", "codex.sees=*"), "unknown setting")
+        self.refused(b.trio(copy, "prepare", "HEAD", "--set", "codex.review=no"), "neither a page nor a text, which is all that Gemini sees")
+        self.assertIn("Gemini: reviews · model", b.trio(copy, "prepare", "HEAD", "--set", "gemini.sees=*").stdout)
+
+    def test_23_a_first_vote_leaves_room_for_the_repairs(self):
+        b = Box(self)
+        own, far, copy, pid, log, land, stays = self.shop(b, "size")
+        small, step = b.tip(copy, "HEAD"), lambda n: {"app/long.py": "x = 1\n" * (n // 6)}
+        b.commit(copy, step(160000))
+        self.refused(b.trio(copy, "prepare", "main..HEAD"), "over the limit of 150000: a first vote leaves room for the repairs, so cut the change")
+        self.assertEqual(b.trio(copy, "prepare", "HEAD").returncode, 0)  # any other call takes 250,000
+        # what cannot be cut goes out at Ethan's word, and in at it
+        rid, out = b.prepare(copy, "main..HEAD", "--max-chars", "250000")
+        self.assertIn("exceptions: --max-chars 250000", out)
+        for s in ("codex", "gemini"):
+            b.answer(rid, s, "MERGE: yes")
+        b.blind_pass(rid)
+        write(os.path.join(b.run_dir(rid), "verdicts.md"), "MERGE: yes\n")
+        self.assertEqual(len(stays("for Ethan first, as it went out with --max-chars 250000", rid)), 1)
+        shutil.rmtree(b.run_dir(rid))
+        # once a vote on this work has been held, the next one takes 250,000 and no more; one that was only prepared, or one elsewhere, is none
+        b.git(copy, "reset", "-q", "--hard", small)
+        b.prepare(copy, "main..HEAD")
+        b.commit(copy, step(160000))
+        self.refused(b.trio(copy, "prepare", "main..HEAD"), "over the limit of 150000")
+        b.git(copy, "reset", "-q", "--hard", small)
+        b.vote(copy, codex="MERGE: no")
+        b.commit(copy, step(160000))
+        rid, out = b.prepare(copy, "main..HEAD")
+        self.assertEqual((b.run(rid)["exceptions"], "exceptions" in out), ([], False))
+        b.commit(copy, step(260000))
+        self.refused(b.trio(copy, "prepare", "main..HEAD"), "over the limit of 250000: send fewer files")
+        b.git(copy, "reset", "-q", "--hard", "main")
+        b.commit(copy, step(160000))
+        self.refused(b.trio(copy, "prepare", "main..HEAD"), "over the limit of 150000")
 
     def test_15_what_moves_waits_or_fails(self):
         b = Box(self)

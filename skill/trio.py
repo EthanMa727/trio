@@ -12,7 +12,9 @@ SEATS = {"codex": "Codex", "gemini": "Gemini"}
 ALL = dict(SEATS, claude="Claude")
 VENDORS = {"codex": "OpenAI", "gemini": "Google"}
 DUTIES = {"codex": "Correctness, regressions, security and error handling.",
-          "gemini": "User-visible behaviour, edge cases, and missing or weak tests."}
+          "gemini": "What the user sees and reads: every page, also on a phone, by keyboard and with odd input; texts that are wrong or unclear."}
+SEES = ("*.html, *.htm, *.css, *.scss, *.less, *.tsx, *.jsx, *.vue, *.svelte, *.astro, *.j2, *.jinja, *.hbs, *.ejs, *.erb, *.md, *.mdx, "
+        "*.rst, *.adoc, *.po, *.strings, README*, locales/, i18n/")  # pages and texts by their names: of a change Gemini gets these alone
 EFFORT = {"codex": "high", "gemini": ""}  # where the profile gives none. Codex's own default is low, too little for a vote
 TOOLS = {"codex": "You may run read-only commands, such as Python, to check a claim: give each command and its exit code.",
          "gemini": "Do not run any command, not even ls or cat: use your file-reading tool."}
@@ -62,38 +64,12 @@ TEMP = {"codex": None, "gemini": "/private/var/tmp" if sys.platform == "darwin" 
 OWN = r"[A-Za-z0-9][\w-]{0,63}"  # a skill without a folder: one of Codex's own, which it finds by this name
 # Patterns that would not be read as meant
 ODD = r"(?:^|[,;，、；])[\s`'\"“”‘’]*[!！-]|[#{}\\【】「」·＊／．。？]|\[\^|\[\[:|\[[^]]*[,;，、；/]|[^\s,;，、；]\s+[^\s,;，、；]"
-VOTE = """
-## Whether it may go in
-
-What was asked for, word for word:
-
-%s
-
-Your last line helps to decide whether exactly this change goes into `%s` without a person looking. Two things stand
-against it, and nothing else does. Rate each of them high:
-- something that was asked for is not there, or does not do in ordinary use what was asked for;
-- a fault that the change brings in, or was meant to end and does not, if both of these hold. Somebody meets it in ordinary use,
-  or can bring it about on purpose, if need be by trying again and again. And it does real harm: data is lost or garbled, an
-  amount of money is wrong, a secret or somebody's data is shown to others, somebody does what they may not, or the program, or
-  something in it that worked before, stops working or is held up.
-
-For a server, requests at the same moment are ordinary use. With each high point name the input or the steps that show it, how
-somebody comes to them in real use, and the harm. Rate medium what is wrong and lacks one of the two: it does no such harm, or it
-shows only in a rare order of events, with two actions closer together than a hand can make them, or on input that nobody gives on
-purpose, also where it then goes against what was asked for. A test that the change removes or weakens is medium, too. Rate
-everything else low: a case that the project nowhere speaks of and that its users are unlikely to meet, a matter of taste, a gap in
-the tests. Medium and low points do not stand against the change: they go on a list and are dealt with later. After the findings,
-say in one sentence why nothing stands against the change, or which findings do, by their numbers alone. Then a line
-`MISSING: nothing`, in these words, or `MISSING:` and what was asked for and is not there at all: what is there, and fails in some
-case, is a finding and does not belong here. Then end with a line that holds nothing but `MERGE: yes` or `MERGE: no`: no, if you
-have rated a point high or named something as missing, else yes. A yes on a condition is a no.
-"""
-LOOK = "what has changed since the last vote needs one look by both, which is no vote (prepare %s..HEAD, then run it)"
+LOOK = "what has changed since the last vote needs one look, which is no vote (prepare %s..HEAD, then run it)"
 RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day")  # what a profile grants
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
          "GEMINI*.md"]  # what the AIs or the CI may do: for Ethan first, in every project
 TAME, UMASK = set(), []  # exact paths from the profile's "no secret in"
-GRACE, LONG, LIVE, STOP = 5, 90000, set(), threading.Event()
+GRACE, LONG, FIRST, MOST, LIVE, STOP = 5, 90000, 150000, 250000, set(), threading.Event()  # FIRST: a first vote leaves room for repairs
 
 
 class Stop(Exception):
@@ -109,6 +85,8 @@ def git(args, cwd, data=None, raw=False, hooks=False):
     return r.stdout if raw else r.stdout.decode("utf-8", "replace")
 
 
+words = lambda name: read(os.path.join(os.path.dirname(os.path.abspath(__file__)), name))  # noqa: E731 · what a member is told
+listed = lambda x: [y for y in (y.strip().strip("`'\"“”‘’") for y in re.split("[,;，、；]", x)) if y]  # noqa: E731
 at = lambda top, ref: git(["for-each-ref", "--format=%(objectname)", ref], top).strip()  # noqa: E731
 
 
@@ -151,13 +129,13 @@ def team(pid, sets=()):
     """The effective team (defaults, then the profile, then one-run settings), never send, the profile's path and its digest."""
     path = os.path.join(HOME, "projects", pid, "team.md")
     t = {s: {"model": "", "effort": "", "review": "yes", "duties": DUTIES[s]} for s in SEATS}
-    never, prose, section = [], {}, ""
+    t["gemini"]["sees"], never, prose, section = "", [], {}, ""
     text = read(path)  # a byte that is not UTF-8 reads as U+FFFD
     for line in text.lstrip("\ufeff").splitlines():
         if re.match(r"\W*STOP\s*[:：]", line) and not line.startswith("#"):
             raise Stop("Ethan has said stop. Only Ethan's word lifts it: then put '# ' before the line. %s: %s" % (path, line[:300]))
         head = re.match(r"\s*##(?!#)\s*(\w*)", line)
-        m = re.fullmatch(r"([\W\d_]*)(?:(codex|gemini)[.。](model|effort|review)|never send|%s)([\W_]*)([:=：＝])\s*(.*?)\s*"
+        m = re.fullmatch(r"([\W\d_]*)(?:(codex|gemini)[.。](model|effort|review|(?<=gemini.)sees)|never send|%s)([\W_]*)([:=：＝])\s*(.*?)\s*"
                          % "|".join(RULES), line, re.I)
         odd = m and (section or re.search("[。？]", line) or (m[1] + m[4]).strip() or m[5] != ":" or
                      not m[2] and not line.startswith("checks:") and re.search(ODD, m[6]))
@@ -171,7 +149,7 @@ def team(pid, sets=()):
         elif m and m[2]:
             t[m[2].lower()][m[3].lower()] = m[6]
         elif m and "never" in line.lower().split(":")[0]:
-            never += [p.strip().strip("`'\"“”‘’") for p in re.split("[,;，、；]", m[6]) if p.strip()]
+            never += listed(m[6])
         elif section:
             prose.setdefault(section, []).append(line.rstrip())
     for s, lines in prose.items():
@@ -180,15 +158,16 @@ def team(pid, sets=()):
     for item in sets:
         key, _, value = item.partition("=")
         s, _, field = key.strip().lower().partition(".")
-        if s not in SEATS or field not in ("model", "effort", "review", "duties"):
+        if field not in t.get(s, ()):
             raise Stop("unknown setting %r: use codex.model, gemini.effort, codex.review, gemini.duties and so on" % key)
         t[s][field] = value.strip()
     for s, c in t.items():
         v, c["review"] = c["review"].lower(), "no" if c["review"].lower() in ("no", "n", "false", "0") else "yes"
         if v not in ("", "yes", "y", "true", "1", "no", "n", "false", "0") or not re.fullmatch(  # blank: the default
-                r"(?:[A-Za-z0-9][\w.:/-]{0,63})?", c["model"]) or not re.fullmatch(r"[a-z]*", c["effort"]):
-            raise Stop("%s: review %r, model %r or effort %r is not plain; review is yes or no" % (s, v, c["model"], c["effort"]))
+                r"(?:[A-Za-z0-9][\w.:/-]{0,63})?", c["model"]) or not re.fullmatch(r"[a-z]*", c["effort"]) or re.search(ODD, c.get("sees", "")):
+            raise Stop("%s: review %r, model %r, effort %r or what it sees is not plain; review is yes or no" % (s, v, c["model"], c["effort"]))
         c["effort"] = c["effort"] or EFFORT[s]
+    t["gemini"]["sees"] = t["gemini"]["sees"] or SEES
     return t, never, path, digest(text)
 
 
@@ -202,7 +181,7 @@ def goes(pid):
             if len(some) > 1 or k == "calls a day" and not out[k].isdecimal():
                 raise Stop("the profile has %r more than once, or not as a number: one line, one command" % k)
         else:
-            out[k] = [y for x in some for y in (y.strip().strip("`'\"“”‘’") for y in re.split("[,;，、；]", x)) if y]
+            out[k] = [y for x in some for y in listed(x)]
     out["push to"], out["address"] = [x.strip() for x in (out["push to"] + ",").split(",")[:2]]  # its name here, and where it goes
     if ";" in out["checks"] and re.search(r"&&|\|\|", out["checks"]):  # after a ; bash forgets a failure inside an && list
         raise Stop("the profile's checks have both ; and && or ||: join them by one of these alone, or put them into a script")
@@ -355,9 +334,10 @@ def cmd_project(a):
     for s, c in t.items():
         print("%s: review %s · model %s · effort %s · duties: %s" % (SEATS[s], c["review"], c["model"] or "default",
               c["effort"] or "default", " ".join(c["duties"].split())[:200]))
-    files, rules = git(["ls-files", "-z"], top).split("\0")[:-1], goes(pid)
+    files, rules, sees = git(["ls-files", "-z"], top).split("\0")[:-1], goes(pid), t["gemini"]["sees"]
     rules["push to"] = ", ".join(x for x in (rules["push to"], rules.pop("address")) if x)
-    for k, v in {"never send (besides the defaults)": never, **rules}.items():
+    seen = {"gemini.sees" + " (by default)" * (sees == SEES): [x for x in listed(sees) if sees != SEES or any(excluded(p, [x]) for p in files)]}
+    for k, v in {"never send (besides the defaults)": never, **seen, **rules}.items():
         if isinstance(v, list) and k != "merge into":  # a line with a slip in it guards nothing, without a word
             v = ["%s (%s)" % (x, sum(p == x if k == "no secret in" else not barred([x], p) if k == "may send" else excluded(p, [x])
                                      for p in files) or "names no file today") for x in v]
@@ -418,7 +398,7 @@ def cmd_prepare(a):
             todo.append((st, om, nm, old, new, why, osha if st in "DMRT" else None, nsha if st != "D" else None))
     for o in [o for o in only if not any(within(p, [o]) for c in todo for p in c[3 if c[0] == "R" else 4:5])]:
         raise Stop("--only %r names no file that %s changes: give exact paths, a folder with a trailing /" % (o, commit[:12]))
-    texts = blobs(top, [x for c in todo if not c[5] for x in c[6:]], a.max_chars)
+    texts = blobs(top, [x for c in todo if not c[5] for x in c[6:]], a.max_chars or MOST)
     for st, om, nm, old, new, why, a_sha, b_sha in todo:
         (a_text, a_why), (b_text, b_why) = [texts[x] if x and not why else ("", "") for x in (a_sha, b_sha)]
         if why or a_why or b_why:
@@ -442,10 +422,12 @@ def cmd_prepare(a):
                    "can go along from there")
     branch = git(["rev-parse", "--abbrev-ref", "HEAD"], top).strip()
     asked = request(pid, branch) if into else ""
+    opens = into and not any(r.get("into") and r["branch"] == branch and os.path.isdir(os.path.join(x, "attempts")) and older(
+        top, r["commit"], commit) for x, r in runs_of(pid))  # the first vote on this work
     lines = git(["diff", "-U0", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", base, commit], top, raw=True)
     make_run("review", a, pid, source, top, t, pats, items, held, {"commit": commit, "base": base, "subject": subject,
-             "profile": seen, "rest": len(entries) - len(todo), "into": into, "request": asked, "branch": branch,
-             "vote": VOTE % (asked, into) if into else "", "tree": git(["rev-parse", commit + "^{tree}"], top).strip(),
+             "profile": seen, "rest": len(entries) - len(todo), "into": into, "request": asked, "branch": branch, "first": bool(opens),
+             "vote": words("vote.md").format(request=asked, into=into) if into else "", "tree": git(["rev-parse", commit + "^{tree}"], top).strip(),
              "change": digest(re.sub(rb"(?m)^(?:@@ |index |(?:dis)?similarity ).*\n", b"", lines))},  # the same change, wherever the branch stands
              "commit %s %r against %s%s" % (commit, subject, base[:12], ", for a vote on merging it into " + into if into else ""))
 
@@ -510,7 +492,7 @@ def cmd_ask(a):
     whys = {p: "excluded" if excluded(p, pats) else "unsafe file name" if unsafe(p) else "not a file at %s" % commit[:12]
             if p not in regular else "same content as an excluded file" if regular[p] in ex else barred(goes(pid)["may send"], p)
             for p in names}
-    texts = blobs(top, [regular[p] for p in names if not whys[p]], a.max_chars)
+    texts = blobs(top, [regular[p] for p in names if not whys[p]], a.max_chars or MOST)
     for p in names:
         (text, why), token = (None, whys[p]) if whys[p] else texts[regular[p]], secrets.token_hex(4).upper()
         if why:
@@ -550,7 +532,7 @@ def extras(a, pid, held, top, pats, web):
                 continue
             why = ("link" if p.is_symlink() else "not a file" if not p.is_file() else "unsafe file name" if unsafe(rel) else
                    "excluded" if excluded(rel, NEVER, ()) or any(excluded(p.relative_to(q).as_posix(), pats, ()) for q in at) else
-                   "too large" if p.stat().st_size > 4 * a.max_chars else "")
+                   "too large" if p.stat().st_size > 4 * (a.max_chars or MOST) else "")
             text, why = (None, why) if why else plain(p.read_bytes())
             if why and rel == "SKILL.md":
                 raise Stop("skill %r cannot be used without its SKILL.md (%s)" % (x, why))
@@ -564,42 +546,50 @@ def extras(a, pid, held, top, pats, web):
 
 
 def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # one send decision
-    asked, mcp = [s for s in SEATS if t[s]["review"] == "yes"], getattr(a, "mcp", [])
-    own = [x for x in a.skill if re.fullmatch(OWN, x)]
-    if not asked:
-        raise Stop("no member is asked: both have review set to no")
-    if (mcp or own) and "codex" not in asked:
-        raise Stop("an MCP server, or a skill without a folder, is for Codex, which is not asked")
+    mcp, own = getattr(a, "mcp", []), [x for x in a.skill if re.fullmatch(OWN, x)]
     for u in mcp:
         if not re.fullmatch(r"https://[\w.-]+(?::\d+)?(?:/[\w./~-]*)?", u, re.A):
             raise Stop("%r: name an MCP server by its https:// address, with no user, key or query in it" % u)
-    tokens, parts, hits, lines, may = {}, [], [], [], goes(pid)["may send"]
+    tokens, sent, hits, lines, may = {}, {}, [], {}, goes(pid)["may send"]
     for path, label, token, texts in items:
         found = [x for x in scan(fields["commit"], texts, a.allow) if path not in TAME or "(assigned secret," not in x]
         if may and found:  # then a hit holds back its file, and nothing else
             held.append([path, "possible credential: " + few(found)])
             continue
-        tokens[path], parts, hits = token, parts + texts, hits + found
-        lines.append("- `%s`%s" % (path, label))
+        tokens[path], sent[path], hits = token, texts, hits + found
+        lines[path] = "- `%s`%s" % (path, label)
     if not tokens and (kind == "review" or held) and not (held and fields.get("into")):  # a picture alone: a vote for Ethan to lift
         raise Stop("nothing to send from %s: %s" % (fields["commit"][:12], "every file was held back: " + ", ".join(
             "%r (%s)" % tuple(x) for x in held) if held else "it changes no file"))
-    (more, extra), listing = extras(a, pid, held, top, pats, kind == "research"), "\n".join(lines)
-    material = dict({k: x for k, x in parts if not k.startswith("change.diff, ")}, **more)
-    if kind == "review":
-        material["change.diff"] = "\n".join(x for k, x in parts if k.startswith("change.diff, "))
+    sees = {"gemini": [p for p in tokens if excluded(p, listed(t["gemini"]["sees"]))]} if kind == "review" else {}
+    t["gemini"]["review"] = "no" if sees.get("gemini") == [] else t["gemini"]["review"]  # nothing for it: `land` needs no yes from it
+    asked = [s for s in SEATS if t[s]["review"] == "yes"]
+    if not asked:
+        raise Stop("no member is asked: review is set to no, or this has neither a page nor a text, which is all that Gemini sees")
+    if (mcp or own) and "codex" not in asked:
+        raise Stop("an MCP server, or a skill without a folder, is for Codex, which is not asked")
+    more, extra = extras(a, pid, held, top, pats, kind == "research")
+
+    def pack(paths):  # what a member gets: these files, their sections of the diff, and what goes in beside them
+        texts = [x for p in paths for x in sent[p]]
+        diff = {"change.diff": "\n".join(x for k, x in texts if k.startswith("change.diff, "))} if kind == "review" else {}
+        return dict({k: x for k, x in texts if not k.startswith("change.diff, ")}, **more, **diff)
+    packs, material = {s: pack(sees.get(s, tokens)) for s in asked}, pack(tokens)
     if len({k.lower() for k in material}) < len(material):
         raise Stop("two files differ only in letter case, which macOS and Windows cannot keep apart: send one of them")
     notes = "- %d file(s) held back; Claude has the list.\n" % len(held) if held else ""
     if fields.get("rest"):  # --only: a member that does not know this reports the rest as missing
         notes += ('- %d more file(s) of this change. You have a part of it: call what you do not find "not in this part", '
                   'never "missing".\n' % fields["rest"])
+    rest = {s: "- %d more file(s) of this change, neither pages nor texts: %s. Others on the team read these. Call nothing missing that "
+               "belongs there, and rate a point that hangs on one of them medium at most.\n" % (len(tokens) - len(x), ", ".join(
+                   "`%s`" % p for p in tokens if p not in x)) for s, x in sees.items() if len(x) < len(tokens)}
     letters = fields.get("letters", {})
-    template = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "second.md" if letters else {
-        "review": "brief.md"}.get(kind, kind + ".md")))
+    template = words("second.md" if letters else "brief.md" if kind == "review" else kind + ".md")
     servers = ["- The MCP server `m%d` is %s. Use its tools where they help." % x for x in enumerate(mcp)]
     briefs = {s: template.format(seat=SEATS[s], duties=t[s]["duties"], tools=(SEARCH if kind == "research" else TOOLS)[s],
-                                 project=pid, notes=notes or "- none\n", files=listing or "- none", again=AGAIN[s], answers=", ".join(
+                                 project=pid, notes=notes + rest.get(s, "") or "- none\n", files="\n".join(
+                                     lines[p] for p in sees.get(s, tokens)) or "- none", again=AGAIN[s], answers=", ".join(
                                      "`answers/%s.md`" % k for k in letters), own=next(("Answer %s is yours" % k for k, x in
                                      letters.items() if x == s), "None of them is yours: write \"nothing\" in parts 2 to 4"), extra="".join(
                                      x + "\n" for x in extra + (servers if s == "codex" else [])), **fields) for s in asked}
@@ -607,26 +597,27 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
     if hits:
         raise Stop("possible credential, so nothing was sent: %s. If Ethan checks a hit and says it is safe, rerun "
                    "with --allow ID" % few(hits))
-    size = sum(map(len, material.values())) + max(map(len, briefs.values()))
-    if size > a.max_chars:
-        raise Stop("a member would receive %d characters, material and brief, over the limit of %d: send fewer files"
-                   % (size, a.max_chars))
+    size, most = max(sum(map(len, packs[s].values())) + len(briefs[s]) for s in asked), FIRST if fields.get("first") else MOST
+    if size > (a.max_chars or most):
+        raise Stop("a member would receive %d characters, material and brief, over the limit of %d: %s" % (
+            size, a.max_chars or most, "send fewer files" if most == MOST else "a first vote leaves room for the repairs, so cut the change "
+            "in two, each a whole of its own. What cannot be cut goes out at Ethan's word, with --max-chars %d" % MOST))
     rid = "%s-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), fields["commit"][:7], secrets.token_hex(2))
     d = os.path.join(HOME, "runs", pid, rid)
     os.makedirs(os.path.join(d, "material"))
-    for rel, text in material.items():
-        write(os.path.join(d, "material", *rel.split("/")), text)
-    for s, text in briefs.items():
-        write(os.path.join(d, "briefs", s + ".md"), text)
-    fp = fingerprint(os.path.join(d, "material"))
+    for name, some in dict({"material-" + s: x for s, x in packs.items() if x != material}, material=material, briefs={
+            s + ".md": x for s, x in briefs.items()}).items():
+        for rel, text in some.items():
+            write(os.path.join(d, name, *rel.split("/")), text)
+    fp = {s: fingerprint(box(d, s)) for s in asked}
     exceptions = ["--allow " + x for x in a.allow] + ["--removed-ok " + x for x in getattr(a, "removed_ok", [])] + [
-        "--max-chars %d" % a.max_chars] * (a.max_chars > 250000)
+        "--max-chars %d" % a.max_chars] * (a.max_chars > most)
     write(os.path.join(d, "run.json"), dict(
           fields, id=rid, kind=kind, project=pid, source=source, checkout=top, mcp=mcp, own=own,
-          tokens=tokens, held=held, fingerprint=fp, team=t, exceptions=exceptions,
+          tokens=tokens, sees=sees, held=held, fingerprint=fp, team=t, exceptions=exceptions,
           briefs={s: digest(x) for s, x in briefs.items()}, created=time.strftime("%Y-%m-%dT%H:%M:%S%z")))
     print("run %s · project %s (%s) · checkout %s\n%s" % (rid, pid, source, top, head))
-    print("send %d file(s), %d characters, fingerprint %s:\n%s" % (len(tokens), size, fp, listing or "- none"))
+    print("send %d file(s), %d characters, fingerprint %s:\n%s" % (len(tokens), size, fp[asked[0]], "\n".join(lines.values()) or "- none"))
     if more:
         print("beside them: " + ", ".join(more))
     if letters:
@@ -639,8 +630,8 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
     if kind == "research":
         print("web: %s" % " · ".join("%s %s" % (SEATS[s], WEB[s]) for s in asked))
     for s, c in t.items():
-        print("%s: %s · model %s · effort %s" % (SEATS[s], ("reviews" if kind == "review" else "answers")
-              if s in asked else "not asked", c["model"] or "default", c["effort"] or "default"))
+        print("%s: %s · model %s · effort %s" % (SEATS[s], "not asked" + none_of(sees, s) if s not in asked else "answers" if kind != "review"
+              else "reviews%s" % (" %d of these: %s" % (len(sees[s]), ", ".join(sees[s])) if s in rest else ""), c["model"] or "default", c["effort"] or "default"))
     print("recipients: %s%s" % (", ".join(["%s (%s)" % (VENDORS[s], SEATS[s]) for s in asked] +
                                           ["%s (MCP server, Codex)" % u.split("/")[2] for u in mcp]),
                                 "; exceptions: " + ", ".join(exceptions) if exceptions else ""))
@@ -648,6 +639,11 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
           "the profile's 'may send' covers this scope: trio.py run %s (the flow stands in work.md beside this helper: read it again "
           "if it is no longer in view)" if may and not (a.skill or mcp or exceptions) else "if Ethan named this scope, repeat it in "
           "one short line, then trio.py run %s; if not, end the turn with the whole scope and a question") % rid))
+
+
+box = lambda d, s: next(x for x in (os.path.join(d, "material-" + s), os.path.join(d, "material")) if os.path.isdir(x))  # noqa: E731 · its own part, or all
+none_of = lambda sees, s: ": neither a page nor a text in it" * (sees.get(s) == [])  # noqa: E731
+runs_of = lambda pid: [(x, load(os.path.join(x, "run.json"), {})) for x in glob.glob(os.path.join(HOME, "runs", glob.escape(pid), "*"))]  # noqa: E731
 
 
 def rundir(rid):
@@ -740,10 +736,10 @@ def attempt(d, r, s, limit):
     rec, start, folder = {"seat": s, "model": c["model"], "effort": c["effort"], "limit": limit}, time.time(), None
     try:
         folder = tempfile.mkdtemp(prefix="trio-%s-" % s, dir=TEMP[s])
-        shutil.copytree(os.path.join(d, "material"), folder, dirs_exist_ok=True)
+        shutil.copytree(box(d, s), folder, dirs_exist_ok=True)
         shutil.copyfile(os.path.join(d, "briefs", s + ".md"), os.path.join(folder, "brief.md"))
         with open(os.path.join(folder, "brief.md"), "rb") as f:
-            same = digest(f.read()) == r["briefs"][s] and fingerprint(folder, skip=("brief.md",)) == r["fingerprint"]
+            same = digest(f.read()) == r["briefs"][s] and fingerprint(folder, skip=("brief.md",)) == r["fingerprint"][s]
         if not same:
             raise Stop("its brief or material changed after prepare, so it was sent nothing: prepare again")
         rec["argv"] = command(s, c, folder, limit, r["kind"], r.get("mcp", ()))
@@ -769,8 +765,7 @@ def interrupted(n, _):
 def judged(d, r):
     """The other runs on this branch that somebody was asked in. Claude has written down what became of each answer, or nothing goes on."""
     ids = []
-    for x in glob.glob(os.path.join(HOME, "runs", glob.escape(r["project"]), "*")):
-        old = load(os.path.join(x, "run.json"), {})
+    for x, old in runs_of(r["project"]):
         if old.get("branch") == r["branch"] and x != d and os.path.isdir(os.path.join(x, "attempts")):
             ids.append(old["id"])
             if not read(os.path.join(x, "verdicts.md")).strip():
@@ -803,7 +798,8 @@ def cmd_run(a):
         raise Stop("run %s was started before; a run is used once, so prepare again" % r["id"])
     log(r["project"], "%s %s %r to %s: %s; %s" % (
         "vote" if r.get("into") else r["kind"], "..".join(x[:7] for x in (r.get("base"), r["commit"]) if x), (r.get("subject") or
-        r["question"])[:120], " and ".join(SEATS[s] for s in seats), ", ".join([*r["tokens"], *r["exceptions"]]) or "no file", d))
+        r["question"])[:120], " and ".join(SEATS[s] + "".join(" (%d of them)" % len(x) for x in [r["sees"].get(s, r["tokens"])] if len(x) < len(r["tokens"])) for s in seats),
+        ", ".join([*r["tokens"], *r["exceptions"]]) or "no file", d))
     threads = [threading.Thread(target=attempt, args=(d, r, s, a.timeout), daemon=True) for s in seats]
     for n in [getattr(signal, x) for x in ("SIGTERM", "SIGHUP") if hasattr(signal, x)]:  # Windows has no hang-up
         signal.signal(n, signal.getsignal(n) or interrupted)  # nohup stays nohup
@@ -889,13 +885,14 @@ def judge(d, r, s):
     if not (last and "ASSIGNMENT" in heads and "COVERAGE" in heads and
             heads["ASSIGNMENT"].start() < heads["COVERAGE"].start() < last.start()):
         return none, "no answer outline" if text.strip() else "empty answer", info
-    seen = covered(text[heads["COVERAGE"].end():last.start()], r["tokens"])
-    if r["tokens"] and not seen:
+    toks = {p: x for p, x in r["tokens"].items() if p in r.get("sees", {}).get(s, r["tokens"])}
+    seen = covered(text[heads["COVERAGE"].end():last.start()], toks)
+    if toks and not seen:
         return none, "read none of the files", info
     if not any(map(str.isalpha, text[last.end():])):  # a letter, in any script; digits, numerals and marks alone are empty
         return none, "%s with nothing in it" % last.group(1), info
-    if len(seen) < len(r["tokens"]):
-        return "partial", "covered %d of %d files" % (len(seen), len(r["tokens"])), info
+    if len(seen) < len(toks):
+        return "partial", "covered %d of %d files" % (len(seen), len(toks)), info
     return "complete", "no findings" if last.group(1) == "NO FINDINGS" else "", info
 
 
@@ -912,7 +909,7 @@ def cmd_status(a):
     seats, head, lines, done = [s for s in SEATS if r["team"][s]["review"] == "yes"], ["Claude done"], [], 0
     for s in SEATS:
         if s not in seats:
-            head.append("%s not asked" % SEATS[s])
+            head.append("%s not asked%s" % (SEATS[s], none_of(r.get("sees", {}), s)))
             continue
         state, why, info = judge(d, r, s)
         why = ", ".join(x for x in (why, "cleanup unconfirmed" if "unconfirmed" in info else "") if x)
@@ -1045,10 +1042,10 @@ def cmd_land(a):
     says = lambda x, r, s: lets(x, s) if s == "claude" or judge(x, r, s)[0] == "complete" else ""  # noqa: E731 · a part says nothing
     if scan(tip, [("the message", a.message)], ()):  # it goes to the remote, and nobody has seen it
         raise Stop("what looks like a key stands in the message of the commit: take it out")
-    full = lambda x, r: all(judge(x, r, s)[0] == "complete" for s in SEATS)  # noqa: E731
+    asks = lambda r: [s for s in SEATS if r.get("sees", {}).get(s) != []]  # noqa: E731 · Gemini not where there is no page and no text
+    full = lambda x, r: all(judge(x, r, s)[0] == "complete" for s in asks(r))  # noqa: E731
     firm = lambda x, r, s: judge(x, r, s)[0] == "complete" and (lets(x, s) == "no" or {"", "high"} & rated(x, s)[0] or missing(x, s) == "something")
-    runs = [(x, load(os.path.join(x, "run.json"), {})) for x in glob.glob(os.path.join(HOME, "runs", glob.escape(pid), "*"))]
-    before = []  # the earlier votes on the same request, or of the same branch: who said no, who did not let it in, was it whole, where
+    runs, before = runs_of(pid), []  # the earlier votes on the same request, or of the same branch: who said no, who did not let it in, was it whole, where
     for x, r in runs:
         if x != d and r.get("request") and (r["request"] == one["request"] or r["branch"] == one["branch"]):
             whole = full(x, r)  # else Claude's no may only mean that a member was out
@@ -1079,11 +1076,12 @@ def cmd_land(a):
     no |= {why + few5(x, len(x)) for why, x in (("for Ethan first: ", first), ("not shown to them: ", lack)) if x}
     no |= {"for Ethan first, as it went out with " + x for v in (one, vote) for x in v["exceptions"]}
     # Asking on until a yes comes is no check: a member that has said no to exactly this is held to that, and to its points there.
-    spot = {s: max([(r["id"], x, r) for r, *_, x in before if firm(x, r, s) and lets(place, s) == "yes" and [r["request"], r["change"]] == [
-        vote["request"], vote["change"]]] or [("", place, vote)], key=lambda x: x[0])[1:] for s in SEATS}
-    against = {s: ALL[s] + " has said no to exactly this before" if says(d, one, s) == "yes" else ("a no from " if says(
+    need = [*asks(vote), "claude"]  # whose yes it takes
+    spot = {s: max([(r["id"], x, r) for r, *_, x in before if firm(x, r, s) and (s not in need or lets(place, s) == "yes") and [r["request"], r[
+        "change"]] == [vote["request"], vote["change"]]] or [("", place, vote)], key=lambda x: x[0])[1:] for s in SEATS}
+    against = {s: ALL[s] + " has said no to exactly this before" if s not in need or says(d, one, s) == "yes" else ("a no from " if says(
         d, one, s) == "no" else "no yes from ") + ALL[s] + (", high in the look: " + ", ".join(look[2][s]) if look and look[2].get(s) else "")
-               for s in ALL if says(d, one, s) != "yes" or s in SEATS and spot[s][0] != place}
+               for s in ALL if s in need and says(d, one, s) != "yes" or s in SEATS and spot[s][0] != place}
     no |= set(against.values())
     fair = lambda s, x, r: judge(x, r, s)[0] == "complete" and missing(x, s) == "nothing" and missing(place, "claude") != "something" and (
         lets(x, s) == "yes" or set() < rated(x, s)[0] <= {"medium", "low", *["high"] * final})  # noqa: E731
@@ -1121,7 +1119,7 @@ def cmd_land(a):
             re.search(r"(?i)(?<![a-z])(tests?|specs?)(?![a-z])", y) or re.search(r"[a-z]Tests?\.|\bTest[A-Z]", y))]
         due = {"%s %s" % (SEATS[s], n): tests(since(vote["commit"])) if n in high else files for n in points}
         due.update({"Look, %s %s" % (SEATS[s], n): tests(unseen) for n in (look[2][s] if look else ())})
-        due.update({"Claude 1": tests(since(vote["commit"]))} if place != d and all(lets(place, x) == "yes" for x in SEATS) else {})
+        due.update({"Claude 1": tests(since(vote["commit"]))} if place != d and all(lets(place, x) == "yes" for x in need[:-1]) else {})
         said = {k: [x.strip() for x in read(proof).splitlines() if re.match(r"(?i)\W*%s\b\W+\w" % r"\W{0,3}".join(k.split()), x)
                     and named(x, beside + ys)] for k, ys in due.items()}
         if [x for x in said if not said[x]]:
@@ -1172,9 +1170,10 @@ def cmd_land(a):
             ". Two votes have ended without agreement: " + ("there is no third, Claude finishes it" if finish else "what was missing "
             "is built, and all three vote once more; what else Claude cannot finish is Ethan's: one message"))
         raise Stop("not agreed, so nothing is merged. %s: %s%s" % (line, "; ".join(sorted(no | bad)), hint))
+    yes = "all three said yes" if len(need) > 2 else "Codex and Claude said yes, Gemini was not asked" + none_of(vote["sees"], "gemini")
     deliver(pid, top, into, new, base, far, rules, "%s as %s, %s (%s); undo: git revert %s%s%s" % (
         line, new[:12], " and ".join(["at Ethan's word"] * bool(a.ethan) + ["Claude settled " + few5(settled)] * bool(settled)) or
-        "all three said yes", one["id"] + (", after the vote %s and the look %s" % (vote["id"], look[0] if look else "that Ethan let go")
+        yes, one["id"] + (", after the vote %s and the look %s" % (vote["id"], look[0] if look else "that Ethan let go")
                                            if vote is not one else ""), new[:12],
         "; changed since both last looked, and seen by Claude alone: " + few5(unseen, len(unseen)) if unseen else "",
         "; before it a no from " + ", ".join(noes) if noes else ""))
@@ -1189,7 +1188,7 @@ def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--set", action="append", help="one-run setting: codex.model=NAME, gemini.duties=TEXT and so on")
     common.add_argument("--allow", action="append", default=[], metavar="ID", help="send despite this scan hit")
-    common.add_argument("--max-chars", type=int, default=250000)
+    common.add_argument("--max-chars", type=int, default=0)
     common.add_argument("--facts", action="store_true", help="add this project's facts.md in ~/.trio: what Claude checked")
     common.add_argument("--skill", action="append", default=[], help="a skill folder to copy in, or one of Codex's own by name")
     sub.add_parser("project")
