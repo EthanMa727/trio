@@ -427,18 +427,18 @@ def cmd_prepare(a):
     lines = git(["diff", "-U0", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", base, commit], top, raw=True)
     make_run("review", a, pid, source, top, t, pats, items, held, {"commit": commit, "base": base, "subject": subject,
              "profile": seen, "rest": len(entries) - len(todo), "into": into, "request": asked, "branch": branch, "first": bool(opens),
-             "vote": words("vote.md").format(request=asked, into=into) if into else "", "tree": git(["rev-parse", commit + "^{tree}"], top).strip(),
+             "vote": words("vote.md").format(request=request(pid, branch, True), into=into) if into else "", "tree": git(["rev-parse", commit + "^{tree}"], top).strip(),
              "change": digest(re.sub(rb"(?m)^(?:@@ |index |(?:dis)?similarity ).*\n", b"", lines))},  # the same change, wherever the branch stands
              "commit %s %r against %s%s" % (commit, subject, base[:12], ", for a vote on merging it into " + into if into else ""))
 
 
-def request(pid, branch):
-    """What Ethan asked for with this branch of work, word for word, for the vote."""
+def request(pid, branch, shown=False):
+    """What Ethan asked for with this branch of work, word for word. To compare it, without the blank lines: one more says nothing new."""
     path = os.path.join(HOME, "projects", pid, "requests", branch + ".md")
-    if not read(path).strip():
-        raise Stop("write %s first: what Ethan asked for with this branch, word for word, and nothing of yours. Both judge the "
-                   "change by it" % path)
-    return re.sub("(?m)^", "> ", read(path).strip())
+    lines = [x.rstrip() for x in read(path).strip().splitlines() if shown or x.strip()]
+    if not lines:
+        raise Stop("write %s first: what Ethan asked for with this branch, word for word, nothing of yours. The change is judged by it" % path)
+    return "\n".join("> " + x for x in lines)
 
 
 def answers(rid, pid):

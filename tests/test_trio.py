@@ -1833,6 +1833,8 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         no()
         self.assertIn("what was missing is built and voted on once more", land(last).stderr)
         write(os.path.join(seen, "verdicts.md"), was)
+        write(request, "\n" + words.replace("\n", "  \n\n") + "\n")  # blank lines and spaces at an end are no other words
+        self.assertEqual(land(self.unasked(b, copy)).stderr.count("which Claude may settle"), 2)
         # nor when Ethan's words or the settings are others than in the last vote, though this run was prepared with them
         write(request, words + "\nAnd b, too.\n")
         rid = self.unasked(b, copy)
