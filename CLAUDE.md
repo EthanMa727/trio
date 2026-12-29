@@ -64,10 +64,10 @@ They come from Ethan's decisions and hold until he changes them.
 
 The trusted interpreter, by absolute path: `/opt/homebrew/opt/python@3.11/bin/python3.11 -I -B`. The helper itself must also run on Python 3.9, macOS's `/usr/bin/python3`.
 
-Offline checks, 28 of them, on both Pythons at once, twelve at a time (12 cores) and the longest first: about 120 s. Each line must end in `OK`, 56 of them:
+Offline checks, 28 of them, on both Pythons at once, twelve at a time (12 cores) and the longest first: about 130 s. Each line must end in `OK`, 56 of them:
 
 ```bash
-cd ~/trio && for n in 13 19 21 20 16 26 28 24 17 25 27 15 22 10 4 5 9 18 11 12 6 1 14 7 3 2 8 23; do for p in /usr/bin/python3 /opt/homebrew/opt/python@3.11/bin/python3.11; do echo $p $n; done; done | xargs -P 12 -L1 sh -c '"$0" -I -B -m unittest discover -s tests -q -k test_$1_ 2>&1 | tail -1 | sed "s|^|$0 $1 |"'
+cd ~/trio && for n in 13 19 21 20 28 16 26 27 24 17 25 15 22 10 4 5 9 18 11 12 6 1 14 7 3 2 8 23; do for p in /usr/bin/python3 /opt/homebrew/opt/python@3.11/bin/python3.11; do echo $p $n; done; done | xargs -P 12 -L1 sh -c '"$0" -I -B -m unittest discover -s tests -q -k test_$1_ 2>&1 | tail -1 | sed "s|^|$0 $1 |"'
 ```
 
 - While working, run the one check that the change touches. Run all of them before an install.

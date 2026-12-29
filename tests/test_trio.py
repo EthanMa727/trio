@@ -473,9 +473,9 @@ class Checks(unittest.TestCase):
             for seat in ("codex", "gemini"):
                 self.assertEqual((judge(both + body + end % (missing, last), seat)[0], m.lets(d, seat) if want[0] == "complete" else ""), want, body)
         self.assertEqual(judge(both + "FINDINGS: [high] a.py:1: loss.\n" + end % ("nothing", "no"))[0], "complete")
-        self.assertEqual(m.rated(d, "codex"), ({"", "high", "?"}, [], ["0"]))  # high, and under no number: it is not lost
+        self.assertEqual(m.rated(d, "codex"), ({"", "high", "?"}, [], ["0"], []))  # high, and under no number: it is not lost
         judge(both + "FINDINGS:\n1. [high] a.py:1: loss.\n- [high] b.py:1: leak.\n" + end % ("nothing", "no"))
-        self.assertEqual(m.rated(d, "codex"), ({"high", "?"}, ["1"], ["1", "0"]))  # nor beside one that has a number
+        self.assertEqual(m.rated(d, "codex"), ({"high", "?"}, ["1"], ["1", "0"], []))  # nor beside one that has a number
         start = time.time()
         self.assertEqual(judge(both + "NO FINDINGS: read.\n" + "\n" * 20000 + "- " * 20000 + "\n" + end % ("nothing", "yes"))[0], "complete")
         self.assertLess(time.time() - start, 2)
@@ -1080,6 +1080,7 @@ class Checks(unittest.TestCase):
                     {"merge_into": "main"}, {"merge_into": "main", "checks": "true", "push_to": "origin"},  # to which address?
                     {"merge_into": "main", "checks": "true; false && true"},  # bash would forget that failure
                     {"may_send": "../"}, {"may_send": "app/, .."}, {"may_send": "..."}, {"may_send": "/../"}, {"may_send": "app/../"},  # not "/"
+                    {"may_send": '"../"'}, {"may_send": "app/, '..'"}, {"may_send": "`/../`"}, {"never_send": "“../private/”"},  # nor in quotes
                     {"ask_first": "../app/"}, {"never_send": "../private/"}, {"never_send": "*.lock, a/../b/"}, {"gemini.sees": "../docs/"},
                     {"ask_first": "app/\u200b"}):  # a mark that nobody sees
             say(**bad)
@@ -1145,6 +1146,13 @@ class Checks(unittest.TestCase):
                 time.sleep(1)
                 self.assertEqual((late.poll(), os.path.exists(os.path.join(b.run_dir(rid), "attempts"))), (None, False))
             self.assertEqual(late.wait(30), 0)
+            with open(os.path.join(b.trio_home, "runs", ".gate"), "a") as gate:  # nor does it start by settings that have changed meanwhile
+                fcntl.flock(gate, fcntl.LOCK_EX)
+                late = subprocess.Popen([sys.executable, "-I", b.helper, "run", b.prepare(r)[0]], cwd=r, env=b.env(), stderr=subprocess.DEVNULL)
+                time.sleep(1)
+                say(calls_a_day="5")
+            self.assertEqual(late.wait(30), 3)
+            say(calls_a_day="4")
         old = os.path.join(os.path.dirname(b.run_dir(rid)), "20200101-000000-aaaaaaa-0000")
         os.rename(b.run_dir(rid), old)
         no("Codex has had 4 calls in 24 hours", "run", b.prepare(r)[0])
@@ -1549,15 +1557,15 @@ import sys
 if sys.argv[1] == "{broken}":
     sys.exit("not logged in")
 print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-neon-low\\tNeon\\n{more_agy}claude-x-low\\tX",
-       "usage": "Gemini Models\\tWeekly Limit Remaining\\t{left_agy}\\t2026-12-31T06:23:09Z\\nClaude and GPT models\\tWeekly Limit Remaining\\t99%\\t"}}[
+       "usage": "Gemini Models\\tWeekly Limit Remaining\\t{left_agy}\\t{ends_agy}\\nClaude and GPT models\\tWeekly Limit Remaining\\t99%\\t"}}[
            sys.argv[1]])
 """
 
-        def look(broken="", limit="20", more_agy="", left_agy="77%", **kw):
+        def look(broken="", limit="20", more_agy="", left_agy="77%", ends_agy="2026-12-31T06:23:09Z", **kw):
             for seat, text in (("codex", codex.format(**dict({"python": sys.executable, "version": "9.9.1", "paid": False, "wait": 0, "used": 70,
                                                               "resets": "time.time() + 60", "more": None, "models": ["gpt-9", "gpt-8"],
                                                               "default": "gpt-9", "efforts": ["low", "high"]}, **kw))),
-                               ("gemini", agy.format(python=sys.executable, broken=broken, more_agy=more_agy, left_agy=left_agy))):
+                               ("gemini", agy.format(python=sys.executable, broken=broken, more_agy=more_agy, left_agy=left_agy, ends_agy=ends_agy))):
                 write(os.path.join(b.root, "fake-" + seat), text)
             p = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(TRIO), "quota.py"), limit], env=b.env(),
                                capture_output=True, text=True, timeout=60)
@@ -1613,7 +1621,8 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
             write(os.path.join(b.trio_home, "projects", "clock", "team.md"), line + "\n")
             m = module(b.trio_home)
             self.assertEqual((m.goes("clock")["without"][0], m.team("clock")[0]["codex"]["review"]), ("codex", "no"), line)
-        self.assertRegex(look(left_agy="0.4%", **same), r"(?m)^without: gemini, \d{4}-\d\d-\d\dT\d\d:\d\d$")
+        line = re.search(r"(?m)^without: gemini, .*$", look(left_agy="0.4%", ends_agy=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(end)), **same))[0]
+        self.assertEqual(line, "without: gemini, " + time.strftime("%Y-%m-%dT%H:%M", time.localtime(end + 60)))
         # a part of the list is no change; no time, more than all, and names that are none are not taken for what they are not
         out = look(version="9.9.2", models=["gpt-9.1", "\\x1b[2J sk-1 2"], more="'next'", used=105, resets=None)
         self.assertIn("five hours: 0 % left, resets at an unknown time", out)
@@ -1765,9 +1774,9 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
     HARD = {"codex": "MERGE: no", "found": "FINDINGS:\n1. [high] app/a.py:1: wrong.\n2. [medium] a: slow.\n3. [low] a: a word."}
     GOOD = "Codex 1: repaired, with app/test_a.py\nCodex 2: app/b.py:1\n"
 
-    def twice(self, b, name):
+    def twice(self, b, name, **kw):
         """Two votes on one piece of work, the second a step further, and in each a no with a high point."""
-        shop = self.shop(b, name)
+        shop = self.shop(b, name, **kw)
         for n in range(2):
             b.commit(shop[2], {"app/a.py": "a = 2  # %d\n" % n, "app/test_b.py": "assert b\n"})
             rid = b.vote(shop[2], **self.HARD)
@@ -2206,6 +2215,12 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
                     ("codex, " + soon[2], "gemini, " + soon[2])):
             put(*bad)
             self.refused(b.trio(copy, "prepare", "main..HEAD"), "one member, and a time at most 24 hours from now")
+        put("codex", soon[2])  # nor do two halves make one
+        self.refused(b.trio(copy, "prepare", "main..HEAD"), "one member, and a time at most 24 hours from now")
+        put("codex, " + soon[-1])
+        ready = b.prepare(copy, "main..HEAD")[0]
+        put("codex, %s\u2028never send: app/" % soon[-1])  # two lines, though not for every reader of lines
+        self.refused(b.trio(copy, "run", ready), "changed after this was prepared")
         put("codex, " + soon[-1])  # one that is over changes nothing
         self.assertIn("without: nothing\n", b.trio(own, "project").stdout)
         self.assertIn("recipients: OpenAI (Codex)\n", b.prepare(copy, "main..HEAD")[1])
@@ -2249,11 +2264,12 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         b.git(copy, "reset", "-q", "--hard", "main")
         b.commit(copy, {"app/a.py": "a = 4\n"})
         write(profile, was)
-        b.vote(copy, **self.HARD)
+        hard = b.vote(copy, **self.HARD)
         time.sleep(1.1)  # votes are told apart by their IDs, which know seconds
         put("codex, " + soon[2])
         rid = b.vote(copy)
         stays("not Claude's to settle", rid, "--claude", stays("Codex has said no to exactly this before", rid)[0])
+        shutil.rmtree(b.run_dir(hard))  # else it stands for the rest of this work (test_28)
         # after two votes Claude finishes it, with a look by the one that is there; what is only settled is marked, too
         b.git(copy, "reset", "-q", "--hard", "main")
         time.sleep(1.1)
@@ -2294,7 +2310,8 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertNotIn("still to read", b.prepare(copy, "HEAD")[1])  # a plain review, such as that very reading, says nothing of it
         # a note takes off what it names, and nothing else
         for note, left in (("Codex has read nothing of this yet", [first, b.tip(own)]), ("Gemini has read %s" % first[:12], [first, b.tip(own)]),
-                           ("Codex has read %s, in pieces" % first[:12], [b.tip(own)]), ("Codex has read %s" % b.tip(own)[:12], [])):
+                           ("Codex has read %s, but has yet to read %s" % (first[:12], b.tip(own)[:12]), [b.tip(own)]),
+                           ("Codex has read %s, in pieces" % b.tip(own)[:12], [])):
             self.assertEqual(b.trio(own, "note", note).returncode, 0)
             out = b.prepare(copy, "main..HEAD")[1]
             self.assertEqual("Codex has still to read what went in without it: %s (work.md, § 6)\n" % ", ".join(x[:12] for x in left) in out, bool(left), out)
@@ -2333,7 +2350,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         proof = lambda rid, text: write(os.path.join(b.run_dir(rid), "evidence.md"), text)  # noqa: E731
         first = lambda copy: b.vote(copy, **self.HARD)  # noqa: E731
         # it cannot say that its high point is repaired. A new version with a comment more, other words of Ethan's, an answer to a part: a line is due
-        for name in ("comment", "words", "part"):
+        for name in ("comment", "words", "anew", "part"):
             own, far, copy, pid, log, land, stays = self.shop(b, name)
             b.commit(copy, {"app/c.py": "c = 1\n"})
             was = b.vote(copy, **dict(self.HARD, cover=False)) if name == "part" else first(copy)
@@ -2341,6 +2358,11 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
             out(pid)
             if name == "comment":
                 b.commit(copy, {"app/a.py": "a = 2  # a comment\n"})
+            if name == "anew":  # what it was about is no step of this branch any more
+                b.git(copy, "reset", "-q", "--hard", "main")
+                b.commit(copy, {"app/a.py": "a = 2  # a comment\n"})
+                b.git(copy, "reflog", "expire", "--expire=now", "--all")
+                b.git(copy, "gc", "-q", "--prune=now")  # and Git has cleared it away, so that no test can be new since then
             if name == "words":
                 write(os.path.join(b.trio_home, "projects", pid, "requests", "trio", "fix.md"), "Make a 2.\n\nAdded: b stays 1.\n")
             rid = b.vote(copy)
@@ -2351,6 +2373,10 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
             stays("Not there: Codex 1", rid, "--claude", i)
             proof(rid, "Codex 1: repaired: app/a.py\nCodex 2: app/a.py\n")
             stays("Not there: Codex 1", rid, "--claude", i)  # a test that is new since, or what Claude has tried
+            if name == "anew":
+                write(os.path.join(b.run_dir(rid), "evidence-1.txt"), "$ true\n")
+                proof(rid, "Codex 1: repaired: evidence-1.txt\nCodex 2: app/a.py\n")
+                self.assertEqual(land(rid, "--claude", i).returncode, 0)
         b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
         time.sleep(1.1)
         rid = b.vote(copy)
@@ -2358,6 +2384,28 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         p = land(rid, "--claude", stays("Codex is out, and held to what it said in " + was, rid)[0])
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("; Codex has still to read this", p.stdout)
+        # what it missed, and what has no rating or no number, is asked for, too, beside points that have both, in the last answer and in an older one
+        slow = "FINDINGS:\n1. [medium] app/a.py:1: slow."
+        for n, (found, gone, want) in enumerate(((slow, "the change", "0"), (slow + "\n2. app/a.py:1: it loses all.", "nothing", "2"), (
+                slow + "\n- [high] app/a.py:1: loss.", "nothing", "0"), (slow.replace("medium", "high"), "the change", "0"), (
+                slow.replace("[medium] ", "") + "\n2. app/a.py:1: it loses all.", "nothing", "2"))):
+            own, far, copy, pid, log, land, stays = self.shop(b, "beside-%d" % n)
+            runs = []
+            for x in range(2):
+                b.commit(copy, {"app/a.py": "a = 2  # %d\n" % x})
+                runs.append(b.vote(copy, codex="MERGE: no", found=found, gone=gone))
+                time.sleep(1.1)
+            out(pid)
+            b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
+            rid = b.vote(copy)
+            i, = stays("Codex is out, and held to what it said in %s, beside what it said in %s" % (runs[1], runs[0]), rid)
+            lines = ["Codex 1: app/test_a.py", "Codex %s: app/test_a.py" % want] + ["Codex %s in %s: app/test_a.py" % (x, runs[0][-4:]) for x in ("1", want)]
+            for x in (lines[1], lines[3]):  # and any file will not do, as for a medium one
+                proof(rid, "\n".join(y.replace("test_a", "a") if y == x else y for y in lines))
+                stays("Not there: %s\n" % x.split(":")[0], rid, "--claude", i)
+            proof(rid, "\n".join(lines))
+            p = land(rid, "--claude", i)
+            self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         # what it rated high in a look is not gone because the others vote on the same commit; and a look by the one that is there counts
         rid, own, far, copy, pid, log, land, stays = self.twice(b, "look")
         b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n", "docs/use.md": "It is 2.\n"})
@@ -2369,6 +2417,9 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         i, = stays("Codex is out, and held to what it said in %s, beside what it said in %s" % (look, rid), again)
         proof(again, "Codex 1: app/test_a.py\nCodex 1 in %s: app/test_a.py\n" % rid[-4:])
         stays("Not there: Codex 1, Codex 1 in ", again, "--claude", i)  # that test is new since the votes, and not since the look
+        write(os.path.join(b.run_dir(again), "evidence-1.txt"), "$ true\n")
+        proof(again, "".join("Codex 1 in %s is repaired: evidence-1.txt\n" % x[-4:] for x in os.listdir(os.path.dirname(b.run_dir(rid))) if x not in (look, again)))
+        stays("Not there: Codex 1\n", again, "--claude", i)  # one line, one point
         shutil.rmtree(b.run_dir(again))
         shutil.rmtree(b.run_dir(look))
         self.assertEqual(b.run(self.look(b, copy, rid))["team"]["codex"]["review"], "no")
@@ -2379,7 +2430,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("; Codex has still to read this", p.stdout)
         # a look or a vote that one was out of is no whole one when it is back; nor do two votes make a second for who sees it for the first time
-        rid, own, far, copy, pid, log, land, stays = self.twice(b, "back")
+        rid, own, far, copy, pid, log, land, stays = self.twice(b, "back", **{"gemini.sees": "*"})  # so that who was out is all that differs
         b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
         out(pid)
         self.look(b, copy, rid)

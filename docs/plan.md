@@ -164,7 +164,7 @@ Times are Claude's own work, estimated from the last repair round (about one and
 - **The three that count.** Where the same change was asked again because a member was out, a high point or a missing wish of the first answer was gone once the second said less, in a vote and in the look: wrong code went in. An answer with nothing in it, and points without a number, passed for a yes. A profile with a BOM, an odd line end or a full-width space lost its `ask first`, and `may send: ../` meant the whole project.
 - **None of it has happened.** In 95 real reviews and votes nobody was ever asked twice about the same change, no answer was empty, and the four profiles read alike in both versions.
 - **Looked at once:** Codex at the programs, 8 points, seven of them true and repaired, one that cannot happen on this Mac; Gemini at the texts, 9 points, all true, all repaired. The one that counted most, seen by Claude, too: `..` under `never send` would have let a folder out. Only Claude and the tests have seen the repairs.
-- **Tried with the real members** on a made-up till, in part: Gemini's answers were read as they were meant, and nothing went in without Codex. Codex's five hours had been used up by other work that afternoon (back at 21:15), so the same change asked twice has been tried with stand-ins alone. Both clients are called word for word as before (compared for a review, a question and research).
+- **Tried with the real members** on a made-up till. In the afternoon Codex was out; in the evening, at 21:18, the rest: its no with a high point stood when exactly the same was asked again, and once repaired the change went in with three yeses. Both clients are called word for word as before (compared for a review, a question and research).
 - `trio.py` stays at 1,100 lines: what the clients are told at their start moved, word for word, into `skill/seats.json`.
 
 **Result of S9** (Tue 29 Dec 2026, 18:07 to 18:32). The setting `without` in `trio.py`, the line for it from `quota.py`, and the rules in `skill/work.md` § 6.
@@ -172,7 +172,9 @@ Times are Claude's own work, estimated from the last repair round (about one and
 - **The worst:** what Codex had rated high before it ran out was forgotten once the others voted, and the attacker got four such changes in. Now `land` holds a change to each of these points. Next: the one that stood in had only its own duties; and the mode outlasted its time.
 - **Afterwards** all eight scripts were run again on the repaired version, and nothing went in that should not. Only Claude and the tests have seen the repairs.
 - **Tried with the real Gemini** on a made-up till: it found a fault in the program and held it up; repaired, the change went in with its mark, and `prepare` named it for Codex.
-- **Still to come:** Codex reads S9, and what S8.1 changed after its look, once it is back; and a real project.
+- **Read by Codex** once it was back (21:18 to 21:24, two calls): 21 points, on S9 and on what S8.1 had changed after its look. Two are none by the rules; the others are true, and all but two small ones are repaired, each repair in the program with a test that fails without it. Claude's own passes, written before, had three of them and three more.
+- **The worst of these:** after a rebase, which the rules ask for between two milestones, the absent one's high points were forgotten; what it had called missing was asked for nowhere if it had numbered points as well; one line of evidence could stand for two points; and `may send: "../"`, in quotes, opened the whole project (S8.1). No project of Ethan's has met any of it. Only Claude and the tests have seen these repairs.
+- **Still to come:** a real project.
 
 **Taken over from others** (R9). Ideas so far, no text or code. The earlier comparison is in `.audit/archive/3-new-plan/market-2026-12-25.md`.
 

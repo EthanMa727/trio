@@ -44,7 +44,7 @@ NIL = r"\W*(?:nothing(?: is missing| that was asked for| of what was asked for)?
 OWN = r"[A-Za-z0-9][\w-]{0,63}"  # a skill without a folder: one of Codex's own, which it finds by this name
 # Patterns that would not be read as meant
 ODD = r"(?:^|[,;，、；])[\s`'\"“”‘’]*[!！-]|[#{}\\【】「」·＊／．。？]|\[\^|\[\[:|\[[^]]*[,;，、；/]|[^\s,;，、；]\s+[^\s,;，、；]"
-UP = r"(?:^|[\s,;，、；/])\.\.+(?:$|[\s,;，、；/])"  # a path that leads out of the project
+UP = r"(?:^|[\s/])\.\.+(?:$|[\s/])"  # in a path, less its quotes: it leads out of the project
 LOOK = "what has changed since the last vote needs one look, which is no vote (prepare %s..HEAD, then run it)"
 RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day", "without")  # what a profile grants
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
@@ -117,7 +117,7 @@ def team(pid, sets=()):
                          % "|".join(RULES), line, re.I)
         odd = m and (section or re.search("[。？\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]", line) or (m[1] + m[4]).strip() or m[5] != ":" or
                      not m[2] and not line.startswith("checks:") and re.search(ODD, m[6]) or
-                     re.search(UP, m[6]) and not re.match(r"(?i)\s*(?:checks|push to)", line))
+                     any(re.search(UP, y) for y in listed(m[6])) and not re.match(r"(?i)\s*(?:checks|push to)", line))
         if odd or "\ufffd" in line or ((m or head[1].lower() not in SEATS) if head else not (m or section or not line.strip() or
                                                                                               line.startswith("# "))):
             raise Stop("%s: cannot read %r. Settings go above the first heading, one per line with a plain ':', as in "
@@ -150,7 +150,7 @@ def team(pid, sets=()):
         t["gemini" if s == "codex" else "codex"]["duties"] += "\n\n%s is out, so its part is yours, too:\n%s" % (SEATS[s], t[s]["duties"])
         t[s].update(review="no", out=end)
         t["gemini"]["sees"] = "*" if s == "codex" else t["gemini"]["sees"]
-    return t, never, path, digest(re.sub(r"(?im)^[^\S\n]*without[^\S\n]*:.*\n?", "", text))  # each run says for itself who was out
+    return t, never, path, digest("".join(x for x in text.splitlines(True) if not re.match(r"(?i)\s*without\s*:", x)))  # each run says for itself who was out
 
 
 def goes(pid):
@@ -163,7 +163,7 @@ def goes(pid):
             if len(some) > 1 or k == "calls a day" and not out[k].isdecimal():
                 raise Stop("the profile has %r more than once, or not as a number: one line, one command" % k)
         else:
-            out[k] = [y for x in some for y in listed(x)]
+            out[k] = listed((" " if k == "without" else ",").join(some))  # two lines on who is out are not one
     out["push to"], out["address"] = [x.strip() for x in (out["push to"] + ",").split(",")[:2]]  # its name here, and where it goes
     if ";" in out["checks"] and re.search(r"&&|\|\|", out["checks"]):  # after a ; bash forgets a failure inside an && list
         raise Stop("the profile's checks have both ; and && or ||: join them by one of these alone, or put them into a script")
@@ -616,7 +616,7 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
     for who in [SEATS[s] for s in SEATS if fields.get("into") and s not in absent(t)]:  # it is back: what is on the branch, less what a note names
         past = read(os.path.join(HOME, "projects", pid, "log.md"))
         if owed := [x for x in dict.fromkeys(re.findall(r" as (\w{12}), .*; %s has still to read this" % who, past)) if older(
-                top, x, fields["base"]) and x not in " ".join(re.findall("· note: %s has read (.*)" % who, past))]:
+                top, x, fields["base"]) and x not in " ".join(re.findall("· note: %s has read ((?:[0-9a-f]{12}[, ]*)+)" % who, past))]:
             print("%s has still to read what went in without it: %s (work.md, § 6)" % (who, ", ".join(owed)))
     if kind == "research":
         print("web: %s" % " · ".join("%s %s" % (SEATS[s], SAY["web"][s]) for s in asked))
@@ -770,12 +770,12 @@ def judged(d, r):
 def cmd_run(a):
     d, r = rundir(a.run)
     seats = [s for s in SEATS if r["team"][s]["review"] == "yes"]
-    if "sees" not in r or team(r["project"])[3] != r.get("profile") or absent(team(r["project"])[0]) != absent(r["team"]) or r["project"] != "_none" and project(r["checkout"])[0] != r["project"]:  # an alias
-        raise Stop("the profile, who is out, or Trio itself, changed after this was prepared, so its scope is out of date: prepare again")
     gate = open(os.path.join(HOME, "runs", ".gate"), "a")  # calls that start at once pass one by one, so that each sees the others' places
     with contextlib.suppress(ImportError):  # Windows has no such lock. It ends with this process at the latest
         import fcntl
         fcntl.flock(gate, fcntl.LOCK_EX)
+    if "sees" not in r or team(r["project"])[3] != r.get("profile") or absent(team(r["project"])[0]) != absent(r["team"]) or r["project"] != "_none" and project(r["checkout"])[0] != r["project"]:  # an alias
+        raise Stop("the profile, who is out, or Trio itself, changed after this was prepared, so its scope is out of date: prepare again")
     most = int(goes(r["project"])["calls a day"])
     for s in seats:  # a loop must not use up a member's week, and that week is one for all projects
         used = [x for x in glob.glob(os.path.join(HOME, "runs", "*", "*", "attempts", s + ".out")) if time.time() - os.path.getmtime(x) < 86400]
@@ -939,19 +939,19 @@ words_of = lambda d, s: read(os.path.join(d, "verdicts.md")) if s == "claude" el
 
 def rated(d, s):
     """How a member rates its points: high, medium, low; '' if one has no rating, '?' if they cannot be told apart by their numbers. Then the
-    numbers that Claude answers one by one: of the high and medium points, or else of all; and those of the high ones, 0 for one without."""
+    numbers that Claude answers one by one: of the high and medium points, or else of all; those of the high ones, 0 for one without; and of the unrated."""
     text, tag = words_of(d, s), r"(?i)\[\W*(high|medium|low)\W*\]"
     own, other = [outline(text).get(h) for h in ("FINDINGS", "NO FINDINGS")]  # there may be both
     said = below(text[:other.start()] if own and other and own.start() < other.start() else text, own) if own else ""
     text = text[min((m.end() for m in (own, other) if m), default=0):]
     each = [(m[1], (re.search(tag, m[0]) or ["", ""])[1].lower()) for m in re.finditer(r"(?m)^(?!  |\t)[^\w\n]*(\d+)\\?[.)][^\w\n].*", text)]
     tags = [x.lower() for x in re.findall(tag, text)]
-    high = [n for n, x in each if x == "high"]
+    those = lambda *k: [n for n, x in each if x in k]  # noqa: E731
     bare = not each and re.search(r"\w", said) and not re.fullmatch("(?i)" + NIL, said)  # points, and none has a number: a rating is nobody's
     how = {*tags, *[x for _, x in each if not x], *[""] * bool(bare)}
     if how and (len(dict(each)), len(tags)) != (max(len(each), 1), sum(x > "" for _, x in each)):
         how.add("?")
-    return how, [n for n, x in each if x in ("high", "medium")] or [n for n, _ in each], high + ["0"] * (tags.count("high") > len(high))
+    return how, those("high", "medium") or [n for n, _ in each], those("high") + ["0"] * (tags.count("high") > len(those("high"))), those("")
 
 
 def missing(d, s):
@@ -1065,7 +1065,7 @@ def cmd_land(a):
     steps, went = {r["change"] for r, _ in over if r["request"] == one["request"]}, os.path.isdir(os.path.join(d, "attempts"))
     latest = max(((r["id"], r, x) for r, *_, x in before if {judge(x, r, s)[0] for s in SEATS} & {"complete", "partial"}),
                  key=lambda x: x[0], default=("", None, None))
-    fresh, since = latest[0] < one["id"], lambda c: {p for x in pairs(top, "diff", c, tip) for p in names(x)}
+    fresh, since = latest[0] < one["id"], lambda c: {p for x in (pairs(top, "diff", c, tip) if older(top, c, c) else ()) for p in names(x)}  # Git may have cleared c away
     vote, place, final, unseen, look, loud = one, d, fresh and len(steps | {one["change"]}) > 1 and full(d, one), set(), None, []
     if fresh and not went and len(steps) > 1 and latest[1:] in over and all(latest[1][k] == one[k] for k in ("request", "profile", "base")):
         (_, vote, place), final = latest, True
@@ -1092,7 +1092,7 @@ def cmd_land(a):
 
     def counts(s):  # its answers that stand: in that vote, or below a yes its last no to the same; each harder one to the same; if it is out, to this work
         was = [x[1:] for x in sorted(((r["id"], x, r) for x, r in runs if x not in (d, place) and (same(r) and firm(x, r, s) or s in absent(
-            one["team"]) and r.get("branch") == one["branch"] and r["id"] > last and older(top, r["commit"], tip) and (
+            one["team"]) and r.get("branch") == one["branch"] and r["id"] > last and (  # whatever has become of its steps: a rebase forgets nothing
                 judge(x, r, s)[0] == "complete" and hard(x, s) or judge(x, r, s)[0] == "partial" and rated(x, s)[2]))), key=lambda x: x[0], reverse=True)]
         said = [(place, vote)] if s in asks(vote) and lets(place, s) != "yes" else was[:1]
         return said + [x for x in was if x not in said and hard(x[0], s)] or [(place, vote)]
@@ -1136,13 +1136,13 @@ def cmd_land(a):
         s = mild[ids[i]]
         tests = lambda new: [y for y in files if y in new and (  # noqa: E731
             re.search(r"(?i)(?<![a-z])(tests?|specs?)(?![a-z])", y) or re.search(r"[a-z]Tests?\.|\bTest[A-Z]", y))]
-        due = {"%s %s%s" % (SEATS[s], n, " in " + r["id"][-4:] if j else ""): files if n in rated(x, s)[1] and n not in rated(x, s)[2] else tests(
-            since((vote if same(r) else r)["commit"])) for j, (x, r) in enumerate(spot[s]) if lets(x, s) != "yes"
-               for n in rated(x, s)[2 if j else 1] or ["0"] * (not same(r))}
+        due = {"%s %s%s" % (SEATS[s], n, " in " + r["id"][-4:] if j else ""): files if n in two and n not in top1 + bare else tests(since((
+            vote if same(r) else r)["commit"])) for j, (x, r) in enumerate(spot[s]) if lets(x, s) != "yes" for _, two, top1, bare in [rated(x, s)]
+               for n in two * (not j) + top1 + (bare + ["0"] * (missing(x, s) == "something")) * (not same(r)) or ["0"] * (not same(r))}
         due.update({"Look%s, %s %s" % (" %d" % i * (i > 1), SEATS[s], n): tests(since(c)) for i, n, c in high[s]})
         due.update({"Claude 1": tests(since(vote["commit"]))} if place != d and all(lets(place, x) == "yes" for x in asks(vote)) else {})
-        said = {k: [x.strip() for x in read(proof).splitlines() if re.match(r"(?i)\W*%s\b\W+\w" % r"\W{0,3}".join(k.split()), x)
-                    and named(x, beside + ys)] for k, ys in due.items()}
+        whose = lambda x: max((k for k in due if re.match(r"(?i)\W*%s\b\W+\w" % r"\W{0,3}".join(k.split()), x)), key=len, default="")  # noqa: E731
+        said = {k: [x.strip() for x in read(proof).splitlines() if whose(x) == k and named(x, beside + ys)] for k, ys in due.items()}  # one line, one point
         if lacking := [x for x in said if not said[x]]:
             raise Stop("each point needs a line of its own in %s, such as '%s: …': what shows that it does not count, how it is repaired, or why "
                        "it is not high, and the path of the file that shows it. For a high point: a test, new or changed since that vote or look, "
