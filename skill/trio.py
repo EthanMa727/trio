@@ -132,8 +132,7 @@ def team(pid, sets=()):
         elif section:
             prose.setdefault(section, []).append(line.rstrip())
     for s, lines in prose.items():
-        if "\n".join(lines).strip():
-            t[s]["duties"] = "\n".join(lines).strip()
+        t[s]["duties"] = "\n".join(lines).strip() or t[s]["duties"]
     for item in sets:
         key, _, value = item.partition("=")
         s, _, field = key.strip().lower().partition(".")
@@ -147,10 +146,11 @@ def team(pid, sets=()):
             raise Stop("%s: review %r, model %r, effort %r or what it sees is not plain; review is yes or no" % (s, v, c["model"], c["effort"]))
         c["effort"] = c["effort"] or EFFORT[s]
     t["gemini"]["sees"] = t["gemini"]["sees"] or SEES
-    for s, end in filter(None, [goes(pid)["without"]]):  # Ethan has let the other one stand in for it, which then reads all
+    for s, end in filter(None, [goes(pid)["without"]]):  # Ethan has let the other one stand in for it, which then reads all, with both duties
+        t["gemini" if s == "codex" else "codex"]["duties"] += "\n\n%s is out, so its part is yours, too:\n%s" % (SEATS[s], t[s]["duties"])
         t[s].update(review="no", out=end)
         t["gemini"]["sees"] = "*" if s == "codex" else t["gemini"]["sees"]
-    return t, never, path, digest(text)
+    return t, never, path, digest(re.sub(r"(?im)^[^\S\n]*without[^\S\n]*:.*\n?", "", text))  # each run says for itself who was out
 
 
 def goes(pid):
@@ -172,12 +172,11 @@ def goes(pid):
                    "'checks: COMMAND' and, where there is a remote, 'push to: NAME, ADDRESS'")
     if out["without"]:
         try:
-            seat, end = out["without"]
-            left = time.mktime(time.strptime(end, "%Y-%m-%dT%H:%M")) - time.time()
-        except ValueError:
+            (seat, end), left = out["without"], time.mktime(time.strptime(out["without"][-1], "%Y-%m-%dT%H:%M")) - time.time()
+        except (ValueError, OverflowError):
             seat, left = "", 0
         if seat.lower() not in SEATS or left > 86400:
-            raise Stop("the profile's line 'without: codex, 2026-12-29T21:15' names one member, and a time at most 24 hours from now")
+            raise Stop("the profile's line 'without: codex, 2026-12-29T21:15' stands there once, with one member, and a time at most 24 hours from now")
         out["without"] = [seat.lower(), end] if left > 0 else []  # it ends by itself
     for k in ("ask first", "may send"):  # "/" is the whole project
         out[k] = [re.sub(r"^(?:\.?/)+(?=.)", "", x) if x.strip("./") else "/" if k == "may send" else "*" for x in out[k]]
@@ -554,7 +553,7 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
     asked = [s for s in SEATS if t[s]["review"] == "yes"]
     if not asked or (mcp or own) and "codex" not in asked:
         raise Stop("an MCP server, or a skill without a folder, is for Codex, which is not asked" if asked else "no member is asked: review "
-                   "is set to no, or this has neither a page nor a text, which is all that Gemini sees")
+                   "is set to no, one is out (without), or this has neither a page nor a text, which is all that Gemini sees")
     more, extra = extras(a, pid, held, top, pats, kind == "research")
 
     def pack(paths):  # what a member gets: these files, their sections of the diff, and what goes in beside them
@@ -614,10 +613,10 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
         print("skill $%s: Codex's own, not for Gemini" % x)
     for p, why in held:
         print("- not sent: %r (%s)" % (p, why))
-    for who in [SEATS[s] for s in asked if fields.get("into")]:  # one that was out is back: what is on the branch, less what a note says it has read
-        past = re.split("· note: %s has read " % who, read(os.path.join(HOME, "projects", pid, "log.md")))[-1]
-        owed = [x for x in dict.fromkeys(re.findall(r" as (\w{12}), .*; %s has still to read this" % who, past)) if older(top, x, fields["base"])]
-        if owed:
+    for who in [SEATS[s] for s in SEATS if fields.get("into") and s not in absent(t)]:  # it is back: what is on the branch, less what a note names
+        past = read(os.path.join(HOME, "projects", pid, "log.md"))
+        if owed := [x for x in dict.fromkeys(re.findall(r" as (\w{12}), .*; %s has still to read this" % who, past)) if older(
+                top, x, fields["base"]) and x not in " ".join(re.findall("· note: %s has read (.*)" % who, past))]:
             print("%s has still to read what went in without it: %s (work.md, § 6)" % (who, ", ".join(owed)))
     if kind == "research":
         print("web: %s" % " · ".join("%s %s" % (SEATS[s], SAY["web"][s]) for s in asked))
@@ -634,6 +633,7 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
 
 
 box = lambda d, s: next(x for x in (os.path.join(d, "material-" + s), os.path.join(d, "material")) if os.path.isdir(x))  # noqa: E731 · its own part, or all
+absent = lambda t: {s for s in SEATS if t[s].get("out")}  # noqa: E731
 none_of = lambda sees, s, t: ": neither a page nor a text in it" if sees.get(s) == [] else ": out until " + t[s]["out"] if t[s].get("out") else ""  # noqa: E731
 alike = lambda r: dict(r, request=re.sub(r"[ \t]*\n(>[ \t]*\n)*", "\n", r["request"])) if r.get("request") else r  # noqa: E731 · to compare
 runs_of = lambda pid: [(x, alike(load(os.path.join(x, "run.json"), {}))) for x in glob.glob(os.path.join(HOME, "runs", glob.escape(pid), "*"))]  # noqa: E731
@@ -770,8 +770,8 @@ def judged(d, r):
 def cmd_run(a):
     d, r = rundir(a.run)
     seats = [s for s in SEATS if r["team"][s]["review"] == "yes"]
-    if "sees" not in r or team(r["project"])[3] != r.get("profile") or r["project"] != "_none" and project(r["checkout"])[0] != r["project"]:  # an alias
-        raise Stop("the profile, or Trio itself, changed after this was prepared, so its scope is out of date: prepare again")
+    if "sees" not in r or team(r["project"])[3] != r.get("profile") or absent(team(r["project"])[0]) != absent(r["team"]) or r["project"] != "_none" and project(r["checkout"])[0] != r["project"]:  # an alias
+        raise Stop("the profile, who is out, or Trio itself, changed after this was prepared, so its scope is out of date: prepare again")
     gate = open(os.path.join(HOME, "runs", ".gate"), "a")  # calls that start at once pass one by one, so that each sees the others' places
     with contextlib.suppress(ImportError):  # Windows has no such lock. It ends with this process at the latest
         import fcntl
@@ -919,9 +919,8 @@ def cmd_status(a):
             continue
         state, why, info = judge(d, r, s)
         why = ", ".join(x for x in (why, "cleanup unconfirmed" if "unconfirmed" in info else "") if x)
-        done += state == "complete"
+        done, lines = done + (state == "complete"), lines + [info]
         head.append("%s %s%s" % (SEATS[s], state, " (%s)" % why if why else ""))
-        lines.append(info)
     print("\n".join([" · ".join(head + ["external %s %d/%d" % ("reviews" if r.get("kind", "review") == "review" else "answers", done, len(seats))]), *lines]))
 
 
@@ -929,8 +928,7 @@ def cmd_answer(a):
     d, r = rundir(a.run)
     passed(d, r)
     text = reply(os.path.join(d, "attempts", a.seat), a.seat)[0]
-    why = judge(d, r, a.seat)[:2] if r["team"][a.seat]["review"] == "yes" else ["not asked"]
-    print(text if text.strip() else "(%s)" % ", ".join(why))
+    print(text if text.strip() else "(%s)" % ", ".join(judge(d, r, a.seat)[:2] if r["team"][a.seat]["review"] == "yes" else ["not asked"]))
 
 
 cmd_note = lambda a: log(project()[0], "note: " + a.text) or print("noted in log.md")  # noqa: E731
@@ -1050,9 +1048,8 @@ def cmd_land(a):
     says = lambda x, r, s: lets(x, s) if s == "claude" or judge(x, r, s)[0] == "complete" else ""  # noqa: E731 · a part says nothing
     if scan(tip, [("the message", a.message)], ()):  # it goes to the remote, and nobody has seen it
         raise Stop("what looks like a key stands in the message of the commit: take it out")
-    # Gemini not where there is no page and no text, and neither while the other one stands in for it
-    asks = lambda r: [s for s in SEATS if r.get("sees", {}).get(s) != [] and not r["team"][s].get("out")]  # noqa: E731
-    full = lambda x, r: all(judge(x, r, s)[0] == "complete" for s in asks(r))  # noqa: E731
+    asks = lambda r: [s for s in SEATS if r.get("sees", {}).get(s) != [] and s not in absent(r["team"])]  # noqa: E731 · had something to see, and was there
+    full = lambda x, r: all(judge(x, r, s)[0] == "complete" for s in asks(r)) and not absent(r["team"]) & {*asks(one)}  # noqa: E731 · nor was one out that is back
     firm = lambda x, r, s: judge(x, r, s)[0] == "complete" and (lets(x, s) == "no" or hard(x, s))
     runs, before = runs_of(pid), []  # the earlier votes on the same request, or of the same branch: who said no, who did not let it in, was it whole, where
     for x, r in runs:
@@ -1091,19 +1088,22 @@ def cmd_land(a):
     high = {s: [(i, n, c) for i, (c, x) in enumerate(loud, 1) for n in x.get(s, ())] for s in SEATS}  # in the look: which one, the point, the commit
     need = [s for s in SEATS if s in asks(vote) or high[s]] + ["claude"]  # whose yes it takes, or an answer to what it rates high
 
-    def counts(s):  # its answers that stand: the one in that vote, or below a yes its last no to the same; then each harder one to the same
-        was = [x[1:] for x in sorted(((r["id"], x, r) for r, *_, x in before if x != place and firm(x, r, s) and [r["request"], r["change"]] == [
-            vote["request"], vote["change"]]), key=lambda x: x[0], reverse=True)]
+    same = lambda r: [r.get("request"), r.get("change")] == [vote["request"], vote["change"]]  # noqa: E731
+
+    def counts(s):  # its answers that stand: in that vote, or below a yes its last no to the same; each harder one to the same; if it is out, to this work
+        was = [x[1:] for x in sorted(((r["id"], x, r) for x, r in runs if x not in (d, place) and (same(r) and firm(x, r, s) or s in absent(
+            one["team"]) and r.get("branch") == one["branch"] and r["id"] > last and older(top, r["commit"], tip) and (
+                judge(x, r, s)[0] == "complete" and hard(x, s) or judge(x, r, s)[0] == "partial" and rated(x, s)[2]))), key=lambda x: x[0], reverse=True)]
         said = [(place, vote)] if s in asks(vote) and lets(place, s) != "yes" else was[:1]
         return said + [x for x in was if x not in said and hard(x[0], s)] or [(place, vote)]
     spot = {s: counts(s) for s in SEATS}
     tail = {s: ", high in the look: " * bool(high[s]) + ", ".join(n + " of look %d" % i * (i > 1) for i, n, _ in high[s]) + "".join(
-        ", beside what it said of exactly this in " + r["id"] for _, r in spot[s][1:]) for s in SEATS}
-    against = {s: (ALL[s] + " has said no to exactly this before" if s not in need or says(d, one, s) == "yes" else (
+        ", beside what it said in " + r["id"] for _, r in spot[s][1:]) for s in SEATS}
+    against = {s: (ALL[s] + (" has said no to exactly this before" if same(spot[s][0][1]) else " is out, and held to what it said in " + spot[s][0][1]["id"]) if s not in need or says(d, one, s) == "yes" else (
         "a no from " if says(d, one, s) == "no" else "no yes from ") + ALL[s]) + tail.get(s, "")
                for s in ALL if s in need and says(d, one, s) != "yes" or s in SEATS and spot[s][0][0] != place}
     no |= set(against.values())
-    fair = lambda s, x, r: missing(place, "claude") != "something" and (s not in asks(r) or judge(x, r, s)[0] == "complete" and missing(  # noqa: E731
+    fair = lambda s, x, r: missing(place, "claude") != "something" and (s not in asks(r) or not same(r) or judge(x, r, s)[0] == "complete" and missing(  # noqa: E731
         x, s) == "nothing" and (lets(x, s) == "yes" or set() < rated(x, s)[0] <= {"medium", "low", *["high"] * final}))
     mild = {x: s for s, x in against.items() if s in SEATS and all(fair(s, *y) for y in spot[s])} if fresh else {}
     # by a later step, also where Claude says no here; but not if there is something that only Ethan can lift
@@ -1136,8 +1136,9 @@ def cmd_land(a):
         s = mild[ids[i]]
         tests = lambda new: [y for y in files if y in new and (  # noqa: E731
             re.search(r"(?i)(?<![a-z])(tests?|specs?)(?![a-z])", y) or re.search(r"[a-z]Tests?\.|\bTest[A-Z]", y))]
-        due = {"Before, " * i + "%s %s" % (SEATS[s], n): tests(since(vote["commit"])) if n in rated(x, s)[2] else files
-               for i, (x, _) in enumerate(spot[s]) if lets(x, s) != "yes" for n in rated(x, s)[2 if i else 1]}
+        due = {"%s %s%s" % (SEATS[s], n, " in " + r["id"][-4:] if j else ""): files if n in rated(x, s)[1] and n not in rated(x, s)[2] else tests(
+            since((vote if same(r) else r)["commit"])) for j, (x, r) in enumerate(spot[s]) if lets(x, s) != "yes"
+               for n in rated(x, s)[2 if j else 1] or ["0"] * (not same(r))}
         due.update({"Look%s, %s %s" % (" %d" % i * (i > 1), SEATS[s], n): tests(since(c)) for i, n, c in high[s]})
         due.update({"Claude 1": tests(since(vote["commit"]))} if place != d and all(lets(place, x) == "yes" for x in asks(vote)) else {})
         said = {k: [x.strip() for x in read(proof).splitlines() if re.match(r"(?i)\W*%s\b\W+\w" % r"\W{0,3}".join(k.split()), x)
@@ -1149,8 +1150,8 @@ def cmd_land(a):
         settled.append(ids.pop(i))
         log(pid, "Claude on %s: %s · lets in: %s" % (line, " | ".join(x[0] for x in said.values()) or "a yes in " + vote["id"], settled[-1]))
     no = {"%s (id %s)%s" % (x, i, ", which Claude may settle" if x in mild else "") for i, x in ids.items()}
-    if new not in (here, far) and [asked, seen] != [one["request"], one["profile"]]:  # else a call that was cut off goes on
-        bad.add("what was asked for, or the profile, has changed since the vote: ask again")
+    if new not in (here, far) and ([asked, seen] != [one["request"], one["profile"]] or absent(one["team"]) - absent(team(pid)[0])):  # else a call goes on
+        bad.add("what was asked for, or the profile, has changed since the vote, or one that was out is back: ask again")
     if here not in (base, new) and not (far in (base, new) and older(top, here, base)):  # what the remote has already comes along
         bad.add("%s has moved since" % into)
     if far is None:
@@ -1197,7 +1198,7 @@ def cmd_land(a):
                                            if vote is not one else ""), new[:12],
         "; changed since both last looked, and seen by Claude alone: " + few5(unseen, len(unseen)) if unseen else "",
         "; before it a no from " + ", ".join(noes) if noes else "") + "".join(
-        "; %s has still to read this" % ALL[s] for s in SEATS if vote["team"][s].get("out") and vote["sees"].get(s) != []))
+        "; %s has still to read this" % ALL[s] for s in sorted(absent(one["team"])) if one["sees"].get(s) != []))
 
 
 def main():

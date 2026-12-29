@@ -112,9 +112,9 @@ def main():
         old = was["models"] if isinstance(was["models"], dict) else dict.fromkeys(was["models"])  # until 29 Dec 2026 only their names were kept
         print("%s %s · %s" % (name, version or "(version unknown)", " · ".join(left) or "quota unknown"))
         if empty:  # an unknown time counts as a day
-            end, day = max(x or float("inf") for x in empty) + 60, time.time() + 86340
-            print("  AT ITS LIMIT. If something waits for it, ask Ethan once (work.md, § 6). On a yes the profile gets this line:\n  without: %s, %s%s" % (
-                name.lower(), time.strftime("%Y-%m-%dT%H:%M", time.localtime(min(end, day))), " (a day at most, then ask again)" * (end > day)))
+            end, day = max(x if isinstance(x, (int, float)) else float("inf") for x in empty) + 60, time.time() + 86340
+            print("  AT ITS LIMIT. If something waits for it, ask Ethan once (work.md, § 6). On a yes the profile gets this line%s:\nwithout: %s, %s" % (
+                " (a day at most, then ask again)" * (end > day), name.lower(), time.strftime("%Y-%m-%dT%H:%M", time.localtime(min(end, day)))))
         print("  models: " + (", ".join("%s (%s)" % x if x[1] else x[0] for x in models.items()) or "unknown"))
         new, gone = [x for x in models if x not in old], [x for x in old if x not in models]
         other = ["%s is (%s), was (%s)" % (x, y or "no word on it", old[x] or "no word on it") for x, y in models.items()  # its efforts, or the default
