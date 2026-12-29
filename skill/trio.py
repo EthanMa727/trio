@@ -44,6 +44,7 @@ NIL = r"\W*(?:nothing(?: is missing| that was asked for| of what was asked for)?
 OWN = r"[A-Za-z0-9][\w-]{0,63}"  # a skill without a folder: one of Codex's own, which it finds by this name
 # Patterns that would not be read as meant
 ODD = r"(?:^|[,;，、；])[\s`'\"“”‘’]*[!！-]|[#{}\\【】「」·＊／．。？]|\[\^|\[\[:|\[[^]]*[,;，、；/]|[^\s,;，、；]\s+[^\s,;，、；]"
+UP = r"(?:^|[\s,;，、；/])\.\.+(?:$|[\s,;，、；/])"  # a path that leads out of the project
 LOOK = "what has changed since the last vote needs one look, which is no vote (prepare %s..HEAD, then run it)"
 RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day")  # what a profile grants
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
@@ -115,11 +116,12 @@ def team(pid, sets=()):
         m = re.fullmatch(r"([\W\d_]*)(?:(codex|gemini)[.。](model|effort|review|(?<=gemini.)sees)|never send|%s)([\W_]*)([:=：＝])\s*(.*?)\s*"
                          % "|".join(RULES), line, re.I)
         odd = m and (section or re.search("[。？\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]", line) or (m[1] + m[4]).strip() or m[5] != ":" or
-                     not m[2] and not line.startswith("checks:") and re.search(ODD, m[6]))
+                     not m[2] and not line.startswith("checks:") and re.search(ODD, m[6]) or
+                     re.search(UP, m[6]) and not re.match(r"(?i)\s*(?:checks|push to)", line))
         if odd or "\ufffd" in line or ((m or head[1].lower() not in SEATS) if head else not (m or section or not line.strip() or
                                                                                               line.startswith("# "))):
             raise Stop("%s: cannot read %r. Settings go above the first heading, one per line with a plain ':', as in "
-                       "'gemini.review: no' or 'never send: a/, *.db' (no {}, \\ or [^; a plain ? stands for a space, #, comma "
+                       "'gemini.review: no' or 'never send: a/, *.db' (no {}, \\, [^ or ..; a plain ? stands for a space, #, comma "
                        "or Chinese mark in a name); then only ## Codex and ## Gemini" % (path, line[:300]))
         if head:
             section = head[1].lower()
@@ -165,8 +167,6 @@ def goes(pid):
     if out["merge into"] and not (out["may send"] and out["checks"] and bool(out["push to"]) == bool(out["address"])):
         raise Stop("the profile names a branch to merge into, so it must also say 'may send: a/, b/' ('/' is the whole project), "
                    "'checks: COMMAND' and, where there is a remote, 'push to: NAME, ADDRESS'")
-    if any(re.search(r"(?:^|/)\.\.+(?:/|$)", x) for k in ("may send", "no secret in", "ask first") for x in out[k]):
-        raise Stop("the profile has a path with '..' in it: name each from the project's root, which is '/'")
     for k in ("ask first", "may send"):  # "/" is the whole project
         out[k] = [re.sub(r"^(?:\.?/)+(?=.)", "", x) if x.strip("./") else "/" if k == "may send" else "*" for x in out[k]]
     return out
@@ -759,9 +759,9 @@ def cmd_run(a):
     with contextlib.suppress(ImportError):  # Windows has no such lock. It ends with this process at the latest
         import fcntl
         fcntl.flock(gate, fcntl.LOCK_EX)
-    since, most = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 86400)), int(goes(r["project"])["calls a day"])
+    most = int(goes(r["project"])["calls a day"])
     for s in seats:  # a loop must not use up a member's week, and that week is one for all projects
-        used = [x for x in glob.glob(os.path.join(HOME, "runs", "*", "*", "attempts", s + ".out")) if x.split(os.sep)[-3] > since]
+        used = [x for x in glob.glob(os.path.join(HOME, "runs", "*", "*", "attempts", s + ".out")) if time.time() - os.path.getmtime(x) < 86400]
         if len(used) >= most:
             raise Stop("%s has had %d calls in 24 hours, and the profile allows %d. If this is no loop, wait, or ask Ethan for more "
                        "('calls a day: N')" % (SEATS[s], len(used), most))
@@ -905,8 +905,7 @@ def cmd_status(a):
         done += state == "complete"
         head.append("%s %s%s" % (SEATS[s], state, " (%s)" % why if why else ""))
         lines.append(info)
-    print(" · ".join(head + ["external %s %d/%d" % ("reviews" if r.get("kind", "review") == "review" else "answers", done, len(seats))]))
-    print("\n".join(x for x in lines if x))
+    print("\n".join([" · ".join(head + ["external %s %d/%d" % ("reviews" if r.get("kind", "review") == "review" else "answers", done, len(seats))]), *lines]))
 
 
 def cmd_answer(a):
@@ -925,16 +924,19 @@ words_of = lambda d, s: read(os.path.join(d, "verdicts.md")) if s == "claude" el
 
 def rated(d, s):
     """How a member rates its points: high, medium, low; '' if one has no rating, '?' if they cannot be told apart by their numbers. Then the
-    numbers that Claude answers one by one: of the high and medium points, or else of all; and those of the high ones."""
+    numbers that Claude answers one by one: of the high and medium points, or else of all; and those of the high ones, 0 for one without."""
     text, tag = words_of(d, s), r"(?i)\[\W*(high|medium|low)\W*\]"
-    first = min((m for h, m in outline(text).items() if "FINDINGS" in h), key=lambda m: m.start(), default=None)  # there may be two
-    text, bare = text[first.end() if first else 0:], first and first[1] == "FINDINGS" and not re.fullmatch("(?i)" + NIL, below(text, first))
+    own, other = [outline(text).get(h) for h in ("FINDINGS", "NO FINDINGS")]  # there may be both
+    said = below(text[:other.start()] if own and other and own.start() < other.start() else text, own) if own else ""
+    text = text[min((m.end() for m in (own, other) if m), default=0):]
     each = [(m[1], (re.search(tag, m[0]) or ["", ""])[1].lower()) for m in re.finditer(r"(?m)^(?!  |\t)[^\w\n]*(\d+)\\?[.)][^\w\n].*", text)]
     tags = [x.lower() for x in re.findall(tag, text)]
-    how = {*tags, *[x for _, x in each if not x], *[""] * bool(bare and not each)}  # points, and none has a number: a rating is nobody's
+    high = [n for n, x in each if x == "high"]
+    bare = not each and re.search(r"\w", said) and not re.fullmatch("(?i)" + NIL, said)  # points, and none has a number: a rating is nobody's
+    how = {*tags, *[x for _, x in each if not x], *[""] * bool(bare)}
     if how and (len(dict(each)), len(tags)) != (max(len(each), 1), sum(x > "" for _, x in each)):
         how.add("?")
-    return how, [n for n, x in each if x in ("high", "medium")] or [n for n, _ in each], [n for n, x in each if x == "high"] or ["0"] * ("high" in how)
+    return how, [n for n, x in each if x in ("high", "medium")] or [n for n, _ in each], high + ["0"] * (tags.count("high") > len(high))
 
 
 def missing(d, s):
@@ -1058,8 +1060,7 @@ def cmd_land(a):
         looks = [r for _, x, r in looks if r["team"]["gemini"].get("sees") == one["team"]["gemini"].get("sees")  # its own word on what is a page
                  and not r["rest"] and {*dict(r["held"])} <= {*dict(one["held"])} and full(x, r)
                  and not {"", "?"} & (rated(x, "codex")[0] | rated(x, "gemini")[0])]
-        hot = {x[0] for x in loud}  # after a look that rates nothing high there is nothing to repair
-        look = next((r for r in looks if r["commit"] in hot), (looks or [None])[-1])
+        hot, look = {x[0] for x in loud}, (looks or [None])[-1]  # where the last look saw nothing that is rated high, there is nothing to repair
         unseen = since(look["commit"] if look else vote["commit"])
         no |= {LOOK % vote["commit"][:12]} if unseen and not (look and look["commit"] in hot) else set()
         no |= {"exactly this had a no before the last vote: it takes a new commit" for r, *_, x in before if r["id"] != vote["id"] and [
@@ -1078,10 +1079,10 @@ def cmd_land(a):
         said = [(place, vote)] if s in asks(vote) and lets(place, s) != "yes" else was[:1]
         return said + [x for x in was if x not in said and hard(x[0], s)] or [(place, vote)]
     spot = {s: counts(s) for s in SEATS}
-    against = {s: (ALL[s] + " has said no to exactly this before" if s not in need or says(d, one, s) == "yes" else ("a no from " if says(
-        d, one, s) == "no" else "no yes from ") + ALL[s] + (", high in the look: " + ", ".join(n + " of look %d" % i * (i > 1) for i, n, _ in high[s])
-                                                           if high.get(s) else "")) + "".join(
-        ", beside what it said of exactly this in " + r["id"] for _, r in spot.get(s, ())[1:])
+    tail = {s: ", high in the look: " * bool(high[s]) + ", ".join(n + " of look %d" % i * (i > 1) for i, n, _ in high[s]) + "".join(
+        ", beside what it said of exactly this in " + r["id"] for _, r in spot[s][1:]) for s in SEATS}
+    against = {s: (ALL[s] + " has said no to exactly this before" if s not in need or says(d, one, s) == "yes" else (
+        "a no from " if says(d, one, s) == "no" else "no yes from ") + ALL[s]) + tail.get(s, "")
                for s in ALL if s in need and says(d, one, s) != "yes" or s in SEATS and spot[s][0][0] != place}
     no |= set(against.values())
     fair = lambda s, x, r: missing(place, "claude") != "something" and (s not in asks(r) or judge(x, r, s)[0] == "complete" and missing(  # noqa: E731
@@ -1123,11 +1124,10 @@ def cmd_land(a):
         due.update({"Claude 1": tests(since(vote["commit"]))} if place != d and all(lets(place, x) == "yes" for x in asks(vote)) else {})
         said = {k: [x.strip() for x in read(proof).splitlines() if re.match(r"(?i)\W*%s\b\W+\w" % r"\W{0,3}".join(k.split()), x)
                     and named(x, beside + ys)] for k, ys in due.items()}
-        if [x for x in said if not said[x]]:
+        if lacking := [x for x in said if not said[x]]:
             raise Stop("each point needs a line of its own in %s, such as '%s: …': what shows that it does not count, how it is repaired, or why "
                        "it is not high, and the path of the file that shows it. For a high point: a test, new or changed since that vote or look, "
-                       "or an evidence-… file beside it, with the command and its output. Not there: %s" % (
-                           proof, next(x for x in said if not said[x]), ", ".join(x for x in said if not said[x])))
+                       "or an evidence-… file beside it, with the command and its output. Not there: %s" % (proof, lacking[0], ", ".join(lacking)))
         settled.append(ids.pop(i))
         log(pid, "Claude on %s: %s · lets in: %s" % (line, " | ".join(x[0] for x in said.values()) or "a yes in " + vote["id"], settled[-1]))
     no = {"%s (id %s)%s" % (x, i, ", which Claude may settle" if x in mild else "") for i, x in ids.items()}

@@ -60,7 +60,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
    - the parts, who does each and why, and what runs side by side;
    - what gets installed or downloaded, with its source, and its size if it is large, or "nothing";
    - the settings (`work.md`, § 1), if there are none yet, in plain words: what may go to OpenAI and Google, where the work goes in, what is pushed;
-   - how long you will work on it, and how many calls to each member for each milestone, not for the whole, as a milestone is cut in two now and then. Four at most to one member: a piece, two votes and a look. In the one milestone with the foundation, which Codex reads, too, five at most to Codex. Gemini has votes and a look only where there are pages or texts;
+   - how long you will work on it, and how many calls to each member for each milestone, not for the whole, as a milestone is cut in two now and then. Count two votes and a look, one for each piece that the member writes, and for Codex one more where the foundation is, which it reads: as a rule four, and five there. Gemini has votes and a look only where there are pages or texts. A draft that goes back, or a call once more because the other one was out, comes on top without a question, up to the limit in § 4.8;
    - what is left out, and one question.
 
    Save it as `proposal.md` beside `project.md` before you send it, and below it the settings line by line, with the duties: the yes may reach another session. It covers all that the message names, and nobody asks for that again. Save the settings then.
@@ -76,7 +76,7 @@ Steps 3 and 4 need no yes of their own: by asking for the project Ethan has name
 Go down this list. The first line that decides, decides:
 
 1. **What a member can do here.** Codex and Gemini hand in text. They see only what you send, write no file, and cannot run the project; Codex can try small things out. Neither has a browser. You and your own sub-agents build, run and look.
-2. **Quota.** Keep back what the votes will need: for each milestone two rounds and one look at the repairs from Codex, and from Gemini where it has pages or texts. `models.md` says what a call costs.
+2. **Quota.** Keep back what the votes will need: for each milestone two rounds and one look at the repairs from Codex, and from Gemini where it has pages or texts; and Codex's reading of the foundation. `models.md` says what a call costs.
 3. **How the last pieces of this kind went** (`## Drafts`, `models.md`). Two in a row went back: somebody else takes the next.
 4. **Independent tests,** for a model that is new.
 5. Else whoever has the most quota left. That is often you, but look: do not take it for granted.

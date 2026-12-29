@@ -460,7 +460,9 @@ class Checks(unittest.TestCase):
                 ("FINDINGS:\n", "nothing", "yes", ("no review", "")), ("NO FINDINGS:\n", "nothing", "yes", ("no review", "")),
                 ("NO FINDINGS: 1.\n", "none", "yes", ("no review", "")), ("**FINDINGS:**\n\n---\n", "nothing that was asked for.", "yes", ("no review", "")),
                 ("FINDINGS:\n", "nothing", "no", ("complete", "no")), ("FINDINGS: 1. [low] a.py:1: a word.\n", "nothing", "yes", ("complete", "yes")),
-                ("FINDINGS: 1. a.py:1: loss.\n", "nothing", "yes", ("complete", "")),
+                ("FINDINGS: 1. a.py:1: loss.\n", "nothing", "yes", ("complete", "")), ("NO FINDINGS:\nFINDINGS:\n- a.py:1: loss.\n", "nothing", "yes", ("complete", "")),
+                ("FINDINGS:\n- a.py:1: loss.\nNO FINDINGS: else.\n", "nothing", "yes", ("complete", "")),
+                ("FINDINGS:\nNO FINDINGS: I read it all.\n", "nothing", "yes", ("complete", "yes")),
                 ("FINDINGS:\n", "the export", "no", ("complete", "no")), ("NO FINDINGS: I read it all.\n", "nothing", "yes", ("complete", "yes")),
                 ("FINDINGS:\nNone.\n", "nothing", "yes", ("complete", "yes")), ("FINDINGS: no findings\n", "nothing", "yes", ("complete", "yes")),
                 ("FINDINGS:\n" + real, "nothing", "yes", ("complete", "yes")), ("FINDINGS:\n- a.py:1: all is lost.\n", "nothing", "yes", ("complete", "")),
@@ -472,6 +474,8 @@ class Checks(unittest.TestCase):
                 self.assertEqual((judge(both + body + end % (missing, last), seat)[0], m.lets(d, seat) if want[0] == "complete" else ""), want, body)
         self.assertEqual(judge(both + "FINDINGS: [high] a.py:1: loss.\n" + end % ("nothing", "no"))[0], "complete")
         self.assertEqual(m.rated(d, "codex"), ({"", "high", "?"}, [], ["0"]))  # high, and under no number: it is not lost
+        judge(both + "FINDINGS:\n1. [high] a.py:1: loss.\n- [high] b.py:1: leak.\n" + end % ("nothing", "no"))
+        self.assertEqual(m.rated(d, "codex"), ({"high", "?"}, ["1"], ["1", "0"]))  # nor beside one that has a number
         start = time.time()
         self.assertEqual(judge(both + "NO FINDINGS: read.\n" + "\n" * 20000 + "- " * 20000 + "\n" + end % ("nothing", "yes"))[0], "complete")
         self.assertLess(time.time() - start, 2)
@@ -1076,7 +1080,8 @@ class Checks(unittest.TestCase):
                     {"merge_into": "main"}, {"merge_into": "main", "checks": "true", "push_to": "origin"},  # to which address?
                     {"merge_into": "main", "checks": "true; false && true"},  # bash would forget that failure
                     {"may_send": "../"}, {"may_send": "app/, .."}, {"may_send": "..."}, {"may_send": "/../"}, {"may_send": "app/../"},  # not "/"
-                    {"ask_first": "../app/"}, {"ask_first": "app/\u200b"}):  # a mark that nobody sees
+                    {"ask_first": "../app/"}, {"never_send": "../private/"}, {"never_send": "*.lock, a/../b/"}, {"gemini.sees": "../docs/"},
+                    {"ask_first": "app/\u200b"}):  # a mark that nobody sees
             say(**bad)
             self.assertEqual(b.trio(r, "prepare").returncode, 3, bad)
         # what one half of the helper lets pass the other one reads, too: a mark before the first line, other line ends, other spaces
@@ -1086,6 +1091,8 @@ class Checks(unittest.TestCase):
             out = b.trio(r, "project").stdout
             self.assertIn("may send: app/ (3)\n", out, text)
             self.assertIn("ask first: app/a.py (1)\n", out, text)
+        say(merge_into="main", checks="cd .. && true", push_to="origin, ../far.git")  # an address may be a path like that, and so may a command
+        self.assertIn("push to: origin, ../far.git\n", b.trio(r, "project").stdout)
         for text in ("/", "./", "."):  # the project's root, and nothing else, is all of it
             say(may_send=text, no_secret_in=None)
             self.assertIn("may send: / (3)\n", b.trio(r, "project").stdout, text)
@@ -1127,6 +1134,23 @@ class Checks(unittest.TestCase):
         for x in side:
             x.join()
         self.assertEqual(sorted(ends), [0, 0, 3, 3, 3, 3])
+        # who counts keeps the others out until its own place is taken; and a call counts from its start, however long it had been prepared
+        say(calls_a_day="4")
+        rid = b.prepare(r)[0]
+        if os.name == "posix":
+            import fcntl
+            with open(os.path.join(b.trio_home, "runs", ".gate"), "a") as gate:
+                fcntl.flock(gate, fcntl.LOCK_EX)
+                late = subprocess.Popen([sys.executable, "-I", b.helper, "run", rid], cwd=r, env=b.env(), stdout=subprocess.DEVNULL)
+                time.sleep(1)
+                self.assertEqual((late.poll(), os.path.exists(os.path.join(b.run_dir(rid), "attempts"))), (None, False))
+            self.assertEqual(late.wait(30), 0)
+        old = os.path.join(os.path.dirname(b.run_dir(rid)), "20200101-000000-aaaaaaa-0000")
+        os.rename(b.run_dir(rid), old)
+        no("Codex has had 4 calls in 24 hours", "run", b.prepare(r)[0])
+        for x in glob.glob(os.path.join(old, "attempts", "*.out")):
+            os.utime(x, (time.time() - 90000,) * 2)
+        self.assertEqual(b.trio(r, "run", b.prepare(r)[0], "--timeout", "30").returncode, 0)
         say(may_send="/")
         self.assertEqual(sorted(dict(b.run(b.prepare(r)[0])["held"])), ["app/poetry.lock", "tests/t.py"])  # "/" is the whole project
         # a profile that changed after prepare: what it no longer lets out does not leave; and Ethan's stop stops everything
@@ -1562,6 +1586,7 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertNotIn("CHANGED", look(efforts=["ultra", "low", "high"], **same))
         self.assertIn("gemini-9-neon is (high/low/xhigh), was (high/low)", look(more_agy="gemini-9-neon-xhigh\\tNeon\\n", **same))
         self.assertIn("gemini-9-neon is (high/low), was (high/low/xhigh)", look(**same))
+        self.assertIn("gemini-9-neon (high/low)", look(more_agy="gemini-9-neon\\tNeon\\n", **same))  # beside the plain name, in any order
         kept = os.path.join(b.trio_home, "models.json")
         old = json.loads(slurp(kept))
         write(kept, json.dumps({k: dict(v, models=list(v["models"])) for k, v in old.items()}))
@@ -2131,10 +2156,10 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         p = land(last, "--claude", i[0], "--claude", i[1])
         self.assertEqual((p.returncode, b.tip(own)), (0, b.tip(far)), p.stderr)
         self.assertIn("seen by Claude alone: app/a.py, app/test_c.py", p.stdout)
-        # but once both have seen the repair, and rate nothing high, nothing more is changed
+        # but once both have seen the repair, and rate nothing high, nothing more is changed, whether the first look had an answer from both or not
         rid, own, far, copy, pid, log, land, stays = self.twice(b, "clean")
         b.commit(copy, {"app/a.py": "a = 2\n", "app/test_a.py": "assert True\n"})
-        self.look(b, copy, rid, gemini=None, found=loss)
+        first = self.look(b, copy, rid, gemini=None, found=loss)
         time.sleep(1.1)
         b.commit(copy, {"app/a.py": "a = 2  # kept\n", "app/test_c.py": "assert True\n"})
         self.look(b, copy, rid)
@@ -2142,7 +2167,11 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         proof(last, self.GOOD + "Look, Codex 2: app/test_c.py\n")
         self.assertEqual(len(ids(land(last))), 2)
         b.commit(copy, {"app/b.py": "b = 3\n"})
-        stays("needs one look, which is no vote", self.unasked(b, copy))
+        more = self.unasked(b, copy)
+        stays("needs one look, which is no vote", more)
+        b.answer(first, "gemini", "Read.")
+        stays("needs one look, which is no vote", more)
+        shutil.rmtree(b.run_dir(more))
         i = ids(land(last))
         b.git(copy, "reset", "-q", "--hard", b.run(last)["commit"])
         p = land(last, "--claude", i[0], "--claude", i[1])

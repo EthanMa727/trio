@@ -86,7 +86,8 @@ def agy():
         base, _, effort = name.rpartition("-")
         known = effort in ("low", "medium", "high", "xhigh", "max")
         if plain(name):
-            models[base if known else name] = "/".join(x for x in (models.get(base), effort) if x) if known else ""
+            of = base if known else name  # which may stand there with an effort and without, in any order
+            models[of] = "/".join(x for x in (models.get(of), effort * known) if x)
     version = re.search(r"\d[\w.-]{0,30}", out["--version"])
     return version and version[0], left, models, True
 
