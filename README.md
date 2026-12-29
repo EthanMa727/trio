@@ -95,7 +95,7 @@ A single change and each milestone of a larger project follow the same process.
 3. **Check the exact commit.** Trio runs the project's checks on the single commit intended for the target branch. Leave `push to` unset for a local merge. Once you approve a remote in the profile, merges can push automatically.
 4. **Keep a way back.** The report lists the commit, checks, unresolved findings and how to revert. A `Record:` line in the commit message links the change to its local run. Undoing a change creates a new revert commit.
 
-> **Review limits.** A retry can lose an earlier high-severity finding, and the helper can accept an empty or unrated findings list. For important changes, keep merges local and read each attempt's original answers before pushing. See the [voting rules](docs/reference.md#voting-and-merging).
+> **Review limits.** Reviewers who agree can still be wrong, and the last repairs may have been checked only by Claude and the tests. For important changes, keep merges local and read the report before pushing. See the [voting rules](docs/reference.md#voting-and-merging) and [open findings](docs/reference.md#open-findings).
 
 ## Data and permissions
 
@@ -108,7 +108,7 @@ Before changing an existing project for the first time, Claude proposes a profil
 | `ask first` | Extra paths that need your decision before merging, alongside built-in rules for agent and CI files. |
 | `merge into`, `checks` and `push to` | The target branch, local check command and optional remote. |
 
-If you edit the profile by hand, save it as UTF-8 without a byte order mark and avoid `..` paths. The parser can miss a first-line rule or interpret `../` as the project root.
+If you edit the profile by hand, save it as UTF-8. Trio stops at a line it can't read, such as one with `..` in a path.
 
 <details>
 <summary><strong>What exactly leaves the machine?</strong></summary>
@@ -137,7 +137,7 @@ To see available models and the quota Codex and Gemini report, run the following
 python3 -I ~/.claude/skills/trio/quota.py
 ```
 
-Check the default model and effort levels too. These can change without triggering a model-list alert.
+It also says when a model, the default model or an effort level has changed since you last ran it.
 
 </details>
 
