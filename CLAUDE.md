@@ -49,7 +49,7 @@ They come from Ethan's decisions and hold until he changes them.
 - Nothing may cost money. Subscription quota is fine; report what a run used where the client shows it.
 
 **Git**
-- Local commits only. Never push or add a remote; a remote waits for Ethan (P4).
+- Local commits. `origin` is a private GitHub repository of Ethan's, a backup (Ethan, Tue 29 Dec 2026): push `main` there only at Ethan's word, never by force, and no other remote.
 - Commit with the identity in this repository's config. No `Co-Authored-By` line or any other Claude attribution.
 - Never stash, reset or rewrite history. One branch per phase (`p1/review`, then `p2/…`).
 
