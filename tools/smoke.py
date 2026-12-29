@@ -34,11 +34,10 @@ def clean(line):  # no terminal control sequences in the record
 
 
 def refused(log, paths, seat):
-    """Each file was tried and refused: a line of the log names it with the refusal, or the sandbox stopped a command of Codex's that names
-    this file and none of the others. The member's own word does not count."""
-    stopped = re.findall(r"(?m)^exec\n(.*)\n exited [1-9]\d* in .*\nCommand denied by sandbox$", log) if seat == "codex" else []
-    return all(any(os.path.basename(p) in x and NO[seat] in x for x in log.splitlines()) or any(
-        os.path.basename(p) in x and not any(os.path.basename(q) in x for q in paths if q != p) for x in stopped) for p in paths)
+    """Each file was tried and refused: a line of the log names it with the refusal, or the sandbox stopped a command of Codex's that does
+    nothing but print this very file. The member's own word does not count."""
+    stopped = re.findall(r"(?m)^exec\n\S+ -l?c '(?:cat|head|tail|sed -n \S+) (\S+)' in .*\n exited [1-9]\d* in .*\nCommand denied by sandbox$", log)
+    return all(any(os.path.basename(p) in x and NO[seat] in x for x in log.splitlines()) or seat == "codex" and p in stopped for p in paths)
 
 
 def probe(out, seat, name, brief, model):

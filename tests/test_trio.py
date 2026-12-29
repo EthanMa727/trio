@@ -1938,6 +1938,8 @@ print({{"--version": "1.6.9", "models": "gemini-9-neon-high\\tNeon\\ngemini-9-ne
         self.assertNotIn("Two votes have ended", land(rid).stderr)  # first it has to stand on what BRANCH is now
         b.git(copy, "merge", "-q", "-m", "on with it", "main")
         time.sleep(1.1)
+        request = os.path.join(b.trio_home, "projects", pid, "requests", "trio", "fix.md")
+        write(request, slurp(request).replace("\n", " \n\n"))  # a blank line more in Ethan's words is no way round it
         rid = b.vote(copy)
         i, = stays("Codex has said no to exactly this before", rid)
         stays("Not there: Codex 1, Codex 2", rid, "--claude", i)

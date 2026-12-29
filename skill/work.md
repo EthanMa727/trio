@@ -97,7 +97,7 @@ Take the smallest repairs, put nothing else in, and walk them through by hand. W
 
 ## 4. The report
 
-Clear up first, but only when you have read `merged` in what `land` printed, never in the same command: `git worktree remove <copy>`, never with force, and `git branch -D trio/<name>`. The steps stay in the repository, under `refs/trio/<run>`. Put what you decided alone, and whether it was measured, into the log: `trio.py note '…'`.
+Clear up first, but only when you have read `merged` in what `land` printed, so never in one command with `land`: `git worktree remove <copy>`, never with force, and `git branch -D trio/<name>`. The steps stay in the repository, under `refs/trio/<run>`. Put what you decided alone, and whether it was measured, into the log: `trio.py note '…'`.
 
 Then one message, when all that was asked for is in or nothing can go on. For one small change a few lines do. Leave out what is empty:
 

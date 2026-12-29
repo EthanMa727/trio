@@ -427,18 +427,17 @@ def cmd_prepare(a):
     lines = git(["diff", "-U0", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", base, commit], top, raw=True)
     make_run("review", a, pid, source, top, t, pats, items, held, {"commit": commit, "base": base, "subject": subject,
              "profile": seen, "rest": len(entries) - len(todo), "into": into, "request": asked, "branch": branch, "first": bool(opens),
-             "vote": words("vote.md").format(request=request(pid, branch, True), into=into) if into else "", "tree": git(["rev-parse", commit + "^{tree}"], top).strip(),
+             "vote": words("vote.md").format(request=asked, into=into) if into else "", "tree": git(["rev-parse", commit + "^{tree}"], top).strip(),
              "change": digest(re.sub(rb"(?m)^(?:@@ |index |(?:dis)?similarity ).*\n", b"", lines))},  # the same change, wherever the branch stands
              "commit %s %r against %s%s" % (commit, subject, base[:12], ", for a vote on merging it into " + into if into else ""))
 
 
-def request(pid, branch, shown=False):
-    """What Ethan asked for with this branch of work, word for word. To compare it, without the blank lines: one more says nothing new."""
+def request(pid, branch):
+    """What Ethan asked for with this branch of work, word for word, for the vote."""
     path = os.path.join(HOME, "projects", pid, "requests", branch + ".md")
-    lines = [x.rstrip() for x in read(path).strip().splitlines() if shown or x.strip()]
-    if not lines:
+    if not read(path).strip():
         raise Stop("write %s first: what Ethan asked for with this branch, word for word, nothing of yours. The change is judged by it" % path)
-    return "\n".join("> " + x for x in lines)
+    return re.sub("(?m)^", "> ", read(path).strip())
 
 
 def answers(rid, pid):
@@ -642,12 +641,13 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
 
 box = lambda d, s: next(x for x in (os.path.join(d, "material-" + s), os.path.join(d, "material")) if os.path.isdir(x))  # noqa: E731 · its own part, or all
 none_of = lambda sees, s: ": neither a page nor a text in it" * (sees.get(s) == [])  # noqa: E731
-runs_of = lambda pid: [(x, load(os.path.join(x, "run.json"), {})) for x in glob.glob(os.path.join(HOME, "runs", glob.escape(pid), "*"))]  # noqa: E731
+alike = lambda r: dict(r, request=re.sub(r"[ \t]*\n(>[ \t]*\n)*", "\n", r["request"])) if r.get("request") else r  # noqa: E731 · to compare
+runs_of = lambda pid: [(x, alike(load(os.path.join(x, "run.json"), {}))) for x in glob.glob(os.path.join(HOME, "runs", glob.escape(pid), "*"))]  # noqa: E731
 
 
 def rundir(rid):
     for d in glob.glob(os.path.join(HOME, "runs", "*", glob.escape(rid))):
-        return d, load(os.path.join(d, "run.json"))
+        return d, alike(load(os.path.join(d, "run.json")))
     raise Stop("no run %r" % rid)
 
 
@@ -1090,7 +1090,7 @@ def cmd_land(a):
     finish = final and len(mild) == len({*against} & {*SEATS}) and no <= {*against.values(), LOOK % vote["commit"][:12]}
     mild = mild if len(mild) == len(against) else {}
     noes = ["%s %s" % (ALL[s], r["id"]) for r, who, *_ in sorted(before, key=lambda x: x[0]["id"]) if r["id"] > last for s in who]
-    now = lambda: (team(pid)[3], request(pid, one["branch"]), at(top, ref), away(top, rules, ref) if remote else "")  # noqa: E731
+    now = lambda: (team(pid)[3], alike({"request": request(pid, one["branch"])})["request"], at(top, ref), away(top, rules, ref) if remote else "")  # noqa: E731
     line, (seen, asked, here, far) = "%s..%s into %s" % (base[:7], tip[:7], into), now()  # stops at a line that cannot be read
     # One commit without the steps, as nobody voted on them. Its Record line leads from any line of code to the run folder.
     mine = lambda c: c not in (None, "", tip) and older(top, c, c) and [base, one["tree"], one["id"]] == git(  # noqa: E731
