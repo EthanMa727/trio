@@ -60,7 +60,7 @@ Folder <path>, goes into <branch>. **Next:** <the one next step, with its run>
    - the parts, who does each and why, and what runs side by side;
    - what gets installed or downloaded, with its source, and its size if it is large, or "nothing";
    - the settings (`work.md`, § 1), if there are none yet, in plain words: what may go to OpenAI and Google, where the work goes in, what is pushed;
-   - how long you will work on it, and how many calls to each member for each milestone, not for the whole, as a milestone is cut in two now and then: four at most to one member, a piece or the foundation, two votes and a look; Gemini has votes and a look only where there are pages or texts;
+   - how long you will work on it, and how many calls to each member for each milestone, not for the whole, as a milestone is cut in two now and then. Four at most to one member: a piece, two votes and a look. In the one milestone with the foundation, which Codex reads, too, five at most to Codex. Gemini has votes and a look only where there are pages or texts;
    - what is left out, and one question.
 
    Save it as `proposal.md` beside `project.md` before you send it, and below it the settings line by line, with the duties: the yes may reach another session. It covers all that the message names, and nobody asks for that again. Save the settings then.

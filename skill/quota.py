@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """What the two clients say of themselves: their version, what is left of each quota, and which models there are.
 
-It calls no model and sends nothing of a project. "unknown" stands where a client says nothing. The lists of models and the
-versions are kept in ~/.trio/models.json (or TRIO_HOME), so that a change is seen. Python 3.9+, standard library only.
+It calls no model and sends nothing of a project. "unknown" stands where a client says nothing. The models, each with its efforts
+and whether it is the default, and the versions are kept in ~/.trio/models.json (or TRIO_HOME), so that a change is seen. Python 3.9+, standard library only.
 """
 import calendar, contextlib, importlib.util, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 
@@ -105,18 +105,21 @@ def main():
     known = trio.load(path, {})
     for name in ("Codex", "Gemini"):
         version, left, models, whole = out[name]
-        was = known.get(name) or {"seen": "", "version": None, "models": []}
+        was = known.get(name) or {"seen": "", "version": None, "models": {}}
+        old = was["models"] if isinstance(was["models"], dict) else dict.fromkeys(was["models"])  # until 29 Dec 2026 only their names were kept
         print("%s %s · %s" % (name, version or "(version unknown)", " · ".join(left) or "quota unknown"))
         print("  models: " + (", ".join("%s (%s)" % x if x[1] else x[0] for x in models.items()) or "unknown"))
-        new, gone = [x for x in models if x not in was["models"]], [x for x in was["models"] if x not in models]
-        if was["models"] and models and whole and (new or gone):
-            print("  CHANGED since %s: %s%s" % (was["seen"], "; ".join(k + ", ".join(v) for k, v in (("new ", new), ("gone ", gone)) if v),
+        new, gone = [x for x in models if x not in old], [x for x in old if x not in models]
+        other = ["%s is (%s), was (%s)" % (x, y or "no word on it", old[x] or "no word on it") for x, y in models.items()  # its efforts, or the default
+                 if old.get(x) is not None and {*re.split(r"\W+", y)} != {*re.split(r"\W+", old[x])}]
+        if old and models and whole and (new or gone or other):
+            print("  CHANGED since %s: %s%s" % (was["seen"], "; ".join([k + ", ".join(v) for k, v in (("new ", new), ("gone ", gone)) if v] + other),
                   ". If you would use a new one: what do independent tests say? Then put ~/.trio/models.md right" * bool(new)))
         if version and was["version"] and was["version"] != version:
             print("  CHANGED since %s: version %s before. Before a real task: tools/smoke.py in the repository of Trio, ~/trio" % (was["seen"], was["version"]))
         if version or models and whole:
             known[name] = {"seen": time.strftime("%a %d %b %Y"), "version": version or was["version"],
-                           "models": list(models) if models and whole else was["models"]}
+                           "models": models if models and whole else was["models"]}
     trio.write(path, known)
     print("Claude · not to be read from here: the app's usage tool, or /usage in a terminal", flush=True)
     os._exit(0)  # without a wait for a thread that still hangs on such a pipe
