@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="530" viewBox="0 0 1280 530" role="img" aria-labelledby="title desc">
+  <title id="title">Trio — one example of parallel work in Claude Code</title>
+  <desc id="desc">Claude plans a bill splitter for three flatmates. Codex drafts the calculation, Claude builds the interface and Gemini writes tests at the same time. Claude integrates and tests the result in a Git worktree.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2=".9" y1="0" y2="1">
+      <stop stop-color="#08111f"/><stop offset=".5" stop-color="#0c192b"/><stop offset="1" stop-color="#060d18"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" x2=".9" y1="0" y2="1">
+      <stop stop-color="#83fff0"/><stop offset="1" stop-color="#53a1ff"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1.15" fill="#8db7e0" opacity=".15"/>
+    </pattern>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <style>
+      text {font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; fill:#f3f7ff}
+      .mono {font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+      .heading {font-weight:650; font-size:32px; letter-spacing:-.6px}
+      .detail {font-size:24px; fill:#c4d4e8}
+      .ink {fill:none; stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect width="1280" height="530" rx="22" fill="url(#bg)"/>
+  <rect y="119" width="1280" height="410" rx="22" fill="url(#grid)"/>
+  <path d="M44 118h1192" stroke="#33445c"/>
+  <!-- The three tracks share one entry point. -->
+  <g fill="none" stroke="url(#brand)" stroke-width="9" stroke-linecap="round">
+    <path d="M49 44h53L76 91"/><path d="M57 60h18L65 78"/><path d="M105 65 91 90h19"/>
+  </g>
+  <text x="130" y="88" font-size="64" font-weight="750" letter-spacing="-3">Trio</text>
+  <text class="mono" x="1227" y="75" text-anchor="end" font-size="26"><tspan fill="#62ecd4">/trio</tspan><tspan fill="#cfdaeb"> Build a bill splitter for three flatmates.</tspan></text>
+  <text text-anchor="middle" x="640" y="144" class="mono" font-size="18" letter-spacing="3" style="fill:#9db6d0">IN PARALLEL</text>
+  <g fill="none" stroke="#58e6ce">
+    <path d="M225 300H255C335 300 317 206 390 206H431 M849 206H890C963 206 945 300 1025 300H1055" stroke-width="10" opacity=".23" filter="url(#glow)"/>
+    <path d="M225 300H255C335 300 317 206 390 206H431 M849 206H890C963 206 945 300 1025 300H1055" stroke-width="3"/>
+    <path d="m403 200 7 6-7 6m492 -12 7 6-7 6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g fill="none" stroke="#ffb188">
+    <path d="M225 300H255C335 300 317 322 390 322H431 M849 322H890C963 322 945 300 1025 300H1055" stroke-width="10" opacity=".23" filter="url(#glow)"/>
+    <path d="M225 300H255C335 300 317 322 390 322H431 M849 322H890C963 322 945 300 1025 300H1055" stroke-width="3"/>
+    <path d="m403 316 7 6-7 6m492 -12 7 6-7 6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g fill="none" stroke="#92afff">
+    <path d="M225 300H255C335 300 317 438 390 438H431 M849 438H890C963 438 945 300 1025 300H1055" stroke-width="10" opacity=".23" filter="url(#glow)"/>
+    <path d="M225 300H255C335 300 317 438 390 438H431 M849 438H890C963 438 945 300 1025 300H1055" stroke-width="3"/>
+    <path d="m403 432 7 6-7 6m492 -12 7 6-7 6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(430 206)">
+    <rect x="0" y="-48" width="420" height="96" rx="16" fill="#102b34" stroke="#58e6ce" stroke-opacity=".57" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="5" fill="#58e6ce"/><circle cx="420" cy="0" r="5" fill="#58e6ce"/>
+    <g class="ink" stroke="#58e6ce" transform="translate(51 0)"><path d="m-16-14 14 14-14 14M3 14h15"/></g>
+    <path d="M96-26v52" stroke="#58e6ce" opacity=".29"/>
+    <text x="119" y="-4" class="heading" style="fill:#58e6ce">Codex</text>
+    <text x="119" y="28" class="detail">Drafts the calculation</text>
+  </g>
+  <g transform="translate(430 322)">
+    <rect x="0" y="-48" width="420" height="96" rx="16" fill="#30242a" stroke="#ffb188" stroke-opacity=".57" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="5" fill="#ffb188"/><circle cx="420" cy="0" r="5" fill="#ffb188"/>
+    <g class="ink" stroke="#ffb188" transform="translate(51 0)"><rect x="-20" y="-16" width="40" height="32" rx="5"/><path d="M-20-5h40M-9-5v20M-12-10.5h1M-5-10.5h1"/></g>
+    <path d="M96-26v52" stroke="#ffb188" opacity=".29"/>
+    <text x="119" y="-4" class="heading" style="fill:#ffb188">Claude</text>
+    <text x="119" y="28" class="detail">Builds the interface</text>
+  </g>
+  <g transform="translate(430 438)">
+    <rect x="0" y="-48" width="420" height="96" rx="16" fill="#192747" stroke="#92afff" stroke-opacity=".57" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="5" fill="#92afff"/><circle cx="420" cy="0" r="5" fill="#92afff"/>
+    <g class="ink" stroke="#92afff" transform="translate(51 0)"><path d="M-8-18h16M-5-18V-5L-17 13q-2 5 4 5h26q6 0 4-5L5-5v-13M-10 3h20"/><path d="M-2 10h1m6 2h1"/></g>
+    <path d="M96-26v52" stroke="#92afff" opacity=".29"/>
+    <text x="119" y="-4" class="heading" style="fill:#92afff">Gemini</text>
+    <text x="119" y="28" class="detail">Writes the tests</text>
+  </g>
+  <g transform="translate(159 300)" text-anchor="middle">
+    <circle r="68" fill="#ffb188" opacity=".15" filter="url(#glow)"/>
+    <circle r="74" stroke="#ffb188" fill="none" opacity=".5" stroke-dasharray="1.6 8.09" stroke-width="5"/>
+    <circle r="62" stroke="#ffb188" stroke-width="2" fill="#0b1828"/>
+    <circle r="51" fill="#ffb188" opacity=".065"/>
+    <g class="ink" stroke="#ffb188"><rect x="-28" y="-27" width="56" height="54" rx="9"/><path d="M-16-35v7m16-7v7m16-7v7m-32 56v7m16-7v7m16-7v7M-36-15h8m-8 15h8m-8 15h8m56-30h8m-8 15h8m-8 15h8M-13 0H-2Q3 0 3-6v-3Q3-13 8-13h5M-2 0Q3 0 3 6v3Q3 13 8 13h5M4 0h9"/></g>
+    <text y="122" class="heading">Claude</text>
+    <text y="157" class="detail">Plans and assigns</text>
+  </g>
+  <g transform="translate(1121 300)" text-anchor="middle">
+    <circle r="68" fill="#7bccff" opacity=".15" filter="url(#glow)"/>
+    <circle r="74" stroke="#7bccff" fill="none" opacity=".5" stroke-dasharray="1.6 8.09" stroke-width="5"/>
+    <circle r="62" stroke="#7bccff" stroke-width="2" fill="#0b1828"/>
+    <circle r="51" fill="#7bccff" opacity=".065"/>
+    <g class="ink" stroke="#7bccff"><circle cx="-17" cy="-22" r="7"/><circle cx="-17" cy="22" r="7"/><circle cx="17" cy="-14" r="7"/><path d="M-17-15v30m0-1C-17-4 17 11 17-7"/></g>
+    <text y="122" class="heading">Git worktree</text>
+    <text y="157" class="detail">Claude integrates</text>
+  </g>
+</svg>

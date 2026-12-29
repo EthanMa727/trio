@@ -1,61 +1,166 @@
-# Trio
+# ![Trio — Claude assigns a bill splitter's calculation to Codex and its tests to Gemini, builds the interface in parallel, then integrates the work in Git.](docs/images/trio.svg)
 
-A Claude Code skill for one person's three-member AI team.
-- **Claude leads.** It plans, writes code, verifies and decides.
-- **Codex and Gemini** take the duties set for each project. They work through their own command-line clients (`codex`, `agy`) and use only the owner's existing subscriptions.
+**Run Claude, Codex and Gemini as one team in Claude Code.** Give Claude a brief. The Trio skill helps it compare three independent plans, assign work in parallel and bring the results together in Git.
 
-It runs on the Mac. What Trio is to become, and the next steps, are in `docs/plan.md`.
-- **Plain words.** After one `/trio` in a session Ethan says what is needed, such as "fix this". Claude builds it in a copy of its own. Codex sees the whole change, Gemini its pages and texts, both with Ethan's words, and all three vote; where there is no page and no text, Codex and Claude do. A first vote holds 150,000 characters at most, so that the repairs fit into the second. If all say yes and the project's own checks pass, it is merged and pushed, and Ethan gets one report. Only two things stand against a change: something that was asked for and does not work, and a fault that is met in use and does real harm. Everything else goes on a list. There are two rounds at most; after the second Claude finishes it: what is rated high is repaired with a test, or has nothing to do with the request and is no worse than before, and whoever had a vote in it looks once at what has changed. The report says so at the top. Ethan is asked only about what is missing, a possible credential, the files that rule the AIs, and what cannot be finished so. "Take it back" undoes it.
-- **A whole project.** Ethan gives a paragraph. All three write a plan, each alone, and judge the three plans without names; Claude takes the best and Ethan says yes once. The parts go to whoever is fit for them and has quota left, side by side where they can. In between nobody votes, and only what keeps others from going on stops anything. Each milestone gets the vote above, and at the end somebody who built none of it tries it out as a user would. Then Ethan gets one report.
-- **`/trio`** alone shows or sets the team and the settings of the current Git project: each member's duties, model and effort, the folders that may be sent, the branch that changes go into, and the checks that must pass. Ethan approves them once.
-- **`/trio review [commit]`** reviews one commit, by default the latest. A merge commit is refused: name one of the commits it brought in. The steps:
-  1. Claude writes its own pass first.
-  2. Codex reviews all of it and Gemini the pages and texts, each in its own temporary copy, with their clients' read-only modes.
-  3. Claude verifies their claims.
-  4. One report says who found what, what was verified, and which reviews were missing and why.
-- **`/trio ask <question>`** puts one question to Codex and Gemini, with only the files Ethan names. They answer separately, Claude writes its own answer first, and the report sets out where they agree and differ. With `--web` it is research, from any folder and without any project file: all three search, each alone; then each reads the other answers without names and says what is wrong, better or changed; where they differ the page decides, and Ethan gets one report. Codex also opens pages and splits the work among sub-agents; Gemini only searches.
-- A skill, or for research an MCP server, can be added by name to a call (`skill/SKILL.md`).
+For a whole project, a fresh agent tries the finished app against your original brief. You get one report covering what worked, where the team disagreed and what remains unverified.
 
-## Install
+[Quick start](#quick-start) · [Commands](#commands) · [Parallel work](#parallel-work) · [A real run](#a-real-run) · [Merge rules](#merge-rules) · [Data and permissions](#data-and-permissions)
+
+## Quick start
+
+Trio is a personal tool tested on **macOS**. Windows is unverified. You'll need Git, Python 3.9+, Claude Code, the Codex CLI (`codex`) and the Antigravity CLI (`agy`) for Gemini. Sign in with your existing subscriptions. Trio needs no API keys.
+
+From the root of this repository, run the installer in a terminal.
 
 ```bash
-./install.sh            # copies skill/ to ~/.claude/skills/trio/
-./install.sh --remove   # removes it
+./install.sh
 ```
 
-It needs Git, Python 3.9 or later, and the `codex` and `agy` clients, each logged in with a subscription. It adds no hooks, settings or global rules. On Windows, run it in Git Bash.
+This copies the skill to `~/.claude/skills/trio/` without adding hooks, global rules or a background service. Run it again to update. Use `./install.sh --remove` to remove the skill and keep your records.
 
-## What is sent
+Open Claude Code in a Git project and inspect the team.
 
-`skill/trio.py prepare` builds the material from Git objects only, never from the working tree:
-- one diff section per changed file;
-- the full text of each changed file after the change. Of a file that was there before and has more than 90,000 characters, such as a lock file, only what changed.
+```text
+/trio
+```
 
-Before anything is sent:
-- **Excluded files** are held back: the defaults, such as `.env*`, `id_*`, keys and `*secret*`, and the profile's `never send`. This covers the renames and exact copies that Git finds, out of an excluded path.
-- **Not sent at all:**
-  - links and submodules;
-  - binary files and text that is not UTF-8;
-  - unsafe names.
-- **Credential scan.** A small, pattern-based scan of everything a member receives stops the call before anything is written. Where the project's settings say what may be sent, a hit in a file holds back that file instead. It knows the usual key formats, and a quoted value right behind a name such as `password`, or `DB_PASSWORD` if the value has a digit. It misses other forms, such as a quoted key, as in JSON, a value without quotes, a default inside a call or a password inside a URL.
-- **Scope.** `prepare` prints the project folder, the commit, the files sent and held back, the recipients and any exception. Inside the folders that Ethan approved in the project's settings, Claude goes on. Anywhere else it tells Ethan first: in one line if the request named that scope, otherwise in full, with a question, and it waits.
+If you can share the latest commit with OpenAI and Google, try a review in the same session.
 
-The clients are called without any bypass flag and cannot write. Each reads its own copy of the material and the system's own files, not the home folder: Codex by a permission profile, agy by an agent with a reading tool and rules that refuse the rest. Their environment is an allow-list without API keys. In a task with project files neither has the web; a research question (`ask --web`) opens it and takes no project file.
+```text
+What could break in the last commit?
+Review it with the team.
+```
 
-## Layout
+Claude shows the scope, records its own review before reading the others, then checks their findings against the commit. A review leaves your project untouched.
 
-| Path | What |
-|---|---|
-| `skill/SKILL.md`, `skill/work.md`, `skill/project.md` | The flows Claude follows; the second goes from a request to the merge, the third from a paragraph to a finished project |
-| `skill/trio.py` | The helper: `project`, `alias`, `prepare`, `ask`, `run`, `status`, `answer`, `land`, `note` |
-| `skill/quota.py` | Prints what the clients report: the quota that is left, and the models |
-| `skill/brief.md`, `skill/vote.md`, `skill/ask.md`, `skill/research.md`, `skill/second.md` | The briefs each member receives, for a review, with what a vote adds to it, a question, research on the web and the second look at it |
-| `tests/test_trio.py` | The offline checks, with fake clients |
-| `tools/smoke.py` | Smoke-tests the real clients the way Trio calls them, on synthetic material |
-| `docs/plan.md` | The only plan: vision, working rules, steps |
-| `docs/reference.md` | How this version works, with the verified client calls |
-| `docs/archive/` | History; nothing in it is in force |
+## Commands
 
-Run the checks with `python3 -I -B -m unittest discover -s tests -q`.
+Use any of these to start a session. After the first `/trio`, plain language works.
 
-The rules follow ideas from others, all under the MIT licence; no text or code was copied. Approving once, a limit of rounds and what "done" means: [skyhook-skills](https://github.com/skyhook-io/skyhook-skills), [superpowers](https://github.com/obra/superpowers) and [adversarial-fix-loop-skill](https://github.com/cambium-earth/adversarial-fix-loop-skill). Research in two looks: [model-crosscheck](https://github.com/SameerKhan/model-crosscheck), [agent-council](https://github.com/yogirk/agent-council) and [council-skill](https://github.com/tsenart/council-skill). Checks on the very commit that goes in: [gastown](https://github.com/gastownhall/gastown). The `Record:` line: [Entire](https://github.com/entireio/cli).
+| What you want | What to type in Claude Code |
+| --- | --- |
+| Inspect the team | `/trio` |
+| Review one commit | `/trio review` or `/trio review HEAD~1` |
+| Review a range | `/trio review HEAD~2..HEAD` |
+| Ask about a file | `/trio ask Which setup steps are missing from README.md?` |
+| Research the web | `/trio ask --web How does SQLite handle two simultaneous writers?` |
+| Make a change | `/trio Keep the filters selected when I reload the page.` |
+| Undo a change | `/trio Take the last Trio merge back.` |
+
+`review` and `ask` never edit, commit or push. Reviews default to the latest commit. For a merge commit, name a range or one of the commits it brought in. A question uses only the files you name, from `HEAD` by default.
+
+With `--web`, the team researches independently, then usually compares answers with the authors' names removed. Claude opens the sources to settle disputed claims. This works outside Git and takes no project files. You can also [name a skill or a research MCP server](skill/SKILL.md#trio-ask-question).
+
+## Parallel work
+
+```text
+/trio Build a bill splitter for
+three flatmates. Show each share,
+account for every cent and keep
+the split after a reload.
+```
+
+**Who pays the last cent?** Split `$10` three ways and round each share to `$3.33`. You've collected `$9.99`.
+
+Each model writes a plan and judges all three plans with the authors' names hidden. Claude combines the best ideas into one proposal for your approval. It lists the behaviours you can test, who will build each part, the time estimate and the expected calls per milestone.
+
+Suppose you agree that the first person listed pays the extra cent. Claude sets the interface in whole cents. With that shared decision, three tasks can start together.
+
+| Member | What each can do with the agreed interface |
+| --- | --- |
+| **Claude** | Builds the page using sample results and saves the split in the browser. |
+| **Codex** | Drafts the calculation for `split(1000, 3)` using integer division and a remainder. |
+| **Gemini** | Writes tests for `[334, 333, 333]` and the sum of the shares, without seeing the implementation. |
+
+**Roles change with the project.** Claude weighs dependencies, model capabilities, past results on similar tasks and remaining quota. Either teammate can research, design, diagnose a fault or draft code and tests. Both return text from read-only clients. Claude checks their work, applies it in a separate Git worktree and runs the project.
+
+**The final check belongs to someone who built none of it.** A fresh Claude sub-agent gets the brief, the agreed checks and the running app. It works out the amounts by hand, enters `$10` and reloads the page. The shares should still read **`$3.34`, `$3.33` and `$3.33`**, in that order.
+
+This example builds on [Trio's flatmate trial](docs/plan.md#5-steps). An independent tester caught all three faults deliberately introduced into a copy of the app, even though its 38 tests passed.
+
+## A real run
+
+One project let users connect a workspace to their own server. The first complete build passed its tests in **26 minutes**. The team still found a case where a server sending one byte at a time could keep everyone waiting.
+
+![Five milestones took 164 minutes against a 120-minute estimate. Ten voting rounds and five follow-up reviews yielded 21 confirmed high-severity findings, four introduced by fixes. All nine acceptance checks passed.](docs/images/project-run.svg)
+
+Of the 21 confirmed high-severity findings, four came from fixes to earlier problems. The [run record](docs/plan.md#5-steps) puts total work at **164 minutes**, including 37 minutes waiting for reviews. All nine acceptance checks passed. In three of the five milestones, only Claude and the tests checked the final repair.
+
+## Merge rules
+
+A single change and each milestone of a larger project follow the same process.
+
+1. **Vote on the change.** Claude and Codex check the whole change against your request. Gemini votes on pages and text where present. This filter applies only to reviews and votes. The first vote normally allows 150,000 characters per reviewer, leaving room for repairs in the second.
+2. **Resolve objections.** Missing requirements and faults that cause real harm can block a merge. Smaller findings go on a follow-up list. After two rounds, Claude can finish repairs with evidence and a focused review of the fixes. Missing requirements still need a vote once built. The report identifies final edits checked only by Claude and the tests.
+3. **Check the exact commit.** Trio runs the project's checks on the single commit intended for the target branch. Leave `push to` unset for a local merge. Once you approve a remote in the profile, merges can push automatically.
+4. **Keep a way back.** The report lists the commit, checks, unresolved findings and how to revert. A `Record:` line in the commit message links the change to its local run. Undoing a change creates a new revert commit.
+
+> **Review limits.** A retry can lose an earlier high-severity finding, and the helper can accept an empty or unrated findings list. For important changes, keep merges local and read each attempt's original answers before pushing. See the [voting rules](docs/reference.md#voting-and-merging).
+
+## Data and permissions
+
+Before changing an existing project for the first time, Claude proposes a profile for your approval. Pick a branch that doesn't deploy. Check the effective settings with `/trio` after each edit. Saying **stop** pauses new sends and merges for that project until you lift the stop.
+
+| Setting | What it controls |
+| --- | --- |
+| `may send` and `never send` | Which project files can go to OpenAI and Google. Use specific repository-relative paths. A single `/` allows the whole project, subject to exclusions. |
+| `gemini.sees` | Which names count as pages or text. A custom list replaces the defaults. |
+| `ask first` | Extra paths that need your decision before merging, alongside built-in rules for agent and CI files. |
+| `merge into`, `checks` and `push to` | The target branch, local check command and optional remote. |
+
+If you edit the profile by hand, save it as UTF-8 without a byte order mark and avoid `..` paths. The parser can miss a first-line rule or interpret `../` as the project root.
+
+<details>
+<summary><strong>What exactly leaves the machine?</strong></summary>
+
+Trio prepares reviews from Git objects. Each review includes the commit subject, a diff and normally the full text of changed files. A vote also includes your request. For a modified file over 90,000 characters, Trio sends the diff alone.
+
+Each client gets its own temporary copy. Trio disables web access for Codex and Gemini calls that carry project files. The Antigravity CLI also keeps its own conversation history.
+
+Trio excludes common secret files, symlinks, submodules, binaries and non-UTF-8 content. Its pattern scan can miss credentials, including passwords inside URLs. Keep sensitive paths excluded and check the scope before sending. Use only public information in web questions.
+
+Read the [material rules](docs/reference.md#material), [client limits](docs/reference.md#clients) and [open findings](docs/reference.md#open-findings) before using Trio on sensitive projects.
+
+</details>
+
+<details>
+<summary><strong>Where do settings, progress and evidence live?</strong></summary>
+
+- `~/.trio/projects/<id>/team.md` holds the project profile. [See a complete example](skill/work.md#1-the-settings-once-for-a-project).
+- `project.md` and `log.md` beside it track assignments, decisions and the next step across sessions.
+- `~/.trio/runs/<id>/<run>/` contains the material, answers, verdicts and check output. Treat these records as private.
+- `~/.trio/models.md` holds observations from past tasks. Claude uses these when allocating work.
+
+To see available models and the quota Codex and Gemini report, run the following in a terminal. Check Claude's quota separately.
+
+```bash
+python3 -I ~/.claude/skills/trio/quota.py
+```
+
+Check the default model and effort levels too. These can change without triggering a model-list alert.
+
+</details>
+
+## Inside Trio
+
+| Start here | What you'll find |
+| --- | --- |
+| [Skill](skill/SKILL.md) · [Single change](skill/work.md) · [Whole project](skill/project.md) | Instructions Claude follows for each kind of work. |
+| [Git and client helper](skill/trio.py) · [Quota helper](skill/quota.py) | Python standard library code for preparing material, running clients and checking merges. |
+| [Reference](docs/reference.md) · [Plan and trials](docs/plan.md) | Decisions, measured results, tested client versions and open findings. |
+| [Offline tests](tests/test_trio.py) · [Live probes](tools/smoke.py) | Fake clients for local tests. Live probes use real subscriptions and synthetic material. |
+
+Run the offline suite from the repository root.
+
+```bash
+python3 -I -B -m unittest discover -s tests -q
+```
+
+<details>
+<summary><strong>Projects that informed Trio</strong></summary>
+
+- Planning and bounded reviews draw on [skyhook-skills](https://github.com/skyhook-io/skyhook-skills), [Superpowers](https://github.com/obra/superpowers) and [adversarial-fix-loop-skill](https://github.com/cambium-earth/adversarial-fix-loop-skill).
+- Independent answers and cross-checking draw on [Model Crosscheck](https://github.com/SameerKhan/model-crosscheck), [agent-council](https://github.com/yogirk/agent-council) and [Council Skill](https://github.com/tsenart/council-skill).
+- [Orca](https://github.com/stablyai/orca) informed task dependencies and quota awareness, [Gas Town](https://github.com/gastownhall/gastown) the checks on the final commit, and [Entire](https://github.com/entireio/cli) the record in the commit message.
+
+</details>
