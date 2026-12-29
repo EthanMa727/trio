@@ -46,7 +46,7 @@ OWN = r"[A-Za-z0-9][\w-]{0,63}"  # a skill without a folder: one of Codex's own,
 ODD = r"(?:^|[,;，、；])[\s`'\"“”‘’]*[!！-]|[#{}\\【】「」·＊／．。？]|\[\^|\[\[:|\[[^]]*[,;，、；/]|[^\s,;，、；]\s+[^\s,;，、；]"
 UP = r"(?:^|[\s,;，、；/])\.\.+(?:$|[\s,;，、；/])"  # a path that leads out of the project
 LOOK = "what has changed since the last vote needs one look, which is no vote (prepare %s..HEAD, then run it)"
-RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day")  # what a profile grants
+RULES = ("may send", "no secret in", "merge into", "push to", "checks", "ask first", "calls a day", "without")  # what a profile grants
 RULED = [".github/", ".gitlab-ci.yml", ".claude/", ".codex/", ".gemini/", ".agents/", ".agent/", ".mcp.json", "CLAUDE*.md", "AGENTS*.md",
          "GEMINI*.md"]  # what the AIs or the CI may do: for Ethan first, in every project
 TAME, UMASK = set(), []  # exact paths from the profile's "no secret in"
@@ -147,6 +147,9 @@ def team(pid, sets=()):
             raise Stop("%s: review %r, model %r, effort %r or what it sees is not plain; review is yes or no" % (s, v, c["model"], c["effort"]))
         c["effort"] = c["effort"] or EFFORT[s]
     t["gemini"]["sees"] = t["gemini"]["sees"] or SEES
+    for s, end in filter(None, [goes(pid)["without"]]):  # Ethan has let the other one stand in for it, which then reads all
+        t[s].update(review="no", out=end)
+        t["gemini"]["sees"] = "*" if s == "codex" else t["gemini"]["sees"]
     return t, never, path, digest(text)
 
 
@@ -167,6 +170,15 @@ def goes(pid):
     if out["merge into"] and not (out["may send"] and out["checks"] and bool(out["push to"]) == bool(out["address"])):
         raise Stop("the profile names a branch to merge into, so it must also say 'may send: a/, b/' ('/' is the whole project), "
                    "'checks: COMMAND' and, where there is a remote, 'push to: NAME, ADDRESS'")
+    if out["without"]:
+        try:
+            seat, end = out["without"]
+            left = time.mktime(time.strptime(end, "%Y-%m-%dT%H:%M")) - time.time()
+        except ValueError:
+            seat, left = "", 0
+        if seat.lower() not in SEATS or left > 86400:
+            raise Stop("the profile's line 'without: codex, 2026-12-29T21:15' names one member, and a time at most 24 hours from now")
+        out["without"] = [seat.lower(), end] if left > 0 else []  # it ends by itself
     for k in ("ask first", "may send"):  # "/" is the whole project
         out[k] = [re.sub(r"^(?:\.?/)+(?=.)", "", x) if x.strip("./") else "/" if k == "may send" else "*" for x in out[k]]
     return out
@@ -315,7 +327,7 @@ def cmd_project(a):
     rules["push to"] = ", ".join(x for x in (rules["push to"], rules.pop("address")) if x)
     seen = {"gemini.sees" + " (by default)" * (sees == SEES): [x for x in listed(sees) if sees != SEES or any(excluded(p, [x]) for p in files)]}
     for k, v in {"never send (besides the defaults)": never, **seen, **rules}.items():
-        if isinstance(v, list) and k != "merge into":  # a line with a slip in it guards nothing, without a word
+        if isinstance(v, list) and k not in ("merge into", "without"):  # a line with a slip in it guards nothing, without a word
             v = ["%s (%s)" % (x, sum(p == x if k == "no secret in" else not barred([x], p) if k == "may send" else excluded(p, [x])
                                      for p in files) or "names no file today") for x in v]
         print("%s: %s" % (k, (v if isinstance(v, str) else ", ".join(v)) or "nothing"))
@@ -602,10 +614,15 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
         print("skill $%s: Codex's own, not for Gemini" % x)
     for p, why in held:
         print("- not sent: %r (%s)" % (p, why))
+    for who in [SEATS[s] for s in asked if fields.get("into")]:  # one that was out is back: what is on the branch, less what a note says it has read
+        past = re.split("· note: %s has read " % who, read(os.path.join(HOME, "projects", pid, "log.md")))[-1]
+        owed = [x for x in dict.fromkeys(re.findall(r" as (\w{12}), .*; %s has still to read this" % who, past)) if older(top, x, fields["base"])]
+        if owed:
+            print("%s has still to read what went in without it: %s (work.md, § 6)" % (who, ", ".join(owed)))
     if kind == "research":
         print("web: %s" % " · ".join("%s %s" % (SEATS[s], SAY["web"][s]) for s in asked))
     for s, c in t.items():
-        print("%s: %s · model %s · effort %s" % (SEATS[s], "not asked" + none_of(sees, s) if s not in asked else "answers" if kind != "review"
+        print("%s: %s · model %s · effort %s" % (SEATS[s], "not asked" + none_of(sees, s, t) if s not in asked else "answers" if kind != "review"
               else "reviews%s" % (" %d of these: %s" % (len(sees[s]), ", ".join(sees[s])) if s in rest else ""), c["model"] or "default", c["effort"] or "default"))
     print("recipients: %s%s" % (", ".join(["%s (%s)" % (VENDORS[s], SEATS[s]) for s in asked] +
                                           ["%s (MCP server, Codex)" % u.split("/")[2] for u in mcp]),
@@ -617,7 +634,7 @@ def make_run(kind, a, pid, source, top, t, pats, items, held, fields, head):  # 
 
 
 box = lambda d, s: next(x for x in (os.path.join(d, "material-" + s), os.path.join(d, "material")) if os.path.isdir(x))  # noqa: E731 · its own part, or all
-none_of = lambda sees, s: ": neither a page nor a text in it" * (sees.get(s) == [])  # noqa: E731
+none_of = lambda sees, s, t: ": neither a page nor a text in it" if sees.get(s) == [] else ": out until " + t[s]["out"] if t[s].get("out") else ""  # noqa: E731
 alike = lambda r: dict(r, request=re.sub(r"[ \t]*\n(>[ \t]*\n)*", "\n", r["request"])) if r.get("request") else r  # noqa: E731 · to compare
 runs_of = lambda pid: [(x, alike(load(os.path.join(x, "run.json"), {}))) for x in glob.glob(os.path.join(HOME, "runs", glob.escape(pid), "*"))]  # noqa: E731
 
@@ -898,7 +915,7 @@ def cmd_status(a):
     seats, head, lines, done = [s for s in SEATS if r["team"][s]["review"] == "yes"], ["Claude done"], [], 0
     for s in SEATS:
         if s not in seats:
-            head.append("%s not asked%s" % (SEATS[s], none_of(r.get("sees", {}), s)))
+            head.append("%s not asked%s" % (SEATS[s], none_of(r.get("sees", {}), s, r["team"])))
             continue
         state, why, info = judge(d, r, s)
         why = ", ".join(x for x in (why, "cleanup unconfirmed" if "unconfirmed" in info else "") if x)
@@ -1033,7 +1050,8 @@ def cmd_land(a):
     says = lambda x, r, s: lets(x, s) if s == "claude" or judge(x, r, s)[0] == "complete" else ""  # noqa: E731 · a part says nothing
     if scan(tip, [("the message", a.message)], ()):  # it goes to the remote, and nobody has seen it
         raise Stop("what looks like a key stands in the message of the commit: take it out")
-    asks = lambda r: [s for s in SEATS if r.get("sees", {}).get(s) != []]  # noqa: E731 · Gemini not where there is no page and no text
+    # Gemini not where there is no page and no text, and neither while the other one stands in for it
+    asks = lambda r: [s for s in SEATS if r.get("sees", {}).get(s) != [] and not r["team"][s].get("out")]  # noqa: E731
     full = lambda x, r: all(judge(x, r, s)[0] == "complete" for s in asks(r))  # noqa: E731
     firm = lambda x, r, s: judge(x, r, s)[0] == "complete" and (lets(x, s) == "no" or hard(x, s))
     runs, before = runs_of(pid), []  # the earlier votes on the same request, or of the same branch: who said no, who did not let it in, was it whole, where
@@ -1171,13 +1189,15 @@ def cmd_land(a):
             ". Two votes have ended without agreement: " + ("there is no third, Claude finishes it" if finish else "what was missing "
             "is built and voted on once more; what else Claude cannot finish is Ethan's: one message"))
         raise Stop("not agreed, so nothing is merged. %s: %s%s" % (line, "; ".join(sorted(no | bad)), hint))
-    yes = "all three said yes" if len(asks(vote)) > 1 else "Codex and Claude said yes, Gemini was not asked" + none_of(vote["sees"], "gemini")
+    yes = "all three said yes" if len(asks(vote)) > 1 else "%s and Claude said yes, %s was not asked%s" % next((
+        ALL[x], ALL[y], none_of(vote["sees"], y, vote["team"])) for x, y in (("codex", "gemini"), ("gemini", "codex")) if x in asks(vote))
     deliver(pid, top, into, new, base, far, rules, "%s as %s, %s (%s); undo: git revert %s%s%s" % (
         line, new[:12], " and ".join(["at Ethan's word"] * bool(a.ethan) + ["Claude settled " + few5(settled)] * bool(settled)) or
         yes, one["id"] + (", after the vote %s and the look %s" % (vote["id"], look["id"] if look else "that Ethan let go")
                                            if vote is not one else ""), new[:12],
         "; changed since both last looked, and seen by Claude alone: " + few5(unseen, len(unseen)) if unseen else "",
-        "; before it a no from " + ", ".join(noes) if noes else ""))
+        "; before it a no from " + ", ".join(noes) if noes else "") + "".join(
+        "; %s has still to read this" % ALL[s] for s in SEATS if vote["team"][s].get("out") and vote["sees"].get(s) != []))
 
 
 def main():

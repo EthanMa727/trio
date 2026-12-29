@@ -23,7 +23,7 @@ push to: origin, https://github.com/OWNER/REPO.git
 - **`ask first`**: whatever else says what the AIs or the CI may do, the script of the checks included. `.github/`, `.claude/`, `CLAUDE.md`, `AGENTS.md` and their like are always for Ethan first.
 - **`push to`**: the remote's name and its address, as `git remote get-url --push NAME` prints it, without a password. **Leave it out at first:** in a real project the first piece of work goes in on this Mac only. When Ethan has read its report and says "push", push the branch by its name once, never with force, and add the line. From then on `land` pushes.
 - **`calls a day: 60`** is the limit for each member without a line. It stops a loop.
-- **The duties** under `## Codex` and `## Gemini` begin with who uses the project, where, and what it need not withstand. Without these words both vote no on finished work, over cases that nobody meets. Where the project does not say, guess, and tell Ethan that it is a guess. Neither has `review: no`: a merge needs Codex's yes, and Gemini's where a page or a text has changed (`gemini.sees`, in `SKILL.md`).
+- **The duties** under `## Codex` and `## Gemini` begin with who uses the project, where, and what it need not withstand. Without these words both vote no on finished work, over cases that nobody meets. Where the project does not say, guess, and tell Ethan that it is a guess. Neither has `review: no`: a merge needs Codex's yes, and Gemini's where a page or a text has changed (`gemini.sees`, in `SKILL.md`). For a member at its limit there is `without`, and nothing else (§ 6).
 
 A pattern that names no file is a slip: count with `git ls-files` before you ask, and with `trio.py project` once the lines are saved.
 
@@ -58,11 +58,11 @@ A pattern that names no file is a slip: count with `git ls-files` before you ask
 | It says | Do |
 |---|---|
 | `a no from …`, or `no yes from …` beside a finding that is rated high or not at all, or beside `MISSING:` and what is not there | **The point is right:** repair it, with a test that fails without the repair, commit, and vote again on the whole change. Take the smallest repair: one that puts something new in the place of what stood there brings its own faults into the next vote. **It is wrong, or a matter of choice:** show it in the change, by a test or by a line in the project's own files, and vote again. **It cannot be shown that way:** one message to Ethan |
-| `no yes from …`, and the member failed, ran out of time, gave an answer with nothing in it, read only a part, or says yes but not plainly (a comment behind it, no line `MISSING:` at all) | Look at `status` for the reason, write it into that run's `verdicts.md` without a vote of yours, and prepare once more. But if either member has rated a point high or not at all, or has named something as missing, go by the row above first: asking again takes nothing back. After a second failure in a row, or with a member at its limit, this merge waits, and other work goes on |
+| `no yes from …`, and the member failed, ran out of time, gave an answer with nothing in it, read only a part, or says yes but not plainly (a comment behind it, no line `MISSING:` at all) | Look at `status` for the reason, write it into that run's `verdicts.md` without a vote of yours, and prepare once more. But if either member has rated a point high or not at all, or has named something as missing, go by the row above first: asking again takes nothing back. At a usage limit do not ask again: go by § 6. After a second failure in a row of another kind this merge waits, and other work goes on |
 | `…, which Claude may settle`: you say yes, and whoever is against it, one or both, misses nothing that was asked for and rates nothing high (after the second vote high points count, too: below) | Settle it. Write `evidence.md` in the run folder, a line for each medium point: that it is wrong, that nobody meets it, or why it is not high and that it is on the list, such as `Codex 2: on the list, nobody is that fast, 5 ms measured: test/page.test.js`. Each names what shows it, or the file that it is about: a test or another file of the project by its path from the root, or an `evidence-….txt` beside it with the command and its output. Then `trio.py land <run> --message '…' --claude ID`, once for each of the two that is against it. A true medium point is neither repaired for this nor taken to Ethan; one that turns out to be high is repaired after all. What was asked for and is not there is never yours to settle |
 | `has said no to exactly this before`, or `…, beside what it said of exactly this in RUN` | Do not ask again in the hope of a yes, or of fewer points: the earlier answer counts, with the points that it had. They are repaired, in a new commit; or, where `land` says that you may settle it, answered in `evidence.md` by their numbers in that earlier answer. Where the last vote has points of that member, too, these keep the plain numbers, and each high one of the earlier answer gets a line that begins with `Before, Codex 2: …` (`Before, Before, …` for the one before that) |
 | `Two votes have ended without agreement: there is no third, Claude finishes it` | You finish it, as below |
-| `what has changed since the last vote needs one look` | The look below is still to come; or a member that was asked gave no whole answer, with a rating for each point; or you have changed something after a look that rated nothing high: then once more. With a member at its limit this merge waits, and other work goes on; if that is for days, one message to Ethan |
+| `what has changed since the last vote needs one look` | The look below is still to come; or a member that was asked gave no whole answer, with a rating for each point; or you have changed something after a look that rated nothing high: then once more. With a member at its limit: § 6 |
 | `exactly this had a no before the last vote` | You have gone back to a version that a member was against. It takes a new commit that repairs its point, or Ethan |
 | `Nobody was asked about this, and Claude may not finish it` | BRANCH, Ethan's words or the settings have changed since the last vote, or a member was out in it: `run` this one after all |
 | `Two votes have ended without agreement: what was missing …` | Build what was asked for and is missing, and have it voted on once more. What cannot be built is Ethan's, and so is all that is neither yours nor missing: one message |
@@ -105,7 +105,7 @@ Then one message, when all that was asked for is in or nothing can go on. For on
 2. For each piece of work: the commit, the rounds, who said no and what answered it, the checks, and what went to whom.
 3. The true findings that you left, with how somebody comes to each, and why. What is not verified.
 4. What you decided alone. Each change of the settings.
-5. What waits, and for whom. A member that is out, or close to its limit.
+5. What waits, and for whom. A member that is out, or close to its limit. What went in without one (§ 6), and whether it has read that by now.
 6. The way back: `git revert <commit>`, or "take it back" in plain words.
 7. After the first piece of work in a project: how many commits the remote lacks, and one question, whether to push. Say that the yes adds `push to`, so that later merges go out without a question.
 
@@ -115,3 +115,30 @@ Then one message, when all that was asked for is in or nothing can go on. For on
 - **`~/.trio/projects/<project>/log.md`** has a line for each call, vote, check, merge, refusal and note, with its time, and says how to undo a merge. What the project's CI says about a pushed commit goes in with `note`, too.
 
 **In a new session,** `git worktree list` names the copies that are still there. The request file and the last lines of `log.md` say where each one stands: go on from there, and ask nothing that they answer.
+
+## 6. A member at its limit
+
+`quota.py` says it (`AT ITS LIMIT`), or a call fails with `usage limit`. Look before each vote and before you hand out a piece of work. If nothing waits for that member, go on and ask nothing.
+
+**The question,** once for each time that a member runs out. One message:
+- who is out, whether it is the five hours or the week, and until when;
+- what waits for it, and how much later that is done if it waits;
+- what a yes means: until then a change goes in on two yeses, yours and the other one's, into the branch under `merge into` and nowhere live. More may slip through, above all without Codex: in two real projects it was against 19 votes, and right in 18. It reads all of it once it is back.
+
+Without a yes the merge waits, and what needs nobody else goes on. An old yes is none: ask for each time anew, and once more if the limit lasts longer than the line below.
+
+**On a yes** put the line that `quota.py` prints into the profile, `without: codex, 2026-12-29T21:15`, and Ethan's words into the log (`trio.py note '…'`). It holds for one member, a day at most, and ends by itself. Ethan can end it at any time: take the line out. Prepare again what was prepared before it. With both out nothing goes in; with you out nothing runs.
+
+**Who takes over:**
+
+| What was the absent one's | Now |
+|---|---|
+| Code that has to run to be right (a database, a server) | A sub-agent of yours, in a worktree of its own |
+| Tests written from the list alone, a study, a page | The other member, but never tests for what it has written itself |
+| Codex's reading of the foundation | The other member; and a new sub-agent that reads the data, the locks, who may do what, and what happens when something fails |
+| A vote or the look, Codex out | Gemini gets the whole change; it is slow and lets much pass. So your own pass comes from **two new sub-agents** that have built none of it and are told nothing of how it was built: one has a copy, a database and six minutes or more, and tries to break it; the other reads the whole diff for faults. Both passes stand in `claude-pass.md`, or your vote is a no |
+| A vote or the look, Gemini out | Codex sees all of it anyway. Your own pass comes from a new sub-agent that opens each page that has changed, as wide as a desktop and as a phone, by keyboard and with odd input, and reads the texts as somebody who has never used it |
+
+Two votes and one look, as ever, by those who are there. What the absent one has said of exactly this change stands.
+
+**When it is back,** and before the next vote, it reads what went in without it. `land` marks each such merge (`Codex has still to read this`), and `prepare` names them until it has. One plain review of all of it, from the commit below the first to the branch: `prepare <first>^..BRANCH --set gemini.review=no` (or `codex.review=no`), in pieces if it is over the limit. What it rates high, and holds, is repaired at once, as a piece of work of its own; the rest goes on the list. Then `trio.py note 'Codex has read <first>^..<last>'`, in these words, as `prepare` goes by them. Before that nothing is called finished, and nothing of it goes to a live branch.

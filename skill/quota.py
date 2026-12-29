@@ -53,7 +53,7 @@ def codex():
         timer.cancel()
         trio.kill(p, signal.SIGKILL)
     version = re.search(r"/(\d[\w.-]{0,30})", str(got.get(0, {}).get("userAgent")))
-    limits, left, models = got.get(1, {}).get("rateLimits") or {}, [], {}
+    limits, left, models, empty = got.get(1, {}).get("rateLimits") or {}, [], {}, []
     if (limits.get("credits") or {}).get("hasCredits"):
         left.append("PAID CREDITS on this account: a call could use them once the quota is gone. Ask Ethan first")
     for w in (limits.get("primary"), limits.get("secondary")):
@@ -61,11 +61,12 @@ def codex():
             span = w.get("windowDurationMins")
             left.append("%s: %d %% left, resets %s" % (SPANS.get(span, "%s minutes" % span if isinstance(span, int) else "some hours"),
                                                        min(max(100 - w["usedPercent"], 0), 100), when(w.get("resetsAt"))))
+            empty += [w.get("resetsAt")] * (100 - w["usedPercent"] < 1)
     for m in got.get(2, {}).get("data") or []:
         if plain(m.get("id")):
             efforts = [e.get("reasoningEffort") for e in m.get("supportedReasoningEfforts") or []]
             models[m["id"]] = "default, " * bool(m.get("isDefault")) + "/".join(e for e in efforts if plain(e))
-    return version and version[1], left, models, not got.get(2, {}).get("nextCursor")
+    return version and version[1], left, models, not got.get(2, {}).get("nextCursor"), empty
 
 
 def agy():
@@ -76,12 +77,13 @@ def agy():
             text = p.communicate(timeout=max(end - time.time(), 0.1))[0]
             out[word] = text if p.returncode == 0 else ""
         trio.kill(p, signal.SIGKILL)
-    left, models = [], {}
+    left, models, empty = [], {}, []
     for group, span, rest, reset in (x.split("\t") for x in out["usage"].splitlines() if x.count("\t") == 3):
         share, at = re.fullmatch(r"(\d{1,3})(?:\.\d+)?%", rest), re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)Z", reset)
         if group.startswith("Gemini") and share:  # the other group is for Claude and GPT models inside agy, which Trio does not use
             left.append("%s: %s %% left, resets %s" % ("week" if "Week" in span else "five hours" if "Five" in span else "some hours", share[1],
                                                        when(at and calendar.timegm(time.strptime(at[1], "%Y-%m-%dT%H:%M:%S")))))
+            empty += [at and calendar.timegm(time.strptime(at[1], "%Y-%m-%dT%H:%M:%S"))] * (share[1] == "0")
     for name in (x.split("\t")[0] for x in out["models"].splitlines() if x.startswith("gemini-")):
         base, _, effort = name.rpartition("-")
         known = effort in ("low", "medium", "high", "xhigh", "max")
@@ -89,11 +91,11 @@ def agy():
             of = base if known else name  # which may stand there with an effort and without, in any order
             models[of] = "/".join(x for x in (models.get(of), effort * known) if x)
     version = re.search(r"\d[\w.-]{0,30}", out["--version"])
-    return version and version[0], left, models, True
+    return version and version[0], left, models, True, empty
 
 
 def main():
-    path, out = os.path.join(trio.HOME, "models.json"), {"Codex": (None, [], {}, False), "Gemini": (None, [], {}, False)}
+    path, out = os.path.join(trio.HOME, "models.json"), {"Codex": (None, [], {}, False, []), "Gemini": (None, [], {}, False, [])}
 
     def ask(name, f):
         with contextlib.suppress(OSError, TypeError, KeyError, ValueError, AttributeError):  # not there, or it speaks in another form
@@ -105,10 +107,14 @@ def main():
         t.join(WAIT + 3)  # something that a client left behind may keep a pipe open: this program ends all the same
     known = trio.load(path, {})
     for name in ("Codex", "Gemini"):
-        version, left, models, whole = out[name]
+        version, left, models, whole, empty = out[name]
         was = known.get(name) or {"seen": "", "version": None, "models": {}}
         old = was["models"] if isinstance(was["models"], dict) else dict.fromkeys(was["models"])  # until 29 Dec 2026 only their names were kept
         print("%s %s · %s" % (name, version or "(version unknown)", " · ".join(left) or "quota unknown"))
+        if empty:  # an unknown time counts as a day
+            end, day = max(x or float("inf") for x in empty) + 60, time.time() + 86340
+            print("  AT ITS LIMIT. If something waits for it, ask Ethan once (work.md, § 6). On a yes the profile gets this line:\n  without: %s, %s%s" % (
+                name.lower(), time.strftime("%Y-%m-%dT%H:%M", time.localtime(min(end, day))), " (a day at most, then ask again)" * (end > day)))
         print("  models: " + (", ".join("%s (%s)" % x if x[1] else x[0] for x in models.items()) or "unknown"))
         new, gone = [x for x in models if x not in old], [x for x in old if x not in models]
         other = ["%s is (%s), was (%s)" % (x, y or "no word on it", old[x] or "no word on it") for x, y in models.items()  # its efforts, or the default
